@@ -1,0 +1,113 @@
+@page "/"
+@rendermode InteractiveServer
+@implements IDisposable
+@using Eingangsrechnungen.Kern.Vorgaenge
+@inject IServiceScopeFactory Scopes
+
+<PageTitle>Eingangsrechnungen</PageTitle>
+
+<h1>Eingangsrechnungen</h1>
+
+<section aria-labelledby="upload-titel">
+    <h2 id="upload-titel">Hochladen</h2>
+    <label for="dokumente">PDF oder Scan, mehrere Dateien möglich (je höchstens 20 MB)</label>
+    <InputFile id="dokumente" OnChange="HochladenAsync" multiple accept=".pdf,image/*" disabled="@_laedt" />
+    <p role="status">@_meldung</p>
+</section>
+
+<section aria-labelledby="liste-titel">
+    <h2 id="liste-titel">Vorgänge</h2>
+    @if (_vorgaenge.Count == 0)
+    {
+        <p>Noch keine Vorgänge.</p>
+    }
+    else
+    {
+        <table>
+            <thead>
+                <tr><th scope="col">Eingang</th><th scope="col">Datei</th><th scope="col">Zustand</th><th scope="col">Buchung</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var v in _vorgaenge)
+                {
+                    <tr>
+                        <td>@v.EingegangenAm.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")</td>
+                        <td>@v.Dateiname</td>
+                        <td class="zustand zustand-@v.Zustand.ToString().ToLowerInvariant()">@v.Zustand</td>
+                        <td>@v.Buchungsnummer</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</section>
+
+@code {
+    private const long MaxGroesse = 20 * 1024 * 1024;
+    private List<Vorgang> _vorgaenge = [];
+    private string? _meldung;
+    private bool _laedt;
+    private readonly CancellationTokenSource _ende = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LadenAsync();
+        _ = AktualisierenAsync();
+    }
+
+    // Die Schritte laufen im Hintergrund; die Liste fragt den Zustand alle zwei Sekunden neu ab.
+    private async Task AktualisierenAsync()
+    {
+        using var takt = new PeriodicTimer(TimeSpan.FromSeconds(2));
+        try
+        {
+            while (await takt.WaitForNextTickAsync(_ende.Token))
+                await InvokeAsync(async () => { await LadenAsync(); StateHasChanged(); });
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private async Task LadenAsync()
+    {
+        await using var scope = Scopes.CreateAsyncScope();
+        _vorgaenge = await scope.ServiceProvider.GetRequiredService<VorgangService>().ListeAsync(_ende.Token);
+    }
+
+    private async Task HochladenAsync(InputFileChangeEventArgs e)
+    {
+        _laedt = true;
+        int neu = 0, bestehend = 0;
+        var fehler = new List<string>();
+        try
+        {
+            foreach (var datei in e.GetMultipleFiles(maximumFileCount: 50))
+            {
+                try
+                {
+                    await using var scope = Scopes.CreateAsyncScope();
+                    using var puffer = new MemoryStream();
+                    await datei.OpenReadStream(MaxGroesse, _ende.Token).CopyToAsync(puffer, _ende.Token);
+                    var (_, schonDa) = await scope.ServiceProvider.GetRequiredService<VorgangService>()
+                        .EinreichenAsync(datei.Name, datei.ContentType, puffer.ToArray(), _ende.Token);
+                    if (schonDa) bestehend++; else neu++;
+                }
+                catch (IOException ex)
+                {
+                    fehler.Add($"{datei.Name}: {ex.Message}");
+                }
+            }
+            _meldung = $"{neu} neu, {bestehend} bereits vorhanden." + (fehler.Count > 0 ? " Nicht hochgeladen: " + string.Join("; ", fehler) : "");
+        }
+        finally
+        {
+            _laedt = false;
+        }
+        await LadenAsync();
+    }
+
+    public void Dispose()
+    {
+        _ende.Cancel();
+        _ende.Dispose();
+    }
+}

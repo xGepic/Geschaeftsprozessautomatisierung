@@ -1,0 +1,32 @@
+# Eingangsrechnungen automatisiert verarbeiten
+
+Lokale Demo: Eingangsrechnungen hochladen, mit einem lokalen Modell auslesen und im ERP-Mock buchen.
+Fachsprache: [docs/GLOSSARY.md](docs/GLOSSARY.md) · Spezifikation: [docs/SPEC.md](docs/SPEC.md)
+
+## Starten
+
+Voraussetzungen: .NET SDK 10+, Docker Desktop (SQL Server), [uv](https://docs.astral.sh/uv/), Ollama nativ unter Windows mit
+`ollama pull qwen3.5:4b` und `ollama pull qwen3.6:27b`.
+
+```sh
+dotnet run --project src/Eingangsrechnungen.AppHost
+```
+
+Der AppHost startet SQL Server, ERP-Mock, Kern und den Python-Extraktionsdienst; die Konsole zeigt den Link zum Aspire-Dashboard.
+
+| | Adresse |
+|---|---|
+| Oberfläche (Upload, Vorgänge) | https://localhost:7258 |
+| Vorgangs-API | https://localhost:7258/api/vorgaenge |
+| Hangfire-Dashboard | https://localhost:7258/hangfire |
+| ERP-Mock-Buchungen | http://localhost:5103/buchungen |
+
+Eine andere Modell-API (z. B. llama.cpp) setzt `ModellApiUrl` in `src/Eingangsrechnungen.AppHost/appsettings.json`.
+Originaldokumente liegen unter `daten/originale/`, benannt nach ihrem SHA-256-Hash.
+
+## Tests
+
+```sh
+dotnet test                       # Teststelle 1: Kern + ERP-Mock, SQL Server per Testcontainers (Docker nötig)
+cd extraktion && uv run pytest    # Teststelle 2: Python-Extraktionsdienst
+```

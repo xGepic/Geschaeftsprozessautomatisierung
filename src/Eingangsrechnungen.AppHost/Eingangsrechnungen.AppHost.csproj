@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <UserSecretsId>7c600685-0017-4f60-9e22-85d1abf85674</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.AppHost" Version="17.0.2" />
+    <PackageReference Include="Aspire.Hosting.Dotnet" Version="17.0.2" />
+    <PackageReference Include="Aspire.Hosting.Python" Version="17.0.2" />
+    <PackageReference Include="Aspire.Hosting.SqlServer" Version="17.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Eingangsrechnungen.Kern\Eingangsrechnungen.Kern.csproj" />
+    <ProjectReference Include="..\Eingangsrechnungen.ErpMock\Eingangsrechnungen.ErpMock.csproj" />
+  </ItemGroup>
+
+</Project>

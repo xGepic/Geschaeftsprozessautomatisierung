@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Eingangsrechnungen.AppHost/Eingangsrechnungen.AppHost.csproj" />
+    <Project Path="src/Eingangsrechnungen.ErpMock/Eingangsrechnungen.ErpMock.csproj" />
+    <Project Path="src/Eingangsrechnungen.Kern/Eingangsrechnungen.Kern.csproj" />
+    <Project Path="src/Eingangsrechnungen.ServiceDefaults/Eingangsrechnungen.ServiceDefaults.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Eingangsrechnungen.Tests/Eingangsrechnungen.Tests.csproj" />
+  </Folder>
+</Solution>

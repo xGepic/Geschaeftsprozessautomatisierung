@@ -1,0 +1,76 @@
+using System.Text.Json.Nodes;
+
+namespace Eingangsrechnungen.Kern.Vorgaenge;
+
+public enum Zustand { Eingegangen, Ausgelesen, Gebucht, Prüffall, Freigegeben, Abgelehnt, Fehlgeschlagen }
+
+/// <summary>Die Verarbeitung genau eines eingegangenen Dokuments. Jeder Zustandswechsel schreibt ein Vorgangsereignis.</summary>
+public sealed class Vorgang
+{
+    private static readonly Dictionary<Zustand, Zustand[]> Erlaubt = new()
+    {
+        [Zustand.Eingegangen] = [Zustand.Ausgelesen, Zustand.Fehlgeschlagen],
+        [Zustand.Ausgelesen] = [Zustand.Gebucht, Zustand.Prüffall, Zustand.Fehlgeschlagen],
+        [Zustand.Prüffall] = [Zustand.Freigegeben, Zustand.Abgelehnt],
+        [Zustand.Freigegeben] = [Zustand.Gebucht, Zustand.Prüffall, Zustand.Fehlgeschlagen],
+        // shortcut: Fehlgeschlagen wird noch nie gesetzt und ist eine Sackgasse; Ticket 09 ergänzt Setzen und Neustart.
+    };
+
+    public Guid Id { get; private set; } = Guid.CreateVersion7();
+    public required string Hash { get; init; }
+    public required string Dateiname { get; init; }
+    public required string Inhaltstyp { get; init; }
+    public DateTimeOffset EingegangenAm { get; private set; } = DateTimeOffset.UtcNow;
+    public Zustand Zustand { get; private set; } = Zustand.Eingegangen;
+    public string? Extraktion { get; private set; }  // Antwort des Extraktionsdienstes (JSON)
+    public string? Buchungsnummer { get; private set; }
+    public List<Vorgangsereignis> Ereignisse { get; private set; } = [];
+
+    public static Vorgang Eingehen(string hash, string dateiname, string inhaltstyp)
+    {
+        var vorgang = new Vorgang { Hash = hash, Dateiname = dateiname, Inhaltstyp = inhaltstyp };
+        vorgang.Ereignis(Zustand.Eingegangen, new JsonObject { ["hash"] = hash, ["dateiname"] = dateiname });
+        return vorgang;
+    }
+
+    public void Ausgelesen(string extraktion)
+    {
+        var messwerte = JsonNode.Parse(extraktion)!.AsObject().DeepClone().AsObject();
+        messwerte.Remove("rechnung");
+        messwerte.Remove("wahrscheinlichkeiten");
+        Wechsle(Zustand.Ausgelesen, messwerte);
+        Extraktion = extraktion;
+    }
+
+    /// <summary>Die ausgelesene Rechnung nach schema/rechnung.schema.json.</summary>
+    public JsonObject Rechnung() =>
+        JsonNode.Parse(Extraktion ?? throw new InvalidOperationException($"Vorgang {Id} ist noch nicht ausgelesen."))!["rechnung"]!.AsObject();
+
+    public void Gebucht(string buchungsnummer)
+    {
+        Wechsle(Zustand.Gebucht, new JsonObject { ["buchungsnummer"] = buchungsnummer });
+        Buchungsnummer = buchungsnummer;
+    }
+
+    public void ZurPruefung(string grund) => Wechsle(Zustand.Prüffall, new JsonObject { ["grund"] = grund });
+
+    private void Wechsle(Zustand ziel, JsonObject daten)
+    {
+        if (!Erlaubt.GetValueOrDefault(Zustand, []).Contains(ziel))
+            throw new InvalidOperationException($"Vorgang {Id}: Wechsel von {Zustand} nach {ziel} ist nicht erlaubt.");
+        Zustand = ziel;
+        Ereignis(ziel, daten);
+    }
+
+    private void Ereignis(Zustand art, JsonObject daten) =>
+        Ereignisse.Add(new Vorgangsereignis { Art = art.ToString(), Daten = daten.ToJsonString() });
+}
+
+public sealed class Vorgangsereignis
+{
+    public long Id { get; private set; }
+    public Guid VorgangId { get; private set; }
+    public DateTimeOffset Zeitpunkt { get; init; } = DateTimeOffset.UtcNow;
+    public required string Art { get; init; }
+    public required string Daten { get; init; }
+}

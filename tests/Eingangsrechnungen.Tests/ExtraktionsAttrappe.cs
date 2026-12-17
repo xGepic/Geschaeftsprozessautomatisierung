@@ -1,0 +1,73 @@
+using System.Net;
+using System.Text;
+using System.Text.Json.Nodes;
+
+namespace Eingangsrechnungen.Tests;
+
+/// <summary>Attrappe des Python-Extraktionsdienstes an seiner HTTP-Schnittstelle (POST /auslesen).</summary>
+public sealed class ExtraktionsAttrappe : HttpMessageHandler
+{
+    public record Anfrage(string Pfad, string Pipeline, string Modell, byte[] Dokument);
+
+    public List<Anfrage> Anfragen { get; } = [];
+
+    /// <summary>Rechnungsnummer, die die Attrappe für ein Dokument ausliest; Standard: RE-1.</summary>
+    public Func<byte[], string> Rechnungsnummer { get; set; } = _ => "RE-1";
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    {
+        var formular = await new MultipartReaderHilfe(request.Content!).LesenAsync(ct);
+        var dokument = formular["dokument"];
+        lock (Anfragen)
+            Anfragen.Add(new(request.RequestUri!.AbsolutePath, Encoding.UTF8.GetString(formular["pipeline"]),
+                Encoding.UTF8.GetString(formular["modell"]), dokument));
+        var antwort = new JsonObject
+        {
+            ["rechnung"] = Rechnung(Rechnungsnummer(dokument)),
+            ["wahrscheinlichkeiten"] = new JsonObject { ["/kopfdaten/rechnungsnummer"] = 0.99 },
+            ["pipeline"] = "vision",
+            ["modell"] = Encoding.UTF8.GetString(formular["modell"]),
+            ["laufzeit_s"] = 7.3, ["ladezeit_s"] = 0.0, ["eingabetokens"] = 2159, ["ausgabetokens"] = 450, ["gpu_sekunden"] = 7.1,
+        };
+        return new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(antwort.ToJsonString(), Encoding.UTF8, "application/json"),
+        };
+    }
+
+    public static JsonObject Rechnung(string rechnungsnummer) => JsonNode.Parse($$"""
+        {
+          "dokumenttyp": "Rechnung",
+          "kopfdaten": {
+            "lieferant": { "name": "Muster Bürobedarf GmbH", "anschrift": "Hauptstraße 1, 10115 Berlin" },
+            "ust_idnr": "DE123456789", "steuernummer": null,
+            "empfaenger": { "name": "Beispiel AG", "anschrift": "Ring 5, 1010 Wien", "uid": "ATU12345678" },
+            "rechnungsnummer": "{{rechnungsnummer}}", "rechnungsdatum": "2026-11-30",
+            "leistungszeitraum": { "von": "2026-11-28", "bis": "2026-11-28" },
+            "bestellnummer": "B-7781", "waehrung": "EUR",
+            "steuern": [{ "steuersatz": 19, "nettobetrag": 100.0, "steuerbetrag": 19.0 }],
+            "bruttobetrag": 119.0, "iban": "DE89370400440532013000", "faelligkeitsdatum": "2026-12-14"
+          },
+          "positionen": [{ "beschreibung": "Kopierpapier A4", "menge": 10, "einheit": "Pkg", "einzelpreis_netto": 10.0, "steuersatz": 19, "betrag_netto": 100.0 }]
+        }
+        """)!.AsObject();
+}
+
+/// <summary>Liest die Felder eines multipart/form-data-Inhalts als Bytes.</summary>
+file sealed class MultipartReaderHilfe(HttpContent inhalt)
+{
+    public async Task<Dictionary<string, byte[]>> LesenAsync(CancellationToken ct)
+    {
+        var grenze = inhalt.Headers.ContentType!.Parameters.Single(p => p.Name == "boundary").Value!.Trim('"');
+        var leser = new Microsoft.AspNetCore.WebUtilities.MultipartReader(grenze, await inhalt.ReadAsStreamAsync(ct));
+        var felder = new Dictionary<string, byte[]>();
+        while (await leser.ReadNextSectionAsync(ct) is { } abschnitt)
+        {
+            var name = System.Net.Http.Headers.ContentDispositionHeaderValue.Parse(abschnitt.ContentDisposition!).Name!.Trim('"');
+            using var puffer = new MemoryStream();
+            await abschnitt.Body.CopyToAsync(puffer, ct);
+            felder[name] = puffer.ToArray();
+        }
+        return felder;
+    }
+}

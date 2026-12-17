@@ -1,0 +1,92 @@
+using System.Text.Json.Serialization;
+using Eingangsrechnungen.Kern.Components;
+using Eingangsrechnungen.Kern.Extraktion;
+using Eingangsrechnungen.Kern.Vorgaenge;
+using Eingangsrechnungen.Kern.Zielsystem;
+using Hangfire;
+using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.AddServiceDefaults();
+builder.AddSqlServerDbContext<KernDb>("kerndb");
+
+builder.Services.AddHangfire((sp, hangfire) => hangfire
+    .UseRecommendedSerializerSettings()
+    .UseSqlServerStorage(sp.GetRequiredService<IConfiguration>().GetConnectionString("hangfiredb")));
+builder.Services.AddHangfireServer(o => o.Queues = ["default"]);
+// Eine GPU: Der Extraktionsdienst bekommt höchstens so viele Aufrufe gleichzeitig wie hier Worker laufen.
+builder.Services.AddHangfireServer(o =>
+{
+    o.ServerName = $"{Environment.MachineName}:extraktion";
+    o.Queues = [Schritte.ExtraktionsQueue];
+    o.WorkerCount = builder.Configuration.GetValue("Extraktion:Parallelitaet", 1);
+});
+
+#pragma warning disable EXTEXP0001 // RemoveAllResilienceHandlers ist experimentell, aber der dokumentierte Weg, den Standard-Handler zu ersetzen
+builder.Services.AddHttpClient<Extraktionsdienst>(http =>
+    {
+        http.BaseAddress = new("https+http://extraktion");
+        http.Timeout = Timeout.InfiniteTimeSpan;  // die Zeitgrenzen setzt der Resilience-Handler
+    })
+    .RemoveAllResilienceHandlers()
+    .AddStandardResilienceHandler(o =>
+    {
+        // Großes Modell plus Ladezeit dauert leicht Minuten; der Standard bricht nach 30 s ab.
+        o.AttemptTimeout.Timeout = TimeSpan.FromMinutes(5);
+        o.TotalRequestTimeout.Timeout = TimeSpan.FromMinutes(11);
+        o.CircuitBreaker.SamplingDuration = TimeSpan.FromMinutes(10);
+        o.Retry.MaxRetryAttempts = 1;  // weitere Wiederholungen übernimmt Hangfire
+    });
+#pragma warning restore EXTEXP0001
+builder.Services.AddHttpClient<IZielsystem, ErpMockAdapter>(http => http.BaseAddress = new("https+http://erp"));
+builder.Services.AddSingleton<Originale>();
+builder.Services.AddScoped<VorgangService>();
+builder.Services.AddScoped<Schritte>();
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+builder.Services.AddRazorComponents().AddInteractiveServerComponents();
+
+var app = builder.Build();
+await using (var scope = app.Services.CreateAsyncScope())
+    await scope.ServiceProvider.GetRequiredService<KernDb>().Database.MigrateAsync();
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/Error", createScopeForErrors: true);
+    app.UseHsts();
+}
+app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+app.UseHttpsRedirection();
+app.UseAntiforgery();
+
+app.MapDefaultEndpoints();
+app.UseHangfireDashboard("/hangfire");
+
+var api = app.MapGroup("/api/vorgaenge");
+api.MapPost("/", async (IFormFileCollection dokumente, VorgangService vorgaenge, CancellationToken ct) =>
+{
+    var ergebnisse = new List<object>();
+    foreach (var datei in dokumente)
+    {
+        using var puffer = new MemoryStream();
+        await datei.CopyToAsync(puffer, ct);
+        var (vorgang, bestehend) = await vorgaenge.EinreichenAsync(datei.FileName, datei.ContentType, puffer.ToArray(), ct);
+        ergebnisse.Add(new { vorgang.Id, vorgang.Zustand, Bestehend = bestehend });
+    }
+    return ergebnisse;
+}).DisableAntiforgery();
+api.MapGet("/", async (VorgangService vorgaenge, CancellationToken ct) =>
+    (await vorgaenge.ListeAsync(ct)).Select(v => new { v.Id, v.Dateiname, v.Zustand, v.EingegangenAm, v.Buchungsnummer }));
+api.MapGet("/{id:guid}", async (Guid id, VorgangService vorgaenge, CancellationToken ct) =>
+    await vorgaenge.LadenAsync(id, ct) is { } v
+        ? Results.Ok(new
+        {
+            v.Id, v.Dateiname, v.Zustand, v.EingegangenAm, v.Buchungsnummer,
+            Ereignisse = v.Ereignisse.Select(e => new { e.Zeitpunkt, e.Art, Daten = System.Text.Json.Nodes.JsonNode.Parse(e.Daten) }),
+        })
+        : Results.NotFound());
+
+app.MapStaticAssets();
+app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
+
+app.Run();
