@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Rechnung",
+  "description": "Fachliches Rechnungsschema: gilt für Fast-Path, LLM-Extraktion, Ground Truth und Korrekturen. \"x-kritisch\": true kennzeichnet kritische Felder (siehe GLOSSARY).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["dokumenttyp", "kopfdaten", "positionen"],
+  "properties": {
+    "dokumenttyp": { "enum": ["Rechnung", "Gutschrift", "Mahnung", "Sonstiges"] },
+    "kopfdaten": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lieferant", "ust_idnr", "steuernummer", "empfaenger", "rechnungsnummer", "rechnungsdatum",
+        "leistungszeitraum", "bestellnummer", "waehrung", "steuern", "bruttobetrag", "iban", "faelligkeitsdatum"
+      ],
+      "properties": {
+        "lieferant": {
+          "x-kritisch": true,
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "anschrift"],
+          "properties": {
+            "name": { "type": ["string", "null"] },
+            "anschrift": { "type": ["string", "null"] }
+          }
+        },
+        "ust_idnr": { "x-kritisch": true, "type": ["string", "null"], "description": "USt-IdNr. des Lieferanten" },
+        "steuernummer": { "type": ["string", "null"], "description": "Steuernummer des Lieferanten, falls keine USt-IdNr. angegeben ist" },
+        "empfaenger": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "anschrift", "uid"],
+          "properties": {
+            "name": { "type": ["string", "null"] },
+            "anschrift": { "type": ["string", "null"] },
+            "uid": { "type": ["string", "null"] }
+          }
+        },
+        "rechnungsnummer": { "x-kritisch": true, "type": ["string", "null"] },
+        "rechnungsdatum": { "x-kritisch": true, "type": ["string", "null"], "format": "date" },
+        "leistungszeitraum": {
+          "description": "Leistungsdatum: von = bis",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["von", "bis"],
+          "properties": {
+            "von": { "type": ["string", "null"], "format": "date" },
+            "bis": { "type": ["string", "null"], "format": "date" }
+          }
+        },
+        "bestellnummer": { "x-kritisch": true, "type": ["string", "null"] },
+        "waehrung": { "type": ["string", "null"], "description": "ISO 4217, z. B. EUR" },
+        "steuern": {
+          "x-kritisch": true,
+          "description": "Netto- und Steuerbetrag je Steuersatz",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["steuersatz", "nettobetrag", "steuerbetrag"],
+            "properties": {
+              "steuersatz": { "type": ["number", "null"], "description": "Prozent, z. B. 19" },
+              "nettobetrag": { "type": ["number", "null"] },
+              "steuerbetrag": { "type": ["number", "null"] }
+            }
+          }
+        },
+        "bruttobetrag": { "x-kritisch": true, "type": ["number", "null"] },
+        "iban": { "x-kritisch": true, "type": ["string", "null"] },
+        "faelligkeitsdatum": { "type": ["string", "null"], "format": "date" }
+      }
+    },
+    "positionen": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["beschreibung", "menge", "einheit", "einzelpreis_netto", "steuersatz", "betrag_netto"],
+        "properties": {
+          "beschreibung": { "type": ["string", "null"] },
+          "menge": { "type": ["number", "null"] },
+          "einheit": { "type": ["string", "null"] },
+          "einzelpreis_netto": { "type": ["number", "null"] },
+          "steuersatz": { "type": ["number", "null"] },
+          "betrag_netto": { "type": ["number", "null"] }
+        }
+      }
+    }
+  }
+}

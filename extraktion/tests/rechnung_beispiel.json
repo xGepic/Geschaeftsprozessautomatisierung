@@ -1,0 +1,21 @@
+{
+  "dokumenttyp": "Rechnung",
+  "kopfdaten": {
+    "lieferant": { "name": "Muster Bürobedarf GmbH", "anschrift": "Hauptstraße 1, 10115 Berlin" },
+    "ust_idnr": "DE123456789",
+    "steuernummer": null,
+    "empfaenger": { "name": "Beispiel AG", "anschrift": "Ring 5, 1010 Wien", "uid": "ATU12345678" },
+    "rechnungsnummer": "RE-2026-0042",
+    "rechnungsdatum": "2026-11-30",
+    "leistungszeitraum": { "von": "2026-11-28", "bis": "2026-11-28" },
+    "bestellnummer": "B-7781",
+    "waehrung": "EUR",
+    "steuern": [{ "steuersatz": 19, "nettobetrag": 100.0, "steuerbetrag": 19.0 }],
+    "bruttobetrag": 119.0,
+    "iban": "DE89370400440532013000",
+    "faelligkeitsdatum": "2026-12-14"
+  },
+  "positionen": [
+    { "beschreibung": "Kopierpapier A4", "menge": 10, "einheit": "Pkg", "einzelpreis_netto": 10.0, "steuersatz": 19, "betrag_netto": 100.0 }
+  ]
+}
