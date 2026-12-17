@@ -1,0 +1,188 @@
+@page "/pruefung/{Id:guid}"
+@rendermode InteractiveServer
+@using System.Text.Json.Nodes
+@using Eingangsrechnungen.Kern.Pruefung
+@using Eingangsrechnungen.Kern.Vorgaenge
+@inject IServiceScopeFactory Scopes
+@inject NavigationManager Navigation
+
+<PageTitle>Prüffall</PageTitle>
+
+<nav><a href="/pruefung">Zurück zu den Prüffällen</a> · <a href="/vorgaenge/@Id">Audit-Trail</a></nav>
+
+@if (_vorgang is null)
+{
+    <p>Vorgang nicht gefunden.</p>
+}
+else
+{
+    <h1>Prüffall: @_vorgang.Dateiname</h1>
+    @if (_vorgang.Betrugsverdacht)
+    {
+        <div class="warnbanner" role="alert">
+            <strong>Betrugsverdacht.</strong>
+            @string.Join(" ", _gruende.Where(g => g.Betrugsverdacht).Select(g => g.Meldung))
+            Nicht freigeben, bevor die Angaben auf einem bekannten Weg beim Lieferanten bestätigt sind.
+        </div>
+    }
+    <ul class="gruende">
+        @foreach (var g in _gruende)
+        {
+            <li>@g.Meldung</li>
+        }
+    </ul>
+
+    <div class="pruefung">
+        <section class="original" aria-label="Original">
+            @if (_vorgang.Inhaltstyp == "application/pdf")
+            {
+                <iframe title="Original @_vorgang.Dateiname" src="/api/vorgaenge/@Id/original"></iframe>
+            }
+            else if (_vorgang.Inhaltstyp.StartsWith("image/"))
+            {
+                <img alt="Original @_vorgang.Dateiname" src="/api/vorgaenge/@Id/original" />
+            }
+            else
+            {
+                <p>Das Original (@_vorgang.Inhaltstyp) lässt sich nicht anzeigen.</p>
+            }
+        </section>
+
+        <section class="felder" aria-label="Ausgelesene Felder">
+            @Feld("/dokumenttyp", "Dokumenttyp")
+            <fieldset>
+                <legend>Kopfdaten</legend>
+                @foreach (var (zeiger, name) in Rechnungsfelder.Kopfdaten)
+                {
+                    @Feld(zeiger, name)
+                }
+            </fieldset>
+            @Tabelle("Steuern", "/kopfdaten/steuern", Rechnungsfelder.Steuerzeile)
+            @Tabelle("Positionen", "/positionen", Rechnungsfelder.Position)
+        </section>
+    </div>
+
+    @if (_vorgang.Zustand == Zustand.Prüffall)
+    {
+        <section class="aktionen" aria-label="Entscheidung">
+            @if (_vorgang.Buchbar)
+            {
+                <button type="button" @onclick="FreigebenAsync" disabled="@_arbeitet">Freigeben</button>
+            }
+            else
+            {
+                <p>Ein Dokument vom Typ @Rechnungsfelder.Text(_rechnung?["dokumenttyp"]) wird nie gebucht. Ablehnen bzw. als erledigt ablegen.</p>
+            }
+            <label for="begruendung">Begründung der Ablehnung</label>
+            <textarea id="begruendung" @bind="_begruendung" @bind:event="oninput" rows="2" aria-describedby="begruendung-hinweis"></textarea>
+            <button type="button" @onclick="AblehnenAsync" disabled="@(_arbeitet || string.IsNullOrWhiteSpace(_begruendung))">Ablehnen</button>
+            <span id="begruendung-hinweis">Ablehnen geht erst mit Begründung.</span>
+        </section>
+    }
+    else
+    {
+        <p>Dieser Vorgang ist kein offener Prüffall mehr (Zustand @_vorgang.Zustand).</p>
+    }
+    @if (_fehler is not null)
+    {
+        <p role="alert" class="meldung">@_fehler</p>
+    }
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private Vorgang? _vorgang;
+    private JsonObject? _rechnung;
+    private IReadOnlyList<Verstoss> _gruende = [];
+    private string? _begruendung;
+    private string? _fehler;
+    private bool _arbeitet;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await using var scope = Scopes.CreateAsyncScope();
+        _vorgang = await scope.ServiceProvider.GetRequiredService<VorgangService>().LadenAsync(Id, CancellationToken.None);
+        _rechnung = _vorgang?.Extraktion is null ? null : _vorgang.Rechnung();
+        _gruende = _vorgang?.Gruende() ?? [];
+    }
+
+    private RenderFragment Feld(string zeiger, string name) => __builder =>
+    {
+        var verstoesse = _gruende.Where(v => v.Betrifft(zeiger)).ToList();
+        var id = "feld" + zeiger.Replace('/', '-');
+        <div class="feld @(verstoesse.Count > 0 ? "verstoss" : "")">
+            <label for="@id">@name</label>
+            <input id="@id" readonly value="@Rechnungsfelder.Text(Rechnungsfelder.Wert(_rechnung, zeiger))"
+                   aria-invalid="@(verstoesse.Count > 0 ? "true" : null)" aria-describedby="@(verstoesse.Count > 0 ? id + "-meldung" : null)" />
+            @if (verstoesse.Count > 0)
+            {
+                <span id="@(id)-meldung" class="meldung">@string.Join(" ", verstoesse.Select(v => v.Meldung))</span>
+            }
+        </div>
+    };
+
+    private RenderFragment Tabelle(string titel, string zeiger, (string Feld, string Name)[] spalten) => __builder =>
+    {
+        var zeilen = Rechnungsfelder.Wert(_rechnung, zeiger) as JsonArray ?? [];
+        var verstoesse = _gruende.Where(v => v.Betrifft(zeiger)).ToList();
+        var id = "tabelle" + zeiger.Replace('/', '-');
+        <table class="@(verstoesse.Count > 0 ? "verstoss" : "")" aria-describedby="@(verstoesse.Count > 0 ? id + "-meldung" : null)">
+            <caption>@titel</caption>
+            <thead><tr>@foreach (var s in spalten) { <th scope="col">@s.Name</th> }</tr></thead>
+            <tbody>
+                @for (var i = 0; i < zeilen.Count; i++)
+                {
+                    <tr>
+                        @foreach (var s in spalten)
+                        {
+                            <td>@Rechnungsfelder.Text(zeilen[i]?[s.Feld])</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+        @if (verstoesse.Count > 0)
+        {
+            <p id="@(id)-meldung" class="meldung">@string.Join(" ", verstoesse.Select(v => v.Meldung))</p>
+        }
+    };
+
+    private async Task FreigebenAsync()
+    {
+        _arbeitet = true;
+        try
+        {
+            await using var scope = Scopes.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<VorgangService>().FreigebenAsync(Id, CancellationToken.None);
+            Navigation.NavigateTo($"/pruefung?erledigt={Uri.EscapeDataString($"{_vorgang!.Dateiname} freigegeben, die Buchung läuft.")}");
+        }
+        catch (InvalidOperationException fehler)
+        {
+            _fehler = fehler.Message;
+        }
+        finally
+        {
+            _arbeitet = false;
+        }
+    }
+
+    private async Task AblehnenAsync()
+    {
+        _arbeitet = true;
+        try
+        {
+            await using var scope = Scopes.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<VorgangService>().AblehnenAsync(Id, _begruendung, CancellationToken.None);
+            Navigation.NavigateTo($"/pruefung?erledigt={Uri.EscapeDataString($"{_vorgang!.Dateiname} abgelehnt.")}");
+        }
+        catch (Exception fehler) when (fehler is InvalidOperationException or ArgumentException)
+        {
+            _fehler = fehler.Message;
+        }
+        finally
+        {
+            _arbeitet = false;
+        }
+    }
+}

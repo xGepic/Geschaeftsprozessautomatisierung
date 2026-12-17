@@ -4,14 +4,14 @@
 
 **Blocked by:** 06 (Fachliche Prüfregeln und Stammdatenabgleich), 07 (Auslesebedingte Prüfregeln)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Die Liste der offenen Prüffälle zeigt Grund und Eingangszeit, die ältesten zuerst
-- [ ] Die Detailansicht zeigt das Original (PDF oder Bild) neben einem Formular mit Kopfdaten und Positionstabelle
-- [ ] Regelverstöße sind rot am betroffenen Feld markiert, mit Meldungstext
-- [ ] Bei Betrugsverdacht erscheint ein auffälliger Warnbanner
-- [ ] „Freigeben“ führt zur Buchung, „Ablehnen“ verlangt eine Begründung
-- [ ] Mahnung und Sonstiges lassen sich nicht freigeben, nur ablehnen bzw. erledigen. Der ERP-Mock lehnt ihre Buchung ab (400), ein freigegebener Vorgang bliebe sonst hängen.
-- [ ] Freigeben und Ablehnen laufen über die Vorgangs-Schnittstelle und sind an Teststelle 1 getestet
-- [ ] Eine Ansicht zeigt den Audit-Trail eines Vorgangs mit allen Ereignissen
-- [ ] Kein Login
+- [x] Die Liste der offenen Prüffälle zeigt Grund und Eingangszeit, die ältesten zuerst
+- [x] Die Detailansicht zeigt das Original (PDF oder Bild) neben einem Formular mit Kopfdaten und Positionstabelle
+- [x] Regelverstöße sind rot am betroffenen Feld markiert, mit Meldungstext
+- [x] Bei Betrugsverdacht erscheint ein auffälliger Warnbanner
+- [x] „Freigeben“ führt zur Buchung, „Ablehnen“ verlangt eine Begründung
+- [x] Mahnung und Sonstiges lassen sich nicht freigeben, nur ablehnen bzw. erledigen. Der ERP-Mock lehnt ihre Buchung ab (400), ein freigegebener Vorgang bliebe sonst hängen.
+- [x] Freigeben und Ablehnen laufen über die Vorgangs-Schnittstelle und sind an Teststelle 1 getestet
+- [x] Eine Ansicht zeigt den Audit-Trail eines Vorgangs mit allen Ereignissen
+- [x] Kein Login

@@ -34,8 +34,53 @@ public sealed class VorgangService(KernDb db, IBackgroundJobClient jobs, Origina
         return (vorgang, false);
     }
 
+    /// <summary>Offene Prüffälle, die ältesten zuerst.</summary>
+    public Task<List<Vorgang>> PrueffaelleAsync(CancellationToken ct) =>
+        db.Vorgaenge.AsNoTracking().Where(v => v.Zustand == Zustand.Prüffall).OrderBy(v => v.EingegangenAm).ToListAsync(ct);
+
+    /// <summary>Gibt einen Prüffall frei und plant die Buchung ein. Null, wenn es den Vorgang nicht gibt.</summary>
+    /// <exception cref="InvalidOperationException">Kein Prüffall, oder Mahnung bzw. Sonstiges.</exception>
+    public async Task<Vorgang?> FreigebenAsync(Guid id, CancellationToken ct)
+    {
+        if (await db.Vorgaenge.SingleOrDefaultAsync(v => v.Id == id, ct) is not { } vorgang) return null;
+        vorgang.Freigeben();
+        await SpeichernAsync(ct);
+        // shortcut: wie beim Einreichen nicht atomar; stürzt der Kern dazwischen ab, bleibt der Vorgang Freigegeben stehen.
+        // Upgrade wie dort: beim Start Freigegebene ohne Job neu einplanen oder Outbox.
+        jobs.Enqueue<Schritte>(s => s.BuchenAsync(vorgang.Id, null, CancellationToken.None));
+        return vorgang;
+    }
+
+    /// <summary>Lehnt einen Prüffall mit Begründung ab. Null, wenn es den Vorgang nicht gibt.</summary>
+    /// <exception cref="ArgumentException">Begründung fehlt.</exception>
+    /// <exception cref="InvalidOperationException">Kein Prüffall.</exception>
+    public async Task<Vorgang?> AblehnenAsync(Guid id, string? begruendung, CancellationToken ct)
+    {
+        if (await db.Vorgaenge.SingleOrDefaultAsync(v => v.Id == id, ct) is not { } vorgang) return null;
+        vorgang.Ablehnen(begruendung);
+        await SpeichernAsync(ct);
+        return vorgang;
+    }
+
+    private async Task SpeichernAsync(CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new InvalidOperationException("Der Vorgang wurde inzwischen geändert, etwa in einem anderen Fenster. Bitte neu laden.");
+        }
+    }
+
     public Task<List<Vorgang>> ListeAsync(CancellationToken ct) =>
         db.Vorgaenge.AsNoTracking().OrderByDescending(v => v.EingegangenAm).ToListAsync(ct);
+
+    public async Task<(byte[] Inhalt, string Inhaltstyp)?> OriginalAsync(Guid id, CancellationToken ct) =>
+        await db.Vorgaenge.AsNoTracking().SingleOrDefaultAsync(v => v.Id == id, ct) is { } v
+            ? (await originale.LesenAsync(v.Hash, ct), v.Inhaltstyp)
+            : null;
 
     public Task<Vorgang?> LadenAsync(Guid id, CancellationToken ct) =>
         db.Vorgaenge.AsNoTracking().Include(v => v.Ereignisse.OrderBy(e => e.Id)).SingleOrDefaultAsync(v => v.Id == id, ct);

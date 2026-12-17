@@ -81,7 +81,6 @@ public sealed class Schritte(
         {
             if (vorgang.Zustand is not (Zustand.Ausgelesen or Zustand.Freigegeben)) return;
 
-            // shortcut: Eine freigegebene Mahnung oder Sonstiges lehnt das Zielsystem ab (400, Job schlägt fehl); Ticket 12 verbietet ihre Freigabe.
             var ergebnis = await zielsystem.BuchenAsync(vorgang.Id.ToString(), vorgang.Rechnung(), ct);
             if (ergebnis.Buchungsnummer is { } nummer)
                 vorgang.Gebucht(nummer);

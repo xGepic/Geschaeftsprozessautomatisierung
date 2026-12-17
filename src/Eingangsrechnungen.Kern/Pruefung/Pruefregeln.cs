@@ -16,7 +16,11 @@ public sealed record Regel(string Kennung, string Art, string[] Felder, bool Bet
 }
 
 /// <summary>Ein verletzter Regelfall mit verständlicher Meldung; er macht den Vorgang zum Prüffall.</summary>
-public sealed record Verstoss(string Kennung, string Art, string[] Felder, string Meldung, bool Betrugsverdacht);
+public sealed record Verstoss(string Kennung, string Art, string[] Felder, string Meldung, bool Betrugsverdacht)
+{
+    /// <summary>Ein Verstoß an /kopfdaten/steuern betrifft auch jede Steuerzeile darunter.</summary>
+    public bool Betrifft(string zeiger) => Felder.Any(f => zeiger == f || zeiger.StartsWith(f + "/", StringComparison.Ordinal));
+}
 
 public static class Regeln
 {

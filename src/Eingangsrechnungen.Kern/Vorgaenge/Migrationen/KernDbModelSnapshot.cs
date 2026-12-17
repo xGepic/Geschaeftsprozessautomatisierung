@@ -63,6 +63,11 @@ namespace Eingangsrechnungen.Kern.Vorgaenge.Migrationen
                     b.Property<string>("Pruefgruende")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
                     b.Property<string>("Zustand")
                         .IsRequired()
                         .HasMaxLength(20)

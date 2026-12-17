@@ -1,0 +1,62 @@
+@page "/pruefung"
+@rendermode InteractiveServer
+@using Eingangsrechnungen.Kern.Vorgaenge
+@inject IServiceScopeFactory Scopes
+
+<PageTitle>Prüffälle</PageTitle>
+
+<nav><a href="/">Alle Vorgänge</a></nav>
+<h1>Offene Prüffälle</h1>
+
+@if (_meldung is not null)
+{
+    <p role="status">@_meldung</p>
+}
+@if (_pruefaelle.Count == 0)
+{
+    <p>Keine offenen Prüffälle.</p>
+}
+else
+{
+    <table>
+        <thead>
+            <tr><th scope="col">Eingang</th><th scope="col">Datei</th><th scope="col">Grund</th><th scope="col"><span class="visuell-versteckt">Aktion</span></th></tr>
+        </thead>
+        <tbody>
+            @foreach (var v in _pruefaelle)
+            {
+                <tr>
+                    <td>@v.EingegangenAm.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                    <td>@v.Dateiname</td>
+                    <td>
+                        @if (v.Betrugsverdacht)
+                        {
+                            <strong class="betrugsverdacht">Betrugsverdacht</strong>
+                        }
+                        <ul class="gruende">
+                            @foreach (var g in v.Gruende())
+                            {
+                                <li>@g.Meldung</li>
+                            }
+                        </ul>
+                    </td>
+                    <td><a href="/pruefung/@v.Id">Prüfen</a></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    [SupplyParameterFromQuery] public string? Erledigt { get; set; }
+
+    private List<Vorgang> _pruefaelle = [];
+    private string? _meldung;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _meldung = Erledigt;
+        await using var scope = Scopes.CreateAsyncScope();
+        _pruefaelle = await scope.ServiceProvider.GetRequiredService<VorgangService>().PrueffaelleAsync(CancellationToken.None);
+    }
+}

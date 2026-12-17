@@ -1,0 +1,48 @@
+@page "/vorgaenge/{Id:guid}"
+@using System.Text.Json
+@using Eingangsrechnungen.Kern.Vorgaenge
+@inject IServiceScopeFactory Scopes
+
+<PageTitle>Audit-Trail</PageTitle>
+
+<nav><a href="/">Alle Vorgänge</a> · <a href="/pruefung">Prüffälle</a></nav>
+@if (_vorgang is null)
+{
+    <p>Vorgang nicht gefunden.</p>
+}
+else
+{
+    <h1>Audit-Trail: @_vorgang.Dateiname</h1>
+    <p>Zustand: <strong>@_vorgang.Zustand</strong> · Vorgang @_vorgang.Id</p>
+    <table class="audit">
+        <thead>
+            <tr><th scope="col">Zeitpunkt</th><th scope="col">Ereignis</th><th scope="col">Daten</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var e in _vorgang.Ereignisse)
+            {
+                <tr>
+                    <td>@e.Zeitpunkt.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")</td>
+                    <td>@e.Art</td>
+                    <td><pre>@Lesbar(e.Daten)</pre></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private Vorgang? _vorgang;
+    private static readonly JsonSerializerOptions Eingerueckt = new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await using var scope = Scopes.CreateAsyncScope();
+        _vorgang = await scope.ServiceProvider.GetRequiredService<VorgangService>().LadenAsync(Id, CancellationToken.None);
+    }
+
+    // Blazor kodiert die Ausgabe selbst; das Relaxed-Escaping betrifft nur die Lesbarkeit der Umlaute im JSON.
+    private static string Lesbar(string json) => JsonSerializer.Serialize(JsonDocument.Parse(json).RootElement, Eingerueckt);
+}

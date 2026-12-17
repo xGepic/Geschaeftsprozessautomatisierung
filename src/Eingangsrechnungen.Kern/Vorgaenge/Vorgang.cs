@@ -103,6 +103,28 @@ public sealed class Vorgang
         Betrugsverdacht = betrugsverdacht;
     }
 
+    /// <summary>Nur Rechnung und Gutschrift bucht das Zielsystem; Mahnung und Sonstiges werden abgelehnt bzw. erledigt.</summary>
+    public bool Buchbar => (string?)Rechnung()["dokumenttyp"] is "Rechnung" or "Gutschrift";
+
+    /// <summary>Der Sachbearbeiter gibt den Prüffall zur Buchung frei.</summary>
+    public void Freigeben()
+    {
+        // Nur aus dem Prüffall: Ein Fehlgeschlagener käme sonst an Regeln und Routing vorbei zur Buchung.
+        if (Zustand != Zustand.Prüffall)
+            throw new InvalidOperationException($"Vorgang {Id}: Nur ein Prüffall lässt sich freigeben, nicht {Zustand}.");
+        if (!Buchbar)
+            throw new InvalidOperationException($"Vorgang {Id}: Ein Dokument vom Typ {Rechnung()["dokumenttyp"]} wird nie gebucht, nur abgelehnt.");
+        Wechsle(Zustand.Freigegeben, []);
+    }
+
+    /// <summary>Der Sachbearbeiter lehnt den Prüffall ab; die Begründung steht im Audit-Trail.</summary>
+    /// <exception cref="ArgumentException">Begründung fehlt.</exception>
+    public void Ablehnen(string? begruendung)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(begruendung);
+        Wechsle(Zustand.Abgelehnt, new JsonObject { ["begruendung"] = begruendung.Trim() });
+    }
+
     public bool KannFehlschlagen => Erlaubt.GetValueOrDefault(Zustand, []).Contains(Zustand.Fehlgeschlagen);
 
     /// <summary>Ein Hintergrundschritt ist auch nach allen Wiederholungen gescheitert.</summary>

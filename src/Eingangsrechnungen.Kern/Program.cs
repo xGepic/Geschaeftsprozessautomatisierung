@@ -86,7 +86,8 @@ app.UseAntiforgery();
 app.MapDefaultEndpoints();
 app.UseHangfireDashboard("/hangfire");
 
-var api = app.MapGroup("/api/vorgaenge");
+// Die API antwortet selbst; die Statusseite der Oberfläche würde einen 404 auf POST sonst als Formular neu ausführen (400 Antiforgery).
+var api = app.MapGroup("/api/vorgaenge").WithMetadata(new Microsoft.AspNetCore.Mvc.SkipStatusCodePagesAttribute());
 api.MapPost("/", async (IFormFileCollection dokumente, VorgangService vorgaenge, CancellationToken ct) =>
 {
     var ergebnisse = new List<object>();
@@ -113,6 +114,42 @@ api.MapGet("/{id:guid}", async (Guid id, VorgangService vorgaenge, CancellationT
             Ereignisse = v.Ereignisse.Select(e => new { e.Zeitpunkt, e.Art, Daten = Json(e.Daten) }),
         })
         : Results.NotFound());
+api.MapPost("/{id:guid}/freigabe", async (Guid id, VorgangService vorgaenge, CancellationToken ct) =>
+{
+    try
+    {
+        return await vorgaenge.FreigebenAsync(id, ct) is { } v ? Results.Ok(new { v.Id, v.Zustand }) : Results.NotFound();
+    }
+    catch (InvalidOperationException fehler)
+    {
+        return Results.Problem(fehler.Message, statusCode: StatusCodes.Status409Conflict);
+    }
+});
+api.MapPost("/{id:guid}/ablehnung", async (Guid id, Ablehnung ablehnung, VorgangService vorgaenge, CancellationToken ct) =>
+{
+    try
+    {
+        return await vorgaenge.AblehnenAsync(id, ablehnung.Begruendung, ct) is { } v ? Results.Ok(new { v.Id, v.Zustand }) : Results.NotFound();
+    }
+    catch (ArgumentException)
+    {
+        return Results.Problem("Eine Ablehnung braucht eine Begründung.", statusCode: StatusCodes.Status400BadRequest);
+    }
+    catch (InvalidOperationException fehler)
+    {
+        return Results.Problem(fehler.Message, statusCode: StatusCodes.Status409Conflict);
+    }
+});
+// Nur Formate, die der Browser anzeigt und die kein Skript ausführen: Ein hochgeladenes SVG oder HTML liefe sonst im Origin des Kerns.
+string[] anzeigbar = ["application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp"];
+api.MapGet("/{id:guid}/original", async (Guid id, VorgangService vorgaenge, HttpContext http, CancellationToken ct) =>
+{
+    if (await vorgaenge.OriginalAsync(id, ct) is not { } original) return Results.NotFound();
+    if (!anzeigbar.Contains(original.Inhaltstyp))
+        return Results.Problem($"Das Original ({original.Inhaltstyp}) lässt sich nicht im Browser anzeigen.", statusCode: StatusCodes.Status415UnsupportedMediaType);
+    http.Response.Headers.XContentTypeOptions = "nosniff";
+    return Results.File(original.Inhalt, original.Inhaltstyp);
+});
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
@@ -120,3 +157,5 @@ app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 app.Run();
 
 static JsonNode? Json(string? text) => text is null ? null : JsonNode.Parse(text);
+
+record Ablehnung(string? Begruendung);
