@@ -11,6 +11,7 @@ from faker import Faker
 from testdaten.regeln import BUCHBAR, FEHLERFAELLE, buchungsschluessel, d, runden, selbstcheck, verstoesse
 
 TYPEN = {"Rechnung": 80, "Gutschrift": 8, "Mahnung": 7, "Sonstiges": 5}
+FORMEN = {"digital": 60, "scan_leicht": 20, "scan_stark": 20}
 FEHLERQUOTE = 0.23  # nur auf Rechnung/Gutschrift (88 %), ergibt ca. 20 % aller Dokumente
 STEUERSAETZE = {"DE": [19, 19, 19, 7], "AT": [20, 20, 20, 10, 13]}
 ARTIKEL = [  # Beschreibung, Einheit, Preisspanne netto
@@ -76,8 +77,25 @@ def _steuern(positionen: list[dict]) -> list[dict]:
             for satz, n in sorted(netto.items(), reverse=True)]
 
 
-def erzeuge(seed: int, anzahl: int, stichtag: date) -> Datensatz:
-    """Stammdaten (40 Lieferanten, 200 Bestellungen) und `anzahl` Dokumente; besteht den Selbstcheck."""
+def _verteilung(anzahl: int, anteile: dict[str, int], zufall: random.Random) -> list[str]:
+    """Genau die Anteile (größte Reste), in zufälliger Reihenfolge."""
+    gesamt = sum(anteile.values())
+    mengen = {k: anzahl * v // gesamt for k, v in anteile.items()}
+    for k in sorted(anteile, key=lambda k: anzahl * anteile[k] % gesamt, reverse=True)[:anzahl - sum(mengen.values())]:
+        mengen[k] += 1
+    liste = [k for k, m in mengen.items() for _ in range(m)]
+    zufall.shuffle(liste)
+    return liste
+
+
+def erzeuge(seed: int, anzahl: int, stichtag: date, kalibrierung: int = 0) -> Datensatz:
+    """Stammdaten (40 Lieferanten, 200 Bestellungen) und `anzahl` Dokumente; besteht den Selbstcheck.
+
+    Die ersten `kalibrierung` Dokumente bilden den Kalibrierungsteil, der Rest den Testteil. Jeder Teil hat die Anteile
+    aus TYPEN und FORMEN und verweist nur auf eigene Dokumente: Er läuft gegen einen frischen ERP-Mock, in ID-Reihenfolge.
+    """
+    if not 0 <= kalibrierung <= anzahl:
+        raise ValueError(f"Kalibrierungsteil ({kalibrierung}) muss zwischen 0 und der Anzahl ({anzahl}) liegen")
     zufall = random.Random(seed)
     fakers = {"DE": Faker("de_DE"), "AT": Faker("de_AT")}
     for faker in fakers.values():
@@ -105,21 +123,28 @@ def erzeuge(seed: int, anzahl: int, stichtag: date) -> Datensatz:
                          for b in bestellungen],
     }
 
+    plan = []
+    for teil, n in (("kalibrierung", kalibrierung), ("test", anzahl - kalibrierung)):
+        plan += [(teil, typ, form) for typ, form in zip(_verteilung(n, TYPEN, zufall), _verteilung(n, FORMEN, zufall))]
+
     dokumente: list[dict] = []
     gebucht: dict[tuple[str, str], dict] = {}
-    for i in range(anzahl):
-        typ = zufall.choices(list(TYPEN), weights=list(TYPEN.values()))[0]
+    for i, (teil, typ, form) in enumerate(plan):
+        if i == kalibrierung:
+            gebucht = {}
         fehler = None
+        originale = [k for k in sorted(gebucht) if gebucht[k]["rechnung"]["dokumenttyp"] == typ]  # Dublette behält den Typ
         if typ in BUCHBAR and zufall.random() < FEHLERQUOTE:
-            fehler = zufall.choice([f for f in FEHLERFAELLE if gebucht or f != "dublette"])
+            fehler = zufall.choice([f for f in FEHLERFAELLE if originale or f != "dublette"])
         if fehler == "pflichtangabe_fehlt":  # erst oberhalb der Kleinbetragsgrenze ist die USt-IdNr. Pflicht
             bestellung = zufall.choice([b for b in bestellungen if b["betrag"] > 500])
         else:
             bestellung = zufall.choice(bestellungen)
 
-        dokument = {"id": f"doc-{i + 1:04d}", "seed": seed, "stichtag": stichtag.isoformat(), "fehlerfall": fehler}
+        dokument = {"id": f"doc-{i + 1:04d}", "seed": seed, "stichtag": stichtag.isoformat(), "teil": teil, "form": form,
+                    "fehlerfall": fehler}
         if fehler == "dublette":
-            original = gebucht[zufall.choice(sorted(gebucht))]
+            original = gebucht[zufall.choice(originale)]
             dokument |= {k: original[k] for k in ("land", "vorlage")}
             dokument["rechnung"] = copy.deepcopy(original["rechnung"])
             extra = {"dublette_von": original["id"]}

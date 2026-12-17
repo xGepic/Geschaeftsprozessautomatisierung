@@ -1,13 +1,42 @@
 # Testdatengenerator
 
-Erzeugt synthetische deutsche und österreichische Eingangsrechnungen als digitale PDFs, jeweils mit Ground Truth,
-dazu die passenden Stammdaten für den ERP-Mock. Derselbe Seed liefert dieselbe Ground Truth und dieselben Stammdaten.
+Erzeugt synthetische deutsche und österreichische Eingangsrechnungen als digitale PDFs und simulierte Scans, jeweils
+mit Ground Truth, dazu die passenden Stammdaten für den ERP-Mock. Derselbe Seed liefert dieselbe Ground Truth,
+dieselben Stammdaten und dieselben Scans.
 
 ```sh
 uv run playwright install chromium   # einmalig
-uv run testdaten --seed 42 --anzahl 50 --ziel ../daten/testdaten
+uv run testdaten                     # festgelegter Datensatz: Seed 42, 600 Dokumente, davon 200 Kalibrierungsteil
+uv run testdaten --seed 7 --anzahl 20 --kalibrierung 0 --ziel ../daten/probe
+uv run zugferd-laden                 # ZUGFeRD-Realitätscheck nach ../daten/zugferd (braucht Netz)
 uv run pytest
 ```
+
+Der Datensatz für 600 Dokumente braucht einige Minuten (Chromium und Augraphy).
+
+## Datensatz
+
+| Merkmal | Wert |
+|---|---|
+| Umfang | 600 Dokumente: `doc-0001` … `doc-0200` Kalibrierungsteil, `doc-0201` … `doc-0600` Testteil |
+| Form | je Teil genau 60 % digital, 20 % leichter Scan, 20 % starker Scan |
+| Dokumenttyp | je Teil genau 80 % Rechnung, 8 % Gutschrift, 7 % Mahnung, 5 % Sonstiges |
+| Eingebaute Fehlerfälle | ca. 20 %, zufällig auf Rechnungen und Gutschriften |
+
+Die Teile sind unabhängig: Dubletten und Mahnungen verweisen nur auf Dokumente desselben Teils. Jeder Teil wird gegen
+einen frischen ERP-Mock mit den Stammdaten verarbeitet, in der Reihenfolge der Dokument-IDs.
+
+**Scans** sind Bild-PDFs ohne Textschicht, Graustufen, 200 dpi. Augraphy verfremdet sie in zwei Stufen:
+`leicht` (feines Rauschen, Helligkeit, JPEG-Artefakte, bis 0,8° Schräglage) und `stark` (Kopierer-Schatten,
+Trommelstreifen, Tintenaussetzer, Papierkörnung, starke JPEG-Artefakte, bis 2,5° Schräglage). Die Ground Truth bleibt
+dieselbe wie beim digitalen Dokument.
+
+## ZUGFeRD-Realitätscheck
+
+`zugferd-laden` holt 25 gültige Hybrid-PDFs aus ZUGFeRD/corpus (Commit fest im Code) und schreibt `zf-NN.pdf` und
+`zf-NN.json` mit `id`, `quelle` (Repo, Commit, Pfad), `profil` und `rechnung` (aus dem eingebetteten CII-XML auf das
+Rechnungsschema abgebildet). Auswahl, Prüfung auf echte Firmendaten und Grenzen:
+[docs/zugferd-realitaetscheck.md](../docs/zugferd-realitaetscheck.md).
 
 Ausgabe:
 
@@ -19,7 +48,8 @@ Ausgabe:
 
 ```json
 {
-  "id": "doc-0007", "seed": 42, "stichtag": "2026-12-15", "land": "AT", "vorlage": "at-3",
+  "id": "doc-0007", "seed": 42, "stichtag": "2026-12-15", "teil": "kalibrierung", "form": "scan_leicht",
+  "land": "AT", "vorlage": "at-3",
   "fehlerfall": "iban_abweichend",
   "rechnung": { "...": "nach schema/rechnung.schema.json, genau wie auf dem Dokument gedruckt" },
   "erwartet": { "ergebnis": "Prüffall", "verstoesse": ["iban_abweichend"], "betrugsverdacht": true }
@@ -48,8 +78,8 @@ und dient nur der Konsistenz der Ground Truth; maßgeblich sind die Regeln im Ke
 
 Bekannte Grenzen:
 
-- Die PDFs sind nicht byteidentisch zwischen Läufen (Chromium schreibt das Erstelldatum hinein); Inhalt und
-  Ground Truth sind gleich.
+- Die digitalen PDFs sind nicht byteidentisch zwischen Läufen (Chromium schreibt das Erstelldatum hinein); Inhalt
+  und Ground Truth sind gleich. Scans sind byteidentisch.
 - `pflichtangabe_fehlt` entfernt nur die USt-IdNr. des Lieferanten; die AT-Regel „ab 10.000 € Empfänger-UID“ wird
   nie verletzt.
 - Gutschriften übernehmen die Positionen der Bestellung mit positiven Beträgen und laufen wie Rechnungen durch.

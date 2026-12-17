@@ -8,13 +8,17 @@ authors = [
 ]
 requires-python = ">=3.13"
 dependencies = [
+    "augraphy>=8.2.6",
     "faker>=40.69.0",
     "jinja2>=3.1.6",
+    "pillow>=13.0.0",
     "playwright>=1.66.0",
+    "pypdfium2>=5.15.2",
 ]
 
 [project.scripts]
 testdaten = "testdaten:main"
+zugferd-laden = "testdaten.zugferd:main"
 
 [build-system]
 requires = ["uv_build>=0.13.17,<0.14.0"]

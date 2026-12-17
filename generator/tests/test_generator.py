@@ -1,12 +1,16 @@
 import copy
+from collections import Counter
 import json
 from datetime import date
 from pathlib import Path
 
 import jsonschema
+import numpy as np
 import pypdfium2
 import pytest
+from PIL import Image, ImageChops, ImageDraw
 
+from testdaten.scannen import scannen
 from testdaten import FEHLERFAELLE, SelbstcheckFehler, erzeuge, main, selbstcheck
 
 SCHEMA = json.loads((Path(__file__).parents[2] / "schema" / "rechnung.schema.json").read_text(encoding="utf-8"))
@@ -22,6 +26,11 @@ def iban_gueltig(iban: str) -> bool:
     """Prüfziffer nach ISO 13616 (mod 97), unabhängig vom Generator nachgerechnet."""
     umgestellt = iban[4:] + iban[:4]
     return int("".join(str(int(z, 36)) for z in umgestellt)) % 97 == 1
+
+
+def schluessel(dokument: dict) -> tuple[str, str]:
+    kopf = dokument["rechnung"]["kopfdaten"]
+    return kopf["lieferant"]["name"], kopf["rechnungsnummer"]
 
 
 def quersumme(zahl: int) -> int:
@@ -55,12 +64,11 @@ def test_ust_idnrn_von_lieferanten_und_empfaengern_haben_gueltige_pruefziffern(d
 
 
 def test_mahnungen_mahnen_nur_rechnungen(datensatz):
-    typ = {d["id"]: d["rechnung"]["dokumenttyp"] for d in datensatz.dokumente}
-    nummer = {d["rechnung"]["kopfdaten"]["rechnungsnummer"]: d["id"] for d in datensatz.dokumente
-              if d["rechnung"]["dokumenttyp"] in ("Rechnung", "Gutschrift") and d["fehlerfall"] != "dublette"}
+    typ = {schluessel(d): d["rechnung"]["dokumenttyp"] for d in datensatz.dokumente
+           if d["erwartet"]["ergebnis"] == "Dunkelverarbeitung"}
     for d in datensatz.dokumente:
         if d["rechnung"]["dokumenttyp"] == "Mahnung" and d["erwartet"]["gemahnte_rechnung_gebucht"]:
-            assert typ[nummer[d["rechnung"]["kopfdaten"]["rechnungsnummer"]]] == "Rechnung", d["id"]
+            assert typ[schluessel(d)] == "Rechnung", d["id"]
 
 
 def test_gleicher_seed_liefert_dieselbe_ground_truth_und_dieselben_stammdaten(datensatz):
@@ -136,8 +144,8 @@ def test_selbstcheck_erkennt_erwartung_die_nicht_zum_fehlerfall_passt(datensatz)
         selbstcheck(kaputt)
 
 
-def test_kommandozeile_rendert_pdfs_mit_den_werten_der_ground_truth(tmp_path):
-    main(["--seed", "7", "--anzahl", "8", "--stichtag", "2026-12-15", "--ziel", str(tmp_path)])
+def test_kommandozeile_rendert_digitale_pdfs_mit_den_werten_der_ground_truth_und_scans_ohne_textschicht(tmp_path):
+    main(["--seed", "7", "--anzahl", "8", "--kalibrierung", "0", "--stichtag", "2026-12-15", "--ziel", str(tmp_path)])
 
     stammdaten = json.loads((tmp_path / "stammdaten.json").read_text(encoding="utf-8"))
     assert len(stammdaten["lieferanten"]) == 40
@@ -146,9 +154,64 @@ def test_kommandozeile_rendert_pdfs_mit_den_werten_der_ground_truth(tmp_path):
     for gt_datei in gts:
         gt = json.loads(gt_datei.read_text(encoding="utf-8"))
         text = "".join(seite.get_textpage().get_text_range() for seite in pypdfium2.PdfDocument(gt_datei.with_suffix(".pdf")))
+        if gt["form"] != "digital":
+            assert text.strip() == "", gt["id"]  # Scan: nur Bild, keine Textschicht
+            continue
         kopf = gt["rechnung"]["kopfdaten"]
         assert kopf["lieferant"]["name"] in text, gt["id"]
         if kopf["rechnungsnummer"]:
             assert kopf["rechnungsnummer"] in text, gt["id"]
         if kopf["bruttobetrag"] is not None:
             assert f"{kopf['bruttobetrag']:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".") in text, gt["id"]
+
+
+@pytest.fixture(scope="module")
+def festgelegter_datensatz():
+    return erzeuge(seed=42, anzahl=600, stichtag=STICHTAG, kalibrierung=200).dokumente
+
+
+def test_datensatz_hat_kalibrierungs_und_testteil_mit_festen_anteilen(festgelegter_datensatz):
+    dokumente = festgelegter_datensatz
+
+    assert [d["teil"] for d in dokumente] == ["kalibrierung"] * 200 + ["test"] * 400
+    for teil, faktor in (("kalibrierung", 1), ("test", 2)):
+        auswahl = [d for d in dokumente if d["teil"] == teil]
+        typen = Counter(d["rechnung"]["dokumenttyp"] for d in auswahl)
+        formen = Counter(d["form"] for d in auswahl)
+        assert typen == {"Rechnung": 160 * faktor, "Gutschrift": 16 * faktor, "Mahnung": 14 * faktor, "Sonstiges": 10 * faktor}
+        assert formen == {"digital": 120 * faktor, "scan_leicht": 40 * faktor, "scan_stark": 40 * faktor}
+    assert 0.15 < sum(d["fehlerfall"] is not None for d in dokumente) / 600 < 0.25
+
+
+def test_verweise_bleiben_innerhalb_eines_teils(festgelegter_datensatz):
+    dokumente = festgelegter_datensatz
+    teil = {d["id"]: d["teil"] for d in dokumente}
+    gebuchte = [d for d in dokumente if d["erwartet"]["ergebnis"] == "Dunkelverarbeitung"]
+
+    for d in dokumente:
+        if "dublette_von" in d["erwartet"]:
+            assert teil[d["erwartet"]["dublette_von"]] == d["teil"], d["id"]
+        if d["erwartet"].get("gemahnte_rechnung_gebucht"):
+            assert any(schluessel(g) == schluessel(d) and g["teil"] == d["teil"] for g in gebuchte), d["id"]
+
+
+@pytest.fixture(scope="module")
+def seite():
+    bild = Image.new("L", (1654, 2339), 255)  # A4 bei 200 dpi
+    zeichnen = ImageDraw.Draw(bild)
+    for zeile in range(40):
+        zeichnen.text((150, 150 + zeile * 50), f"Position {zeile}: Kopierpapier A4 500 Blatt 12,50 EUR", fill=0)
+    return bild
+
+
+def abweichung(a: Image.Image, b: Image.Image) -> float:
+    return float(np.asarray(ImageChops.difference(a, b)).mean())
+
+
+def test_scan_ist_reproduzierbar_und_staerker_verfremdet_je_stufe(seite):
+    leicht, stark = scannen(seite, "leicht", 1), scannen(seite, "stark", 1)
+
+    assert scannen(seite, "stark", 1).tobytes() == stark.tobytes()
+    assert scannen(seite, "stark", 2).tobytes() != stark.tobytes()
+    assert leicht.size == stark.size == seite.size and leicht.mode == stark.mode == "L"
+    assert 0 < abweichung(seite, leicht) < abweichung(seite, stark)

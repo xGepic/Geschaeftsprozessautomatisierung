@@ -1,7 +1,7 @@
 # Eingangsrechnungen automatisiert verarbeiten
 
 Lokale Demo: Eingangsrechnungen hochladen, mit einem lokalen Modell auslesen und im ERP-Mock buchen.
-Fachsprache: [docs/GLOSSARY.md](docs/GLOSSARY.md) · Spezifikation: [docs/SPEC.md](docs/SPEC.md)
+Fachsprache: [docs/GLOSSARY.md](docs/GLOSSARY.md) · Spezifikation: [docs/SPEC.md](docs/SPEC.md) · Lizenzen Dritter: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 
 ## Starten
 
