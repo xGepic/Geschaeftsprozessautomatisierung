@@ -29,8 +29,11 @@ public sealed class Schritte(
             {
                 var modell = config["Extraktion:KleinesModell"]
                     ?? throw new InvalidOperationException("Extraktion:KleinesModell ist nicht gesetzt.");
-                var antwort = await extraktion.AuslesenAsync(
-                    await originale.LesenAsync(vorgang.Hash, ct), vorgang.Dateiname, vorgang.Inhaltstyp, modell, ct);
+                var pipeline = config["Extraktion:Pipeline"];
+                if (pipeline is not ("auto" or "ocr" or "vision"))
+                    throw new InvalidOperationException($"Extraktion:Pipeline muss auto, ocr oder vision sein, nicht „{pipeline}“.");
+                var antwort = await extraktion.AuslesenAsync(await originale.LesenAsync(vorgang.Hash, ct),
+                    vorgang.Dateiname, vorgang.Inhaltstyp, pipeline, modell, ct);
                 vorgang.Ausgelesen(antwort);
                 await db.SaveChangesAsync(ct);
             }

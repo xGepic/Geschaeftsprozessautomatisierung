@@ -26,6 +26,7 @@ public sealed class Vorgang
     public DateTimeOffset EingegangenAm { get; private set; } = DateTimeOffset.UtcNow;
     public Zustand Zustand { get; private set; } = Zustand.Eingegangen;
     public string? Extraktion { get; private set; }  // Antwort des Extraktionsdienstes (JSON)
+    public string? Pipeline { get; private set; }  // vom Extraktionsdienst tatsächlich genutzt: ocr oder vision
     public string? Buchungsnummer { get; private set; }
     public string? Pruefgruende { get; private set; }  // Verstöße als JSON-Array, gesetzt mit dem Wechsel in den Prüffall
     public bool Betrugsverdacht { get; private set; }
@@ -44,8 +45,10 @@ public sealed class Vorgang
         var messwerte = JsonNode.Parse(extraktion)!.AsObject().DeepClone().AsObject();
         messwerte.Remove("rechnung");
         messwerte.Remove("wahrscheinlichkeiten");
+        messwerte.Remove("fundstellen");
         Wechsle(Zustand.Ausgelesen, messwerte);
         Extraktion = extraktion;
+        Pipeline = (string?)messwerte["pipeline"];
     }
 
     /// <summary>Die ausgelesene Rechnung nach schema/rechnung.schema.json.</summary>

@@ -22,6 +22,12 @@ CC-BY-Quellen werden derzeit nicht genutzt.
 | [OpenTelemetry .NET](https://github.com/open-telemetry/opentelemetry-dotnet) | Apache-2.0 | Kern, ERP-Mock (ServiceDefaults): Traces, Metriken |
 | [OpenTelemetry Python](https://github.com/open-telemetry/opentelemetry-python) | Apache-2.0 | Extraktionsdienst: Traces |
 | [python-multipart](https://github.com/Kludex/python-multipart) | Apache-2.0 | Extraktionsdienst: Datei-Upload |
+| [Docling](https://github.com/docling-project/docling) 2.159.1 | MIT | Extraktionsdienst: OCR-Pfad (Layout, Tabellen, Markdown) |
+| [docling-layout-heron](https://huggingface.co/docling-project/docling-layout-heron) | Apache-2.0 | Layout-Modell, zur Laufzeit von Hugging Face geladen |
+| [docling-models](https://huggingface.co/docling-project/docling-models) (TableFormer) | CDLA-Permissive-2.0 | Tabellenstruktur, zur Laufzeit von Hugging Face geladen |
+| [PyTorch](https://github.com/pytorch/pytorch) | BSD-3-Clause | Extraktionsdienst: Docling-Modelle auf CUDA |
+| [Tesseract](https://github.com/tesseract-ocr/tesseract) (Build UB Mannheim) | Apache-2.0 | OCR-Engine, lokal installiert |
+| [tessdata_best](https://github.com/tesseract-ocr/tessdata_best) `deu` | Apache-2.0 | Tesseract-Sprachmodell, lokal installiert |
 | [xUnit.net](https://github.com/xunit/xunit) | Apache-2.0 | .NET-Tests |
 
 Die Lizenztexte liegen den Paketen bei; Apache-2.0: <https://www.apache.org/licenses/LICENSE-2.0>.

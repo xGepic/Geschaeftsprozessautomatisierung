@@ -1,0 +1,87 @@
+{
+  "id": "doc-0009",
+  "seed": 10,
+  "stichtag": "2026-12-15",
+  "teil": "test",
+  "form": "digital",
+  "fehlerfall": null,
+  "land": "DE",
+  "vorlage": "de-1",
+  "rechnung": {
+    "dokumenttyp": "Rechnung",
+    "kopfdaten": {
+      "lieferant": {
+        "name": "Mülichen",
+        "anschrift": "Emmerich-Stiffel-Weg 420, 01406 Holzminden"
+      },
+      "ust_idnr": "DE507405116",
+      "steuernummer": null,
+      "empfaenger": {
+        "name": "Beckmann",
+        "anschrift": "Junkengasse 3506, 66447 Torgau",
+        "uid": "DE779037742"
+      },
+      "rechnungsnummer": "RE-2026-0101",
+      "rechnungsdatum": "2026-10-30",
+      "leistungszeitraum": {
+        "von": "2026-10-22",
+        "bis": "2026-10-22"
+      },
+      "bestellnummer": "45000172",
+      "waehrung": "EUR",
+      "steuern": [
+        {
+          "steuersatz": 19.0,
+          "nettobetrag": 935.14,
+          "steuerbetrag": 177.68
+        },
+        {
+          "steuersatz": 7.0,
+          "nettobetrag": 124.9,
+          "steuerbetrag": 8.74
+        }
+      ],
+      "bruttobetrag": 1246.46,
+      "iban": "DE26899946460880738168",
+      "faelligkeitsdatum": "2026-11-13"
+    },
+    "positionen": [
+      {
+        "beschreibung": "Schreibtischleuchte LED",
+        "menge": 13.0,
+        "einheit": "Stk",
+        "einzelpreis_netto": 29.93,
+        "steuersatz": 19.0,
+        "betrag_netto": 389.09
+      },
+      {
+        "beschreibung": "Reinigungsmittel 10 l",
+        "menge": 12.0,
+        "einheit": "Kan",
+        "einzelpreis_netto": 28.31,
+        "steuersatz": 19.0,
+        "betrag_netto": 339.72
+      },
+      {
+        "beschreibung": "Ersatzteilset Hydraulik",
+        "menge": 1.0,
+        "einheit": "Satz",
+        "einzelpreis_netto": 206.33,
+        "steuersatz": 19.0,
+        "betrag_netto": 206.33
+      },
+      {
+        "beschreibung": "Druckerpapier A3",
+        "menge": 10.0,
+        "einheit": "Pkg",
+        "einzelpreis_netto": 12.49,
+        "steuersatz": 7.0,
+        "betrag_netto": 124.9
+      }
+    ]
+  },
+  "erwartet": {
+    "ergebnis": "Dunkelverarbeitung",
+    "verstoesse": []
+  }
+}

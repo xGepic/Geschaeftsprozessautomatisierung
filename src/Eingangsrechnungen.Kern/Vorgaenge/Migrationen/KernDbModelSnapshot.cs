@@ -53,6 +53,10 @@ namespace Eingangsrechnungen.Kern.Vorgaenge.Migrationen
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("Pipeline")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
                     b.Property<string>("Pruefgruende")
                         .HasColumnType("nvarchar(max)");
 

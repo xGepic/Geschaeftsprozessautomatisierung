@@ -4,11 +4,11 @@
 
 **Blocked by:** 03 (Durchstich: Upload bis Buchung)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Docling (Version festgelegt) mit Tabellenstruktur in TableFormer `ACCURATE` und Tesseract CLI `deu` aus `tessdata_best`. Das Layout-Modell läuft auf CUDA.
-- [ ] Bei digitalen PDFs wird die Textschicht genutzt, nur Scans und Bildbereiche gehen in die OCR
-- [ ] Das Modell bekommt Docling-Markdown, mit demselben Prompt und demselben Schema wie im Vision-Pfad
-- [ ] Die Antwort enthält zu den Feldern die Koordinaten aus dem DoclingDocument, soweit zuordenbar
-- [ ] Der Kern wählt die Pipeline per Einstellung, Voreinstellung ist `auto`. Die genutzte Pipeline wird am Vorgang gespeichert.
-- [ ] Tests an Teststelle 2 lassen Docling echt auf einigen festen Generator-Dokumenten laufen, mit einer Attrappe der Modell-API
+- [x] Docling (Version festgelegt) mit Tabellenstruktur in TableFormer `ACCURATE` und Tesseract CLI `deu` aus `tessdata_best`. Das Layout-Modell läuft auf CUDA.
+- [x] Bei digitalen PDFs wird die Textschicht genutzt, nur Scans und Bildbereiche gehen in die OCR
+- [x] Das Modell bekommt Docling-Markdown, mit demselben Prompt und demselben Schema wie im Vision-Pfad
+- [x] Die Antwort enthält zu den Feldern die Koordinaten aus dem DoclingDocument, soweit zuordenbar
+- [x] Der Kern wählt die Pipeline per Einstellung, Voreinstellung ist `auto`. Die genutzte Pipeline wird am Vorgang gespeichert.
+- [x] Tests an Teststelle 2 lassen Docling echt auf einigen festen Generator-Dokumenten laufen, mit einer Attrappe der Modell-API

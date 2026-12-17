@@ -1,0 +1,60 @@
+{
+  "id": "doc-0005",
+  "seed": 10,
+  "stichtag": "2026-12-15",
+  "teil": "test",
+  "form": "scan_leicht",
+  "fehlerfall": "summe",
+  "land": "AT",
+  "vorlage": "at-4",
+  "rechnung": {
+    "dokumenttyp": "Rechnung",
+    "kopfdaten": {
+      "lieferant": {
+        "name": "Griesser GmbH",
+        "anschrift": "Vogelstr. 36, 4007 Steyr"
+      },
+      "ust_idnr": "ATU85358764",
+      "steuernummer": null,
+      "empfaenger": {
+        "name": "Becker & Langer KG",
+        "anschrift": "Böschplatz 0, 7295 Mistelbach an der Zaya",
+        "uid": "ATU90377422"
+      },
+      "rechnungsnummer": "R202600101",
+      "rechnungsdatum": "2026-12-12",
+      "leistungszeitraum": {
+        "von": "2026-12-12",
+        "bis": "2026-12-12"
+      },
+      "bestellnummer": "45000197",
+      "waehrung": "EUR",
+      "steuern": [
+        {
+          "steuersatz": 20.0,
+          "nettobetrag": 1181.36,
+          "steuerbetrag": 236.27
+        }
+      ],
+      "bruttobetrag": 1407.63,
+      "iban": "AT081812695921172356",
+      "faelligkeitsdatum": "2027-01-11"
+    },
+    "positionen": [
+      {
+        "beschreibung": "Netzwerkswitch 24 Port",
+        "menge": 4.0,
+        "einheit": "Stk",
+        "einzelpreis_netto": 295.34,
+        "steuersatz": 20.0,
+        "betrag_netto": 1181.36
+      }
+    ]
+  },
+  "erwartet": {
+    "ergebnis": "Prüffall",
+    "verstoesse": [
+      "summe"
+    ]
+  }
+}

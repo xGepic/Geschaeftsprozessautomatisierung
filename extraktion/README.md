@@ -12,9 +12,34 @@ uv run pytest
 |---|---|---|
 | `MODELL_API_URL` | OpenAI-kompatible API (Ollama oder llama.cpp `llama-server`) | `http://localhost:11434/v1` |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | schaltet OpenTelemetry ein (setzt Aspire) | aus |
+| `TESSERACT_CMD` | Tesseract-CLI für den OCR-Pfad | `tesseract` im PATH, sonst `C:\Program Files\Tesseract-OCR\tesseract.exe` |
+| `TESSDATA_PREFIX` | Ordner mit `deu.traineddata` (tessdata_best), `osd.traineddata` und `configs/` | `%LOCALAPPDATA%\Eingangsrechnungen\tessdata` |
 
-`POST /auslesen` (multipart): `dokument` (PDF oder Bild), `pipeline` (`vision`; `ocr` folgt), `modell`,
+**OCR-Pfad einrichten** (einmalig): Docling 2.159.1 und PyTorch mit CUDA installiert `uv sync` (rund 3 GB). Dazu Tesseract
+und das deutsche Modell aus tessdata_best:
+
+```powershell
+winget install UB-Mannheim.TesseractOCR
+$ziel = "$env:LOCALAPPDATA\Eingangsrechnungen\tessdata"; mkdir $ziel
+curl.exe -L -o "$ziel\deu.traineddata" https://github.com/tesseract-ocr/tessdata_best/raw/main/deu.traineddata
+copy "C:\Program Files\Tesseract-OCR\tessdata\osd.traineddata" $ziel
+xcopy /e /i "C:\Program Files\Tesseract-OCR\tessdata\configs" "$ziel\configs"
+```
+
+Der tessdata-Pfad muss nur ASCII-Zeichen enthalten: Docling liest Tesseracts Sprachliste als UTF-8, Windows schreibt sie in
+der ANSI-Codepage. Ohne `configs/` liefert Tesseract Text statt TSV und Docling scheitert.
+
+`POST /auslesen` (multipart): `dokument` (PDF oder Bild), `pipeline` (`ocr`, `vision` oder `auto`), `modell`,
 optional `beispiele` als JSON-Liste mit höchstens 2 Einträgen `{dokument_text | dokument_bild (Data-URL), felder}`.
+
+**OCR-Pfad:** Docling nutzt bei digitalen PDFs die Textschicht und schickt nur Scans und Bildbereiche durch Tesseract
+(`deu`). Tabellen erkennt TableFormer `ACCURATE`, das Layout-Modell läuft auf CUDA. Das Modell bekommt Docling-Markdown
+mit Kopf- und Fußzeilen, sonst denselben Prompt und dasselbe Schema wie im Vision-Pfad. `auto` nimmt OCR, wenn das PDF
+eine Textschicht hat, sonst Vision; `pipeline` in der Antwort ist die tatsächlich genutzte.
+
+`fundstellen` (nur OCR-Pfad) bildet JSON-Pointer auf `{seite, links, oben, rechts, unten}` ab, als Anteil der Seite (0–1)
+mit Ursprung oben links. Die Fundstelle ist das kleinste Textelement oder die kleinste Tabellenzelle, in der der Wert so
+steht, wie eine deutsche Rechnung ihn druckt (`1.246,46`, `30.10.2026`). Werte, die nirgends stehen, fehlen.
 
 `wahrscheinlichkeiten` bildet JSON-Pointer der Felder (z. B. `/kopfdaten/iban`) auf die kleinste
 Token-Wahrscheinlichkeit im Wert ab. Liefert die Modell-API keine Logprobs, bleibt die Abbildung leer.

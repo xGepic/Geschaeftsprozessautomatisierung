@@ -80,7 +80,8 @@ def test_ohne_logprobs_bleiben_die_wahrscheinlichkeiten_leer(dienst, beispiel):
     assert r.json()["wahrscheinlichkeiten"] == {}
 
 
-def test_few_shot_beispiele_stehen_als_vorherige_runden_im_prompt(dienst, beispiel):
+@pytest.mark.parametrize("pipeline", ["vision", "ocr"])
+def test_few_shot_beispiele_stehen_als_vorherige_runden_im_prompt(dienst, beispiel, pipeline):
     client, mit_antwort = dienst
     attrappe = mit_antwort(modell_antwort(json.dumps(beispiel)))
     korrigiert = {**beispiel, "dokumenttyp": "Gutschrift"}
@@ -89,7 +90,7 @@ def test_few_shot_beispiele_stehen_als_vorherige_runden_im_prompt(dienst, beispi
         {"dokument_bild": "data:image/png;base64,QUJD", "felder": beispiel},
     ]
 
-    r = auslesen(client, beispiele=json.dumps(beispiele))
+    r = auslesen(client, pipeline=pipeline, beispiele=json.dumps(beispiele))
 
     assert r.status_code == 200, r.text
     nachrichten = attrappe.anfragen[0]["messages"]
@@ -187,21 +188,14 @@ def _bild_urls(attrappe):
     return [t["image_url"]["url"] for t in attrappe.anfragen[0]["messages"][-1]["content"] if t["type"] == "image_url"]
 
 
+@pytest.mark.parametrize("pipeline", ["vision", "ocr", "auto"])
 @pytest.mark.parametrize(
     "dokument, mime, status",
     [(b"<xml/>", "application/xml", 415), (b"%PDF-kaputt", "application/pdf", 422), (b"kein bild", "image/jpeg", 422)],
 )
-def test_unbrauchbare_dokumente_erreichen_das_modell_nicht(dienst, beispiel, dokument, mime, status):
+def test_unbrauchbare_dokumente_erreichen_das_modell_nicht(dienst, beispiel, dokument, mime, status, pipeline):
     client, mit_antwort = dienst
     attrappe = mit_antwort(modell_antwort(json.dumps(beispiel)))
 
-    assert auslesen(client, dokument, "datei", mime).status_code == status
-    assert attrappe.anfragen == []
-
-
-def test_ocr_pfad_ist_noch_nicht_umgesetzt(dienst, beispiel):
-    client, mit_antwort = dienst
-    attrappe = mit_antwort(modell_antwort(json.dumps(beispiel)))
-
-    assert auslesen(client, pipeline="ocr").status_code == 501
+    assert auslesen(client, dokument, "datei", mime, pipeline=pipeline).status_code == status
     assert attrappe.anfragen == []

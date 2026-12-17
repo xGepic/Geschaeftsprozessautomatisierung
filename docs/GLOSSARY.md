@@ -54,6 +54,10 @@ _Avoid_: PO-Matching, 3-Way-Match
 Ein Feld, dessen Fehler eine falsche Buchung oder Zahlung verursacht: Lieferant, USt-IdNr., Rechnungsnummer, Rechnungsdatum, Beträge, IBAN, Bestellnummer.
 _Avoid_: Pflichtfeld (das ist die gesetzliche Pflichtangabe)
 
+**Fundstelle**:
+Die Stelle auf dem Original, an der ein ausgelesenes Feld steht: Seite und Rechteck. Nur im OCR-Pfad bekannt.
+_Avoid_: Bounding Box, Koordinaten (als Begriff)
+
 **Auslesebedingter Verstoß**:
 Eine Regelverletzung, die vermutlich durch falsches Auslesen entsteht (Summe, fehlendes Pflichtfeld, ungültiges Format).
 _Avoid_: Extraktionsfehler

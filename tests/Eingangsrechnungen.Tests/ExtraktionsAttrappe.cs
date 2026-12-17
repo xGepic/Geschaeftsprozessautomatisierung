@@ -17,6 +17,9 @@ public sealed class ExtraktionsAttrappe : HttpMessageHandler
     /// <summary>Wandelt die ausgelesene Rechnung ab, bevor die Attrappe sie liefert.</summary>
     public Action<JsonObject> Aendern { get; set; } = _ => { };
 
+    /// <summary>Pipeline, die der Dienst als tatsächlich genutzt meldet.</summary>
+    public string GenutztePipeline { get; set; } = "vision";
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         var formular = await new MultipartReaderHilfe(request.Content!).LesenAsync(ct);
@@ -30,7 +33,7 @@ public sealed class ExtraktionsAttrappe : HttpMessageHandler
         {
             ["rechnung"] = rechnung,
             ["wahrscheinlichkeiten"] = new JsonObject { ["/kopfdaten/rechnungsnummer"] = 0.99 },
-            ["pipeline"] = "vision",
+            ["pipeline"] = GenutztePipeline,
             ["modell"] = Encoding.UTF8.GetString(formular["modell"]),
             ["laufzeit_s"] = 7.3, ["ladezeit_s"] = 0.0, ["eingabetokens"] = 2159, ["ausgabetokens"] = 450, ["gpu_sekunden"] = 7.1,
         };

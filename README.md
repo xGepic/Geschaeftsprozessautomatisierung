@@ -6,7 +6,8 @@ Fachsprache: [docs/GLOSSARY.md](docs/GLOSSARY.md) · Spezifikation: [docs/SPEC.m
 ## Starten
 
 Voraussetzungen: .NET SDK 10+, Docker Desktop (SQL Server), [uv](https://docs.astral.sh/uv/), Ollama nativ unter Windows mit
-`ollama pull qwen3.5:4b` und `ollama pull qwen3.6:27b`.
+`ollama pull qwen3.5:4b` und `ollama pull qwen3.6:27b`, für den OCR-Pfad Tesseract und eine NVIDIA-GPU
+(Einrichtung: [extraktion/README.md](extraktion/README.md)).
 
 ```sh
 dotnet run --project src/Eingangsrechnungen.AppHost
@@ -22,6 +23,8 @@ Der AppHost startet SQL Server, ERP-Mock, Kern und den Python-Extraktionsdienst;
 | ERP-Mock-Buchungen | http://localhost:5103/buchungen |
 
 Eine andere Modell-API (z. B. llama.cpp) setzt `ModellApiUrl` in `src/Eingangsrechnungen.AppHost/appsettings.json`.
+Die Pipeline wählt `Extraktion:Pipeline` im Kern: `auto` (Voreinstellung: OCR bei Textschicht, sonst Vision), `ocr` oder
+`vision`. Die genutzte Pipeline steht am Vorgang.
 Originaldokumente liegen unter `daten/originale/`, benannt nach ihrem SHA-256-Hash.
 
 **Stammdaten:** Der ERP-Mock importiert beim Start `daten/testdaten/stammdaten.json` (vorher `cd generator && uv run testdaten`),

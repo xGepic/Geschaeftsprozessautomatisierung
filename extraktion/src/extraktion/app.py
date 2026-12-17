@@ -14,10 +14,14 @@ if os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT"):  # von Aspire gesetzt; muss vor dem
 
 import httpx
 import pypdfium2
+from docling.exceptions import ConversionError
+from docling.utils.locks import pypdfium2_lock
 from fastapi import Depends, FastAPI, Form, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from PIL import Image
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError, model_validator
 
+from extraktion import ocr
 from extraktion.rechnung import SCHEMA, Rechnung
 from extraktion.wahrscheinlichkeit import feldwahrscheinlichkeiten
 
@@ -63,6 +67,7 @@ def _bild(url: str) -> dict:
 class Antwort(BaseModel):
     rechnung: Rechnung
     wahrscheinlichkeiten: dict[str, float]  # JSON-Pointer des Felds → Modell-Wahrscheinlichkeit
+    fundstellen: dict[str, ocr.Fundstelle]  # JSON-Pointer des Felds → Fundstelle, nur im OCR-Pfad
     pipeline: Literal["ocr", "vision"]
     modell: str
     laufzeit_s: float
@@ -84,9 +89,27 @@ def _png_url(bild: Image.Image) -> str:
     return f"data:image/png;base64,{base64.b64encode(puffer.getvalue()).decode()}"
 
 
+def _pdf(dokument: bytes, mime: str) -> pypdfium2.PdfDocument | None:
+    """Das geöffnete PDF, None bei einem Bild; andere Formate und kaputte PDFs erreichen das Modell nicht."""
+    if mime.startswith("image/"):
+        return None
+    if mime != "application/pdf":
+        raise HTTPException(415, f"Dokumentformat {mime} wird nicht unterstützt (PDF oder Bild).")
+    try:
+        return pypdfium2.PdfDocument(dokument)
+    except pypdfium2.PdfiumError as fehler:
+        raise HTTPException(422, f"PDF nicht lesbar: {fehler}")
+
+
+def hat_textschicht(dokument: bytes, mime: str) -> bool:
+    pdf = _pdf(dokument, mime)
+    return pdf is not None and any(seite.get_textpage().count_chars() > 0 for seite in pdf)
+
+
 def seitenbilder(dokument: bytes, mime: str) -> list[str]:
     """Data-URLs je Seite: PDFs werden mit DPI gerendert, Bilder auf dieselbe Auflösung verkleinert."""
-    if mime.startswith("image/"):
+    pdf = _pdf(dokument, mime)
+    if pdf is None:
         try:
             # shortcut: nur das erste Bild einer mehrseitigen TIFF, bei Bedarf alle Frames durchlaufen.
             bild = Image.open(io.BytesIO(dokument)).convert("RGB")
@@ -94,12 +117,6 @@ def seitenbilder(dokument: bytes, mime: str) -> list[str]:
             raise HTTPException(422, f"Bild nicht lesbar: {fehler}")
         bild.thumbnail((A4_LANGE_SEITE_PX, A4_LANGE_SEITE_PX))  # verkleinert nur, vergrößert nie
         return [_png_url(bild)]
-    if mime != "application/pdf":
-        raise HTTPException(415, f"Dokumentformat {mime} wird nicht unterstützt (PDF oder Bild).")
-    try:
-        pdf = pypdfium2.PdfDocument(dokument)
-    except pypdfium2.PdfiumError as fehler:
-        raise HTTPException(422, f"PDF nicht lesbar: {fehler}")
     # pypdfium2 annotiert scale als int, nimmt aber float
     return [_png_url(seite.render(scale=DPI / 72).to_pil()) for seite in pdf]  # pyright: ignore[reportArgumentType]
 
@@ -107,19 +124,34 @@ def seitenbilder(dokument: bytes, mime: str) -> list[str]:
 @app.post("/auslesen", response_model=Antwort)
 async def auslesen(
     dokument: UploadFile,
-    pipeline: Literal["ocr", "vision"] = Form(),
+    pipeline: Literal["ocr", "vision", "auto"] = Form(description="auto: OCR bei Textschicht, sonst Vision"),
     modell: str = Form(),
     beispiele: str = Form("[]", description="JSON-Liste mit höchstens 2 Few-Shot-Beispielen"),
     client: httpx.AsyncClient = Depends(modell_client),
 ) -> Antwort:
     start = time.perf_counter()
-    if pipeline == "ocr":
-        raise HTTPException(501, "Der OCR-Pfad ist noch nicht umgesetzt.")
     try:
         few_shot = _BEISPIELE.validate_json(beispiele)
     except ValidationError as fehler:
         raise HTTPException(422, json.loads(fehler.json(include_url=False)))
-    bilder = seitenbilder(await dokument.read(), dokument.content_type or "")
+    daten, mime = await dokument.read(), dokument.content_type or ""
+    bilder: list[str] = []
+    with pypdfium2_lock:  # pdfium ist nicht thread-sicher, Docling nutzt es nebenher im Threadpool
+        if pipeline == "auto":
+            pipeline = "ocr" if hat_textschicht(daten, mime) else "vision"
+        if pipeline == "ocr":
+            _pdf(daten, mime)  # dieselben Fehler wie im Vision-Pfad, bevor Docling startet
+        else:
+            bilder = seitenbilder(daten, mime)
+    docling_dok = None
+    if pipeline == "ocr":
+        try:
+            docling_dok = await run_in_threadpool(ocr.lesen, daten, mime)
+        except ConversionError as fehler:
+            raise HTTPException(422, f"Docling kann das Dokument nicht lesen: {fehler}")
+        dokument_inhalt = _nutzernachricht(f"Lies dieses Dokument aus:\n\n{ocr.markdown(docling_dok)}", [])
+    else:
+        dokument_inhalt = _nutzernachricht("Lies dieses Dokument aus.", [_bild(url) for url in bilder])
     nachrichten = [{"role": "system", "content": SYSTEM_PROMPT}]
     for b in few_shot:
         if b.dokument_bild is None:
@@ -127,7 +159,7 @@ async def auslesen(
         else:
             nachrichten.append(_nutzernachricht("Lies dieses Dokument aus.", [_bild(b.dokument_bild)]))
         nachrichten.append({"role": "assistant", "content": b.felder.model_dump_json()})
-    nachrichten.append(_nutzernachricht("Lies dieses Dokument aus.", [_bild(url) for url in bilder]))
+    nachrichten.append(dokument_inhalt)
     try:
         # Ollama lädt das Modell vorab, damit gpu_sekunden die Ladezeit nicht enthält; llama-server kennt das nicht (404).
         lade_start = time.perf_counter()
@@ -160,6 +192,7 @@ async def auslesen(
     return Antwort(
         rechnung=rechnung,
         wahrscheinlichkeiten=feldwahrscheinlichkeiten(inhalt, (wahl.get("logprobs") or {}).get("content")),
+        fundstellen=ocr.fundstellen(docling_dok, rechnung.model_dump(mode="json")) if docling_dok else {},
         pipeline=pipeline,
         modell=daten.get("model", modell),
         laufzeit_s=time.perf_counter() - start,
