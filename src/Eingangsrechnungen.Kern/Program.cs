@@ -112,6 +112,7 @@ api.MapGet("/{id:guid}", async (Guid id, VorgangService vorgaenge, CancellationT
         {
             v.Id, v.Dateiname, v.Zustand, v.EingegangenAm, v.Buchungsnummer, Pruefgruende = Json(v.Pruefgruende), v.Betrugsverdacht,
             v.Pipeline,
+            Rechnung = v.Extraktion is null ? null : v.Rechnung(),
             Ereignisse = v.Ereignisse.Select(e => new { e.Zeitpunkt, e.Art, Daten = Json(e.Daten) }),
         })
         : Results.NotFound());

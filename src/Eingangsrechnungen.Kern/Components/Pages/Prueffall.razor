@@ -36,7 +36,14 @@ else
         }
     </ul>
     <p class="legende">
-        <span class="unsicher">Gelb</span>: unsicher ausgelesen (Wahrscheinlichkeit höchstens @_schwellwert.ToString("0.00")).
+        @if (_schwellwert is { } schwelle)
+        {
+            <span class="unsicher">Gelb</span><text>: unsicher ausgelesen (Wahrscheinlichkeit höchstens @schwelle.ToString("0.00")).</text>
+        }
+        else
+        {
+            <text>E-Rechnung, ohne Modell aus dem XML gelesen.</text>
+        }
         <span class="verstoss">Rot</span>: verletzt eine Prüfregel.
         @if (_seitenbilder is not null) { <text>Ein fokussiertes Feld ist im Original umrahmt, sofern seine Fundstelle bekannt ist.</text> }
     </p>
@@ -147,7 +154,7 @@ else
     private JsonObject? _rechnung;    // die Rechnung in Bearbeitung
     private JsonObject _wahrscheinlichkeiten = [];
     private JsonObject _fundstellen = [];
-    private double _schwellwert;
+    private double? _schwellwert;  // null im Fast-Path: Confidence 1, nichts ist unsicher
     private List<string>? _seitenbilder;
     private string? _fokus;
     private readonly Dictionary<string, string> _eingabefehler = [];
@@ -173,7 +180,7 @@ else
         _rechnung = _ausgelesen.DeepClone().AsObject();
         _gruende = _vorgang.Gruende();
         _wahrscheinlichkeiten = _vorgang.Wahrscheinlichkeiten();
-        _schwellwert = Confidence.Schwellwert(Config, _vorgang.Modell());
+        _schwellwert = _vorgang.Modell() is { } modell ? Confidence.Schwellwert(Config, modell) : null;
         _fundstellen = _vorgang.Fundstellen();
         if (_fundstellen.Count > 0 && Offen) _seitenbilder = await SeitenbilderAsync(scope.ServiceProvider);
     }

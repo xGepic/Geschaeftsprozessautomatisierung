@@ -240,7 +240,7 @@ Jede Regel hat eine Kennung, eine Art (**auslesebedingt** oder **fachlich**), di
 5. Gibt es einen fachlichen Verstoß, wird der Vorgang sofort ein Prüffall.
 6. Liegt die Confidence unter dem Schwellwert oder gibt es einen auslesebedingten Verstoß, folgt eine Eskalation an das große Modell. Danach laufen Schritt 2 bis 5 erneut, nur ist Schritt 6 dann ausgeschlossen: Bleibt der Vorgang unsicher, wird er ein Prüffall.
 
-- Fast-Path-Vorgänge haben Confidence 1, unterliegen aber denselben Regeln.
+- Fast-Path-Vorgänge haben Confidence 1, unterliegen aber denselben Regeln. Einzige Ausnahme: Eine E-Rechnung ohne Positionen (nur Summen je Steuersatz, Rechnungsdatum bis 31.12.2027) wird ohne die Positionsregeln geprüft.
 - **Schwellwerte** werden pro Modell auf dem Kalibrierungsteil bestimmt. Ziel: höchstens 1 % falsche Felder in der Dunkelverarbeitung, unter dieser Bedingung eine möglichst hohe Automatisierungsquote. Die Schwellwerte stehen in der Konfiguration, und jeder Evaluationslauf speichert sie mit.
 - **Fallback-Kette** für das Signal aus dem Modell, abhängig vom Ergebnis des Logprobs-Spikes. **Gewählt ist Stufe 1** ([Spike](spike-logprobs.md)): Die Logprobs trennen zufällige Lesefehler; selbstsichere systematische Fehler (z. B. falsche Jahreszahl) fangen die auslesebedingten Regeln, nicht das Modellsignal.
   1. Ollama-Logprobs (Rohverteilung vor der Schema-Maske)
@@ -303,7 +303,7 @@ Jede Regel hat eine Kennung, eine Art (**auslesebedingt** oder **fachlich**), di
 - **Ground Truth je Dokument als JSON:** Felder im Rechnungsschema, erwartetes Ergebnis (Dunkelverarbeitung oder Prüffall) und die erwarteten Regelverstöße.
 - **Zusätzliche Datenquellen:**
   - **ZUGFeRD-Realitätscheck:** 25 gültige Hybrid-PDFs aus ZUGFeRD/corpus. Sie werden per Skript geladen, auf einen Commit gepinnt und nicht ins Repo kopiert. Die Ground Truth kommt aus dem eingebetteten XML.
-  - **Fast-Path-Tests:** die KoSIT-Testsuite (Apache-2.0).
+  - **Fast-Path-Tests:** die KoSIT-Testsuite (Apache-2.0) und zwei Mustangproject-Dateien aus ZUGFeRD/corpus, eine davon absichtlich fehlerhaft. Diese liegen im Repo, damit Teststelle 1 ohne Netz läuft (`tests/Eingangsrechnungen.Tests/ERechnungen/HERKUNFT.md`).
 
 ### Messung und Dashboard
 
@@ -406,7 +406,12 @@ Vorbehalte:
 
 ### Rechtlicher und fachlicher Rahmen E-Rechnung (Stand 17.12.2026)
 
-- **DE:** Empfangspflicht seit 1.1.2025. Ausstellungspflicht ab 1.1.2027 bei mehr als 800.000 € Vorjahresumsatz, ab 1.1.2028 für alle. MINIMUM und BASIC WL gelten nicht als E-Rechnung. Das BMF-Schreiben vom 15.10.2026 erlaubt 2027 strukturierte Daten nur mit Summen je Steuersatz. **Die BMF-Originale waren beim Recherchieren nicht erreichbar (HTTP 503) und sollten vor der Umsetzung gegengelesen werden.**
+- **DE:** Empfangspflicht seit 1.1.2025. Ausstellungspflicht ab 1.1.2027 bei mehr als 800.000 € Vorjahresumsatz, ab 1.1.2028 für alle. MINIMUM und BASIC WL gelten nicht als E-Rechnung.
+- **BMF-Schreiben vom 15.10.2026** (III C 5 - S 7287-a/00019/021/017), gegengelesen am 17.12.2026 (Original über zdh.de):
+  - Rn. 19: Nur Summen je Steuersatz statt Einzelpositionen sind **nur bei Bruttopreisrechnungen** zulässig, die **bis 31.12.2027** ausgestellt werden. Die Einzelpositionen müssen dann in einer menschenlesbaren eingebetteten Anlage stehen, auf die der strukturierte Teil hinweist. (Bisher stand hier pauschal „2027 nur Summen je Steuersatz“.)
+  - Rn. 22–23: Ein Geschäftsregelfehler ohne Formatfehler lässt die Datei umsatzsteuerlich eine E-Rechnung bleiben; ein Formatfehler (Rn. 6a des Schreibens vom 15.10.2025) nicht. Der Fast-Path prüft nur das XSD, also Formatfehler; Geschäftsregeln (KoSIT-Validator) gehören weiterhin nicht zum MVP.
+  - Technisch: UBL verlangt mindestens eine Rechnungsposition (`InvoiceLine` 1..n), CII nicht. Eine UBL-Rechnung „nur mit Summen“ trägt die Summen deshalb als Positionen je Steuersatz und besteht die Regeln ohne Sonderfall.
+- **BMF-Schreiben vom 15.10.2025** (III C 2 - S 7287-a/00019/007/243): am 17.12.2026 erneut nicht erreichbar (bundesfinanzministerium.de, HTTP 503). Die Aussagen zu MINIMUM/BASIC WL und den Ausstellungsfristen oben sind weiter nur über Sekundärquellen belegt.
 - **AT:** Strukturierte E-Rechnungen sind nur gegenüber dem Bund Pflicht. Ab 1.7.2030 kommt über ViDA die Pflicht für grenzüberschreitende B2B-Umsätze.
 - **Versionen:**
   - XRechnung 3.0.2. Version 4.0 kommt im Frühjahr 2027.

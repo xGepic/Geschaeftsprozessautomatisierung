@@ -33,6 +33,8 @@ public static class Regeln
     public static readonly Regel DatumPlausibel = new("datum_plausibel", Regel.Auslesebedingt, ["/kopfdaten/rechnungsdatum"]);
     // Kritische Felder unter dem Schwellwert, auch nach der Eskalation. Die Ground Truth führt das nicht als Verstoß.
     public static readonly Regel Unsicher = new("unsicher", Regel.Auslesebedingt, []);
+    // Ein Formatfehler macht die Datei umsatzsteuerlich zu einer sonstigen Rechnung; ein größeres Modell hilft nicht, daher fachlich.
+    public static readonly Regel ERechnungUngueltig = new("e_rechnung_ungueltig", Regel.Fachlich, []);
 
     public static readonly Regel LieferantUnbekannt = new("lieferant_unbekannt", Regel.Fachlich, ["/kopfdaten/lieferant/name"]);
     public static readonly Regel UstIdnrAbweichend = new("ust_idnr_abweichend", Regel.Fachlich, ["/kopfdaten/ust_idnr"]);

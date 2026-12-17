@@ -22,6 +22,9 @@ public sealed class Vorgang
     /// <summary>Ereignisse innerhalb von Ausgelesen, keine Zustände: Routing-Entscheidung und zweites Auslesen mit dem großen Modell.</summary>
     public const string GeprueftEreignis = "Geprüft", EskaliertEreignis = "Eskaliert";
 
+    /// <summary>Pipeline eines Vorgangs, den der E-Rechnungs-Fast-Path ohne Modell aus dem XML gelesen hat.</summary>
+    public const string FastPath = "fastpath";
+
     /// <summary>Ereignis im Prüffall: Der Sachbearbeiter hat Felder korrigiert.</summary>
     public const string KorrigiertEreignis = "Korrigiert";
 
@@ -34,7 +37,7 @@ public sealed class Vorgang
     public string? Extraktion { get; private set; }  // Antwort des Extraktionsdienstes mit dem kleinen Modell (JSON)
     public string? Eskalation { get; private set; }  // Antwort mit dem großen Modell (JSON), gesetzt nach einer Eskalation
     public string? Korrektur { get; private set; }  // vom Sachbearbeiter korrigierte Rechnung (JSON); die ausgelesene bleibt oben erhalten
-    public string? Pipeline { get; private set; }  // vom Extraktionsdienst tatsächlich genutzt: ocr oder vision
+    public string? Pipeline { get; private set; }  // ocr oder vision (vom Extraktionsdienst tatsächlich genutzt) oder fastpath
     public string? Buchungsnummer { get; private set; }
     public string? Pruefgruende { get; private set; }  // Verstöße als JSON-Array, gesetzt mit dem Wechsel in den Prüffall
     public bool Betrugsverdacht { get; private set; }
@@ -75,8 +78,14 @@ public sealed class Vorgang
     /// <summary>JSON-Pointer → Fundstelle im Original (seite, links, oben, rechts, unten als Anteile der Seite); nur im OCR-Pfad.</summary>
     public JsonObject Fundstellen() => Ergebnis()["fundstellen"]?.AsObject() ?? [];
 
-    /// <summary>Das Modell, das die geltende Rechnung ausgelesen hat.</summary>
-    public string Modell() => (string?)Ergebnis()["modell"] ?? throw new InvalidOperationException($"Vorgang {Id}: Antwort ohne Modell.");
+    public bool IstFastPath => Pipeline == FastPath;
+
+    /// <summary>Das Modell, das die geltende Rechnung ausgelesen hat; null im Fast-Path.</summary>
+    public string? Modell() =>
+        (string?)Ergebnis()["modell"] ?? (IstFastPath ? null : throw new InvalidOperationException($"Vorgang {Id}: Antwort ohne Modell."));
+
+    /// <summary>Formatfehler der E-Rechnung (XSD, Profil, nicht lesbar); nur im Fast-Path.</summary>
+    public IReadOnlyList<string> XmlFehler() => [.. (Ergebnis()["xml_fehler"]?.AsArray() ?? []).Select(f => (string)f!)];
 
     /// <summary>JSON-Pointer → Modell-Wahrscheinlichkeit zur geltenden Rechnung.</summary>
     public JsonObject Wahrscheinlichkeiten() => Ergebnis()["wahrscheinlichkeiten"]?.AsObject() ?? [];
@@ -119,8 +128,8 @@ public sealed class Vorgang
     {
         if (Zustand != Zustand.Prüffall)
             throw new InvalidOperationException($"Vorgang {Id}: Nur ein Prüffall lässt sich korrigieren, nicht {Zustand}.");
-        var vorher = Blaetter(Rechnung(), "").ToDictionary();
-        var nachher = Blaetter(rechnung, "").ToDictionary();
+        var vorher = Rechnungsschema.Blaetter(Rechnung()).ToDictionary();
+        var nachher = Rechnungsschema.Blaetter(rechnung).ToDictionary();
         var aenderungen = vorher.Keys.Union(nachher.Keys)
             .Where(f => !JsonNode.DeepEquals(vorher.GetValueOrDefault(f), nachher.GetValueOrDefault(f)))
             .Select(f => new JsonObject { ["feld"] = f, ["vorher"] = vorher.GetValueOrDefault(f)?.DeepClone(), ["nachher"] = nachher.GetValueOrDefault(f)?.DeepClone() });
@@ -133,14 +142,6 @@ public sealed class Vorgang
         });
         Korrektur = rechnung.ToJsonString();
     }
-
-    /// <summary>JSON-Pointer → Wert jedes Blattfelds; leere Listen und Objekte zählen nicht.</summary>
-    private static IEnumerable<KeyValuePair<string, JsonNode?>> Blaetter(JsonNode? knoten, string pfad) => knoten switch
-    {
-        JsonObject o => o.SelectMany(p => Blaetter(p.Value, $"{pfad}/{p.Key}")),
-        JsonArray a => a.SelectMany((k, i) => Blaetter(k, $"{pfad}/{i}")),
-        _ => [KeyValuePair.Create(pfad, knoten)],
-    };
 
     /// <summary>Der Sachbearbeiter gibt den Prüffall zur Buchung frei.</summary>
     /// <param name="bearbeitungszeit">Vom Öffnen des Prüffalls bis zur Entscheidung, falls gemessen.</param>

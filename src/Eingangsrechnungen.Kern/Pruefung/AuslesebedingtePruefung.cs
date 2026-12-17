@@ -8,19 +8,25 @@ namespace Eingangsrechnungen.Kern.Pruefung;
 public sealed class AuslesebedingtePruefung(IConfiguration config)
 {
     private const decimal Toleranz = 0.02m;
+    private static readonly DateOnly SummenJeSteuersatzBis = new(2027, 12, 31);
     private static readonly Dictionary<string, decimal[]> Steuersaetze = new() { ["DE"] = [19, 7, 0], ["AT"] = [20, 13, 10, 0] };
     private static readonly Dictionary<string, decimal> Kleinbetragsgrenze = new() { ["DE"] = 250m, ["AT"] = 400m };
     private static readonly Dictionary<string, string> Paragraf = new() { ["DE"] = "§ 14 UStG (DE)", ["AT"] = "§ 11 UStG (AT)" };
     private const decimal EmpfaengerUidUeberAt = 10_000m;
     private static readonly CultureInfo Deutsch = CultureInfo.GetCultureInfo("de-DE");
 
-    public List<Verstoss> Pruefen(JsonObject rechnung)
+    /// <param name="fastPath">Aus dem E-Rechnungs-Fast-Path: Fehlen die Positionen ganz (nur Summen je Steuersatz), entfallen die Positionsregeln.</param>
+    public List<Verstoss> Pruefen(JsonObject rechnung, bool fastPath)
     {
         var verstoesse = new List<Verstoss>();
         var land = Land(rechnung["kopfdaten"]);
-        if (Summen(rechnung) is { } summe) verstoesse.Add(summe);
+        // BMF-Schreiben vom 15.10.2026, Rn. 19: nur für Rechnungen bis Ende 2027, Einzelpositionen dann in einer Anlage.
+        // shortcut: Ob es eine Bruttopreisrechnung ist, sagt das XML nicht; geprüft wird nur das Datum. Ausbauen, falls das BMF ein Merkmal festlegt.
+        var ohnePositionen = fastPath && rechnung["positionen"] is JsonArray { Count: 0 }
+            && Datum(Wert(rechnung["kopfdaten"], "/kopfdaten/rechnungsdatum")) <= SummenJeSteuersatzBis;
+        if (Summen(rechnung, ohnePositionen) is { } summe) verstoesse.Add(summe);
         if (Saetze(rechnung, land) is { } satz) verstoesse.Add(satz);
-        if (Pflichtangaben(rechnung, land) is { } pflicht) verstoesse.Add(pflicht);
+        if (Pflichtangaben(rechnung, land, ohnePositionen) is { } pflicht) verstoesse.Add(pflicht);
         verstoesse.AddRange(FormatVerstoesse(rechnung["kopfdaten"]));
         if (Plausibel(rechnung["kopfdaten"]) is { } datum) verstoesse.Add(datum);
         return verstoesse;
@@ -78,7 +84,7 @@ public sealed class AuslesebedingtePruefung(IConfiguration config)
             && !string.IsNullOrWhiteSpace(text) ? text : null;
 
     /// <summary>Pflichtangaben; Kleinbetragsrechnungen (DE bis 250 €, AT bis 400 € brutto) mit verkürztem Katalog, AT über 10.000 € mit Empfänger-UID, im vollen Katalog nur mit UID des Lieferanten.</summary>
-    private static Verstoss? Pflichtangaben(JsonObject rechnung, string land)
+    private static Verstoss? Pflichtangaben(JsonObject rechnung, string land, bool ohnePositionen)
     {
         var kopf = rechnung["kopfdaten"];
         var brutto = Zahl(kopf?["bruttobetrag"]);
@@ -88,7 +94,7 @@ public sealed class AuslesebedingtePruefung(IConfiguration config)
             ("/kopfdaten/lieferant/name", "Name des Lieferanten", Vorhanden(kopf?["lieferant"]?["name"])),
             ("/kopfdaten/lieferant/anschrift", "Anschrift des Lieferanten", Vorhanden(kopf?["lieferant"]?["anschrift"])),
             ("/kopfdaten/rechnungsdatum", "Rechnungsdatum", Vorhanden(kopf?["rechnungsdatum"])),
-            ("/positionen", "Positionen", rechnung["positionen"] is JsonArray { Count: > 0 }),
+            ("/positionen", "Positionen", ohnePositionen || rechnung["positionen"] is JsonArray { Count: > 0 }),
             ("/kopfdaten/steuern", "Steuersatz und Steuerbetrag", kopf?["steuern"] is JsonArray { Count: > 0 }),
         };
         if (!kleinbetrag)
@@ -151,7 +157,7 @@ public sealed class AuslesebedingtePruefung(IConfiguration config)
     }
 
     /// <summary>Positionen ergeben den Nettobetrag je Steuersatz, Steuer = Netto × Satz, Netto plus Steuer ergibt Brutto (je ±0,02 €).</summary>
-    private static Verstoss? Summen(JsonObject rechnung)
+    private static Verstoss? Summen(JsonObject rechnung, bool ohnePositionen)
     {
         var kopf = rechnung["kopfdaten"];
         var meldungen = new List<string>();
@@ -194,7 +200,7 @@ public sealed class AuslesebedingtePruefung(IConfiguration config)
                 felder.UnionWith(["/positionen", "/kopfdaten/steuern"]);
                 continue;
             }
-            if (!ausPositionen.ContainsKey(satz) || Math.Abs(zeile.Netto - positionen) > Toleranz)
+            if (!ohnePositionen && (!ausPositionen.ContainsKey(satz) || Math.Abs(zeile.Netto - positionen) > Toleranz))
             {
                 meldungen.Add(AufDeutsch($"Die Positionen zu {Prozent(satz)} ergeben {positionen:N2} €, ausgewiesen sind {zeile.Netto:N2} € netto."));
                 felder.UnionWith(["/positionen", .. zeile.Zeilen.Select(z => $"{z}/nettobetrag")]);

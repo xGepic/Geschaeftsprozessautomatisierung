@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Eingangsrechnungen.Kern.ERechnung;
 using Eingangsrechnungen.Kern.Extraktion;
 using Eingangsrechnungen.Kern.Pruefung;
 using Eingangsrechnungen.Kern.Zielsystem;
@@ -29,15 +30,24 @@ public sealed class Schritte(
         {
             if (vorgang.Zustand == Zustand.Eingegangen)
             {
-                vorgang.Ausgelesen(await ExtrahierenAsync(vorgang, Einstellung("Extraktion:KleinesModell"), ct));
+                // E-Rechnungen liest der Kern selbst aus dem XML, ohne Python-Dienst und Modell.
+                vorgang.Ausgelesen(ERechnungen.FastPath(await originale.LesenAsync(vorgang.Hash, ct))
+                    ?? await ExtrahierenAsync(vorgang, Einstellung("Extraktion:KleinesModell"), ct));
                 await db.SaveChangesAsync(ct);
             }
             // Gespeicherte Ergebnisse überspringen das Auslesen: Eine Wiederholung leitet nur neu.
             while (vorgang.Zustand == Zustand.Ausgelesen)
             {
-                var verstoesse = await regeln.PruefenAsync(vorgang.Rechnung(), vorgang.Id.ToString(), ct);
+                List<Verstoss> verstoesse =
+                [
+                    .. await regeln.PruefenAsync(vorgang.Rechnung(), vorgang.Id.ToString(), vorgang.IstFastPath, ct),
+                    .. vorgang.XmlFehler() is [_, ..] xmlFehler
+                        ? [Regeln.ERechnungUngueltig.Verletzt($"Die E-Rechnung hat Formatfehler und gilt so nicht als E-Rechnung: {string.Join(" ", xmlFehler)}")]
+                        : Array.Empty<Verstoss>(),
+                ];
                 var modell = vorgang.Modell();  // das der geltenden Antwort, auch wenn sich die Konfiguration seither geändert hat
-                var schwellwert = Confidence.Schwellwert(config, modell);
+                // Fast-Path: Confidence 1 ohne Schwellwert; mit null ist kein Feld unsicher (Vergleich mit null ist falsch).
+                double? schwellwert = modell is null ? null : Confidence.Schwellwert(config, modell);
                 var kritisch = RelevanteFelder(vorgang, Confidence.Kritisch(vorgang.Wahrscheinlichkeiten(), verstoesse)).ToDictionary();
                 var unsicher = kritisch.Where(f => f.Value <= schwellwert).ToDictionary();  // Dunkelverarbeitung nur darüber
                 // Ein größeres Modell macht keinen unbekannten Lieferanten bekannt: Fachliche Verstöße werden sofort Prüffall.
@@ -45,7 +55,7 @@ public sealed class Schritte(
                 var fachlich = verstoesse.Any(v => v.Art == Regel.Fachlich && v.Kennung != Regeln.Mahnung.Kennung);
                 var entscheidung =
                     verstoesse.Count == 0 && unsicher.Count == 0 ? "Dunkelverarbeitung"
-                    : vorgang.Eskalation is null && !fachlich && (unsicher.Count > 0 || verstoesse.Any(v => v.Art == Regel.Auslesebedingt)) ? "Eskalation"
+                    : vorgang.Eskalation is null && !vorgang.IstFastPath && !fachlich && (unsicher.Count > 0 || verstoesse.Any(v => v.Art == Regel.Auslesebedingt)) ? "Eskalation"
                     : "Prüffall";
                 vorgang.Geprueft(new JsonObject
                 {
@@ -63,7 +73,7 @@ public sealed class Schritte(
                 {
                     // Felder, die schon ein Verstoß nennt, markiert der Sachbearbeiter dort; „unsicher“ nennt nur die übrigen.
                     var nurUnsicher = unsicher.Where(f => !verstoesse.Any(v => v.Felder.Contains(f.Key))).ToDictionary();
-                    vorgang.ZurPruefung(nurUnsicher.Count == 0 ? verstoesse : [.. verstoesse, UnsicherVerletzt(nurUnsicher, schwellwert)]);
+                    vorgang.ZurPruefung(nurUnsicher.Count == 0 ? verstoesse : [.. verstoesse, UnsicherVerletzt(nurUnsicher, schwellwert!.Value)]);
                 }
                 await db.SaveChangesAsync(ct);
                 // Dunkelverarbeitung; auch nach einem Absturz vor dem Einplanen, Buchen ist idempotent.

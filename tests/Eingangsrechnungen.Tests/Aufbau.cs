@@ -88,7 +88,7 @@ public sealed class Aufbau(SqlServer sql) : IAsyncLifetime
         foreach (var (name, inhalt) in dateien)
         {
             var teil = new ByteArrayContent(inhalt);
-            teil.Headers.ContentType = new("application/pdf");
+            teil.Headers.ContentType = new(name.EndsWith(".xml", StringComparison.OrdinalIgnoreCase) ? "application/xml" : "application/pdf");
             formular.Add(teil, "dokumente", name);
         }
         var antwort = await Kern.PostAsync("/api/vorgaenge", formular);

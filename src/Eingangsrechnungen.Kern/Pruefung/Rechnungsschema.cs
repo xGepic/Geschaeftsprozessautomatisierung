@@ -10,6 +10,14 @@ public static class Rechnungsschema
     private static readonly JsonSchema Schema = JsonSchema.FromText(
         new StreamReader(typeof(Rechnungsschema).Assembly.GetManifestResourceStream("rechnung.schema.json")!).ReadToEnd());
 
+    /// <summary>JSON-Pointer → Wert jedes Blattfelds; leere Listen und Objekte zählen nicht.</summary>
+    public static IEnumerable<KeyValuePair<string, JsonNode?>> Blaetter(JsonNode? knoten, string pfad = "") => knoten switch
+    {
+        JsonObject o => o.SelectMany(p => Blaetter(p.Value, $"{pfad}/{p.Key}")),
+        JsonArray a => a.SelectMany((k, i) => Blaetter(k, $"{pfad}/{i}")),
+        _ => [KeyValuePair.Create(pfad, knoten)],
+    };
+
     /// <summary>Verletzungen des Schemas als lesbare Meldungen mit JSON-Pointer; leer, wenn die Rechnung passt.</summary>
     public static List<string> Fehler(JsonNode? rechnung)
     {

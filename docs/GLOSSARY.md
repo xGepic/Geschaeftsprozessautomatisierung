@@ -16,6 +16,14 @@ _Avoid_: Kategorie, Klasse
 Eine Eingangsrechnung, die ihre Daten maschinenlesbar in einem strukturierten Format (XRechnung, ZUGFeRD, ebInterface) mitliefert.
 _Avoid_: PDF-Rechnung, digitale Rechnung
 
+**Fast-Path**:
+Der Weg einer E-Rechnung durch den Kern: ohne Modell direkt aus dem XML gelesen, mit Confidence 1 und denselben Prüfregeln.
+_Avoid_: Schnellweg, XML-Import
+
+**Formatfehler**:
+Eine E-Rechnung verletzt das XML-Schema, ist nicht lesbar oder hat ein unbekanntes Profil. Sie gilt dann umsatzsteuerlich nicht als E-Rechnung; der Vorgang wird Prüffall.
+_Avoid_: Validierungsfehler (meint auch Geschäftsregeln)
+
 ## Ablauf
 
 **Vorgang**:

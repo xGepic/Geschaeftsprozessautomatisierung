@@ -54,8 +54,8 @@ public sealed class VorgangService(KernDb db, IBackgroundJobClient jobs, Origina
     /// <summary>Lässt die Prüfregeln auf eine Korrektur laufen, ohne den Vorgang zu ändern. Null, wenn es den Vorgang nicht gibt.</summary>
     /// <exception cref="ArgumentException">Die Korrektur verletzt das Rechnungsschema.</exception>
     public async Task<List<Verstoss>?> KorrekturPruefenAsync(Guid id, JsonObject rechnung, CancellationToken ct) =>
-        await db.Vorgaenge.AsNoTracking().AnyAsync(v => v.Id == id, ct)
-            ? await RegelnAsync(id, rechnung, ct)
+        await db.Vorgaenge.AsNoTracking().SingleOrDefaultAsync(v => v.Id == id, ct) is { } vorgang
+            ? await RegelnAsync(vorgang, rechnung, ct)
             : null;
 
     /// <summary>Speichert die Korrektur eines Prüffalls und gibt ihn frei; verbleibende Verstöße stehen im Audit-Trail.</summary>
@@ -64,19 +64,19 @@ public sealed class VorgangService(KernDb db, IBackgroundJobClient jobs, Origina
     public async Task<Vorgang?> KorrigierenUndFreigebenAsync(Guid id, JsonObject rechnung, TimeSpan? bearbeitungszeit, CancellationToken ct)
     {
         if (await db.Vorgaenge.SingleOrDefaultAsync(v => v.Id == id, ct) is not { } vorgang) return null;
-        var verstoesse = await RegelnAsync(id, rechnung, ct);
+        var verstoesse = await RegelnAsync(vorgang, rechnung, ct);
         vorgang.Korrigieren(rechnung, verstoesse);
         vorgang.Freigeben(bearbeitungszeit);
         await FreigegebenSpeichernAsync(vorgang, ct);
         return vorgang;
     }
 
-    private async Task<List<Verstoss>> RegelnAsync(Guid id, JsonObject rechnung, CancellationToken ct)
+    private async Task<List<Verstoss>> RegelnAsync(Vorgang vorgang, JsonObject rechnung, CancellationToken ct)
     {
         // Die Korrektur kommt von außen (API, Oberfläche): erst gegen das Schema, sonst laufen die Regeln auf fremder Struktur.
         if (Rechnungsschema.Fehler(rechnung) is [_, ..] fehler)
             throw new ArgumentException("Die Korrektur passt nicht zum Rechnungsschema: " + string.Join("; ", fehler));
-        return await regeln.PruefenAsync(rechnung, id.ToString(), ct);
+        return await regeln.PruefenAsync(rechnung, vorgang.Id.ToString(), vorgang.IstFastPath, ct);
     }
 
     private async Task FreigegebenSpeichernAsync(Vorgang vorgang, CancellationToken ct)
