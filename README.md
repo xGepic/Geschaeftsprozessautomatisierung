@@ -29,4 +29,5 @@ Originaldokumente liegen unter `daten/originale/`, benannt nach ihrem SHA-256-Ha
 ```sh
 dotnet test                       # Teststelle 1: Kern + ERP-Mock, SQL Server per Testcontainers (Docker nötig)
 cd extraktion && uv run pytest    # Teststelle 2: Python-Extraktionsdienst
+cd generator && uv run pytest     # Testdatengenerator (Testdaten erzeugen: siehe generator/README.md)
 ```

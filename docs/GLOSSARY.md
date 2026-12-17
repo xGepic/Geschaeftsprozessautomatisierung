@@ -30,6 +30,10 @@ _Avoid_: Autopilot, Straight-Through
 Ein Vorgang, der wegen Unsicherheit oder verletzter Regeln einem Sachbearbeiter zur Prüfung vorgelegt wird.
 _Avoid_: Ausnahme, Fehlerfall, Klärfall
 
+**Eingebauter Fehlerfall**:
+Ein absichtlicher Regelverstoß, den der Testdatengenerator in ein Dokument einbaut (Feld `fehlerfall` der Ground Truth); er soll zu einem Prüffall führen.
+_Avoid_: Fehlerfall für den Prüffall selbst
+
 **Sachbearbeiter**:
 Die Person, die Prüffälle prüft, korrigiert und freigibt oder ablehnt.
 _Avoid_: Reviewer, Nutzer

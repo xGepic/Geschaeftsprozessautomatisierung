@@ -1,0 +1,3 @@
+{% extends "basis.html.j2" %}
+{% block stil %}.kopf{display:flex;justify-content:space-between;border-bottom:1px solid #000;padding-bottom:2mm} table.posten{border:2px solid #000} table.posten th{background:#000;color:#fff;text-align:left}{% endblock %}
+{% block kopf %}<header class="kopf"><strong style="font-size:14pt">{{ k.lieferant.name }}</strong><span>{{ k.lieferant.anschrift }}</span></header>{% endblock %}

@@ -1,0 +1,90 @@
+{%- set at = d.land == "AT" -%}
+{%- set uid_label = "UID-Nr." if at else "USt-IdNr." -%}
+{%- set titel = {"Rechnung": "Rechnung", "Gutschrift": "Gutschrift", "Mahnung": "Zahlungserinnerung", "Sonstiges": "Lieferschein"}[r.dokumenttyp] -%}
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>{{ titel }}</title>
+<style>
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 10pt; color: #222; }
+  .empfaenger { margin-top: 18mm; line-height: 1.4; }
+  .meta { float: right; margin-top: -22mm; line-height: 1.5; }
+  .meta td { padding: 0 0 0 4mm; }
+  h1 { font-size: 16pt; margin: 14mm 0 6mm; clear: both; }
+  table.posten { width: 100%; border-collapse: collapse; }
+  table.posten th, table.posten td { padding: 2mm; }
+  .zahl { text-align: right; white-space: nowrap; }
+  table.summen { margin: 6mm 0 0 auto; }
+  table.summen td { padding: 1mm 0 1mm 8mm; }
+  .gesamt { font-weight: bold; border-top: 1px solid #222; }
+  footer { margin-top: 16mm; font-size: 8pt; color: #555; border-top: 1px solid #aaa; padding-top: 2mm; }
+  {% block stil %}{% endblock %}
+</style>
+</head>
+<body>
+{% block kopf %}{% endblock %}
+
+<div class="empfaenger">
+  {{ k.empfaenger.name }}<br>{{ k.empfaenger.anschrift }}<br>{{ uid_label }} {{ k.empfaenger.uid }}
+</div>
+
+<table class="meta">
+  {% if r.dokumenttyp == "Sonstiges" %}
+  <tr><td>Lieferdatum</td><td>{{ d.lieferdatum | datum }}</td></tr>
+  {% elif r.dokumenttyp == "Mahnung" %}
+  <tr><td>Datum</td><td>{{ d.stichtag | datum }}</td></tr>
+  {% else %}
+  <tr><td>{{ titel }}snummer</td><td>{{ k.rechnungsnummer }}</td></tr>
+  <tr><td>{{ titel }}sdatum</td><td>{{ k.rechnungsdatum | datum }}</td></tr>
+  <tr><td>{{ "Leistungszeitraum" if k.leistungszeitraum.von != k.leistungszeitraum.bis else "Leistungsdatum" }}</td>
+      <td>{{ k.leistungszeitraum.von | datum }}{% if k.leistungszeitraum.von != k.leistungszeitraum.bis %} – {{ k.leistungszeitraum.bis | datum }}{% endif %}</td></tr>
+  {% endif %}
+  {% if k.bestellnummer %}<tr><td>Ihre Bestellung</td><td>{{ k.bestellnummer }}</td></tr>{% endif %}
+</table>
+
+<h1>{{ titel }}</h1>
+
+{% if r.dokumenttyp == "Mahnung" %}
+<p>Sehr geehrte Damen und Herren,</p>
+<p>leider konnten wir zu folgender Rechnung noch keinen Zahlungseingang feststellen:</p>
+<table class="posten">
+  <tr><th>Rechnungsnummer</th><th>Rechnungsdatum</th><th class="zahl">Offener Betrag</th></tr>
+  <tr><td>{{ k.rechnungsnummer }}</td><td>{{ k.rechnungsdatum | datum }}</td><td class="zahl">{{ k.bruttobetrag | geld }} €</td></tr>
+</table>
+<p>Bitte überweisen Sie den offenen Betrag bis zum {{ k.faelligkeitsdatum | datum }} auf das unten genannte Konto.</p>
+{% elif r.dokumenttyp == "Sonstiges" %}
+<p>Wir liefern Ihnen folgende Waren:</p>
+<table class="posten">
+  <thead><tr><th>Pos.</th><th>Beschreibung</th><th class="zahl">Menge</th><th>Einheit</th></tr></thead>
+  <tbody>
+  {% for p in r.positionen %}<tr><td>{{ loop.index }}</td><td>{{ p.beschreibung }}</td><td class="zahl">{{ p.menge | zahl }}</td><td>{{ p.einheit }}</td></tr>{% endfor %}
+  </tbody>
+</table>
+<p>Ware erhalten: ______________________</p>
+{% else %}
+<table class="posten">
+  <thead><tr><th>Pos.</th><th>Beschreibung</th><th class="zahl">Menge</th><th>Einheit</th><th class="zahl">Einzelpreis</th><th class="zahl">USt</th><th class="zahl">Betrag netto</th></tr></thead>
+  <tbody>
+  {% for p in r.positionen %}
+  <tr><td>{{ loop.index }}</td><td>{{ p.beschreibung }}</td><td class="zahl">{{ p.menge | zahl }}</td><td>{{ p.einheit }}</td>
+      <td class="zahl">{{ p.einzelpreis_netto | geld }} €</td><td class="zahl">{{ p.steuersatz | zahl }} %</td><td class="zahl">{{ p.betrag_netto | geld }} €</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<table class="summen">
+  {% for s in k.steuern %}
+  <tr><td>Netto {{ s.steuersatz | zahl }} %</td><td class="zahl">{{ s.nettobetrag | geld }} €</td></tr>
+  <tr><td>{{ "USt" if at else "MwSt" }} {{ s.steuersatz | zahl }} %</td><td class="zahl">{{ s.steuerbetrag | geld }} €</td></tr>
+  {% endfor %}
+  <tr class="gesamt"><td>{{ "Rechnungsbetrag" if at else "Gesamtbetrag" }}{% if r.dokumenttyp == "Gutschrift" %} (Gutschrift){% endif %}</td><td class="zahl">{{ k.bruttobetrag | geld }} €</td></tr>
+</table>
+<p>Zahlbar bis {{ k.faelligkeitsdatum | datum }} ohne Abzug.</p>
+{% endif %}
+
+<footer>
+  {{ k.lieferant.name }} · {{ k.lieferant.anschrift }}{% if k.ust_idnr %} · {{ uid_label }} {{ k.ust_idnr }}{% endif %}<br>
+  {% if k.iban %}Bankverbindung: IBAN {{ k.iban }}{% endif %}
+</footer>
+</body>
+</html>
