@@ -78,7 +78,7 @@ def entladen(modell: str) -> None:
 def bildtokens(modell: str, seite: bytes) -> int:
     def tokens(inhalt) -> int:
         r = httpx.post(f"{MODELL_API_URL}/chat/completions", timeout=600, json={
-            "model": modell, "max_tokens": 1, "think": False, "messages": [{"role": "user", "content": inhalt}]})
+            "model": modell, "max_tokens": 1, "reasoning_effort": "none", "messages": [{"role": "user", "content": inhalt}]})
         return r.raise_for_status().json()["usage"]["prompt_tokens"]
 
     url = f"data:image/png;base64,{base64.b64encode(seite).decode()}"
@@ -86,6 +86,7 @@ def bildtokens(modell: str, seite: bytes) -> int:
 
 
 def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]  (Windows-Konsole ist cp1252)
     client = TestClient(app)
     tags = httpx.get(f"{OLLAMA}/api/tags")  # nur Ollama; llama-server liefert 404
     digests = {m["name"]: m["digest"] for m in tags.json()["models"]} if tags.is_success else {}

@@ -140,7 +140,7 @@ async def auslesen(
                 "model": modell,
                 "messages": nachrichten,
                 "temperature": 0,
-                "think": False,
+                "reasoning_effort": "none",  # think: false ignoriert Ollama über /v1 (Spike 01)
                 "logprobs": True,
                 "response_format": {"type": "json_schema", "json_schema": {"name": "rechnung", "schema": SCHEMA}},
             },

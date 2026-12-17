@@ -203,8 +203,8 @@ Eine lokal laufende Anwendung nimmt Eingangsrechnungen als PDF, Scan oder E-Rech
 - **Wer welches Modell wann aufruft, entscheidet der Kern.** Bei einer Eskalation ruft er den Dienst ein zweites Mal mit dem großen Modell auf.
 - **OCR-Pfad:** Docling (MIT, Version gepinnt) mit `do_table_structure` und TableFormer `ACCURATE`, OCR-Engine Tesseract CLI mit `deu` aus `tessdata_best`, Layout-Modell auf CUDA. Digitale PDFs nutzen automatisch die Textschicht, Scans und Bildbereiche gehen in die OCR. Ans Modell geht Docling-Markdown, die Koordinaten kommen aus dem DoclingDocument-JSON.
 - **Vision-Pfad:** Die Seite wird mit 150–200 dpi als Bild gerendert und mit demselben Prompt und demselben Schema ans Modell geschickt.
-- **Modellaufruf:** Ollama über die OpenAI-kompatible API, damit ein Wechsel zu llama.cpp `llama-server` nur eine Konfigurationsänderung ist. Jeder Request setzt Schema-Zwang (`format` bzw. `response_format`), `think: false`, `temperature: 0` und `logprobs: true`.
-- **Modelle:** Messung und Betrieb mit `qwen3.5:4b → qwen3.6:27b`, Entwicklung mit `qwen3.5:2b → qwen3.5:9b`. Optional als zweite Familie `gemma4:e4b → gemma4:26b`. Alle Tags sind per Digest gepinnt.
+- **Modellaufruf:** Ollama über die OpenAI-kompatible API, damit ein Wechsel zu llama.cpp `llama-server` nur eine Konfigurationsänderung ist. Jeder Request setzt Schema-Zwang (`format` bzw. `response_format`), `reasoning_effort: "none"` (Ollama ignoriert `think: false` über `/v1`, siehe [Spike](spike-logprobs.md)), `temperature: 0` und `logprobs: true`.
+- **Modelle:** Messung und Betrieb mit `qwen3.5:4b → qwen3.6:27b`, Entwicklung mit `qwen3.5:2b → qwen3.5:9b`. Optional als zweite Familie `gemma4:e4b → gemma4:26b`. Alle Tags sind per Digest gepinnt: `qwen3.5:4b` `d8b0f5e9760c…`, `qwen3.6:27b` `bcbdbd4bcf86…` (volle Digests im [Spike](spike-logprobs.md)).
 - Die Modell-Wahrscheinlichkeit pro Feld ist die kleinste Token-Wahrscheinlichkeit innerhalb des Feldwerts.
 - Der Dienst exportiert OpenTelemetry, damit Traces im Aspire-Dashboard durchgängig sind.
 
@@ -241,8 +241,8 @@ Jede Regel hat eine Kennung, eine Art (**auslesebedingt** oder **fachlich**), di
 
 - Fast-Path-Vorgänge haben Confidence 1, unterliegen aber denselben Regeln.
 - **Schwellwerte** werden pro Modell auf dem Kalibrierungsteil bestimmt. Ziel: höchstens 1 % falsche Felder in der Dunkelverarbeitung, unter dieser Bedingung eine möglichst hohe Automatisierungsquote. Die Schwellwerte stehen in der Konfiguration, und jeder Evaluationslauf speichert sie mit.
-- **Fallback-Kette** für das Signal aus dem Modell, abhängig vom Ergebnis des Logprobs-Spikes:
-  1. Ollama-Logprobs
+- **Fallback-Kette** für das Signal aus dem Modell, abhängig vom Ergebnis des Logprobs-Spikes. **Gewählt ist Stufe 1** ([Spike](spike-logprobs.md)): Die Logprobs trennen zufällige Lesefehler; selbstsichere systematische Fehler (z. B. falsche Jahreszahl) fangen die auslesebedingten Regeln, nicht das Modellsignal.
+  1. Ollama-Logprobs (Rohverteilung vor der Schema-Maske)
   2. llama.cpp-Logprobs (Rohverteilung vor dem Sampler, dokumentiert)
   3. Übereinstimmung von kleinem und großem Modell. Dann laufen alle Dokumente durch beide Modelle.
 
@@ -455,8 +455,8 @@ Vorbehalte:
 
 ### Offene Risiken
 
-- Ob Ollama Logprobs vor oder nach der Schema-Maske liefert, ist nicht dokumentiert. Das klärt der Spike.
-- Geschwindigkeiten und VRAM-Bedarf sind geschätzt, nicht gemessen. Eine grobe Schätzung pro Rechnung: kleines Modell 3–5 s, großes Modell 10–20 s, Docling einige Seiten pro Sekunde. Beim Paar `4b → 27b` passen nicht beide Modelle gleichzeitig in 24 GB. Ladezeiten werden deshalb in der Messung getrennt ausgewiesen, oder Eskalationen werden gesammelt abgearbeitet.
+- ~~Ob Ollama Logprobs vor oder nach der Schema-Maske liefert~~: geklärt, vor der Maske ([Spike](spike-logprobs.md)).
+- Geschwindigkeiten und VRAM-Bedarf sind geschätzt, nicht gemessen. Gemessen pro einseitiger Rechnung im Vision-Pfad: kleines Modell 7 s, großes 12 s, Ladezeit beim Wechsel 6 bzw. 10 s ([Spike](spike-logprobs.md)). Docling: geschätzt einige Seiten pro Sekunde. Beim Paar `4b → 27b` passen nicht beide Modelle gleichzeitig in 24 GB. Ladezeiten werden deshalb in der Messung getrennt ausgewiesen, oder Eskalationen werden gesammelt abgearbeitet.
 - Die Modell-Benchmarks stammen von den Herstellern, Belege für deutsche Rechnungen gibt es nicht. Genau das misst der Evaluationslauf.
 - Tesseract kann auf Scans ohne Vorverarbeitung schwanken. RapidOCR ist eine GPU-Alternative, die Erkennung deutscher Umlaute ist ungetestet.
 - Docling und Aspire ändern sich schnell. Versionen pinnen.

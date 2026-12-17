@@ -37,7 +37,7 @@ def test_modellaufruf_erzwingt_schema_ohne_thinking_mit_logprobs_und_seitenbilde
     anfrage = attrappe.anfragen[0]
     assert anfrage["model"] == "qwen3.6:27b"
     assert anfrage["temperature"] == 0
-    assert anfrage["think"] is False
+    assert anfrage["reasoning_effort"] == "none"  # Ollama ignoriert think über /v1 (Spike 01)
     assert anfrage["logprobs"] is True
     assert anfrage["response_format"]["type"] == "json_schema"
     assert anfrage["response_format"]["json_schema"]["schema"] == SCHEMA
