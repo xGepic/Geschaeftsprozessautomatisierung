@@ -61,4 +61,33 @@ public sealed class ErpMockTests(SqlServer sql) : IAsyncLifetime
         Assert.All(antworten, a => Assert.True(a.IsSuccessStatusCode, a.StatusCode.ToString()));
         Assert.Single((await _system.Erp.GetFromJsonAsync<JsonArray>("/buchungen"))!);
     }
+
+    [Fact]
+    public async Task Stammdatenimport_ersetzt_Lieferanten_und_Bestellungen()
+    {
+        var neu = JsonNode.Parse("""
+            { "lieferanten": [{ "id": "L100", "name": "Neu GmbH", "ustIdnr": "DE123456789", "iban": "DE89370400440532013000" }],
+              "bestellungen": [{ "nummer": "4500000001", "lieferantId": "L100", "betrag": 12.34 }] }
+            """);
+
+        (await _system.Erp.PutAsJsonAsync("/stammdaten", neu)).EnsureSuccessStatusCode();
+
+        var lieferant = Assert.Single((await _system.Erp.GetFromJsonAsync<JsonArray>("/lieferanten"))!)!;
+        Assert.Equal("Neu GmbH", (string)lieferant["name"]!);
+        var bestellung = Assert.Single((await _system.Erp.GetFromJsonAsync<JsonArray>("/bestellungen"))!)!;
+        Assert.Equal(12.34m, (decimal)bestellung["betrag"]!);
+    }
+
+    [Fact]
+    public async Task Stammdatenimport_mit_Bestellung_eines_unbekannten_Lieferanten_wird_abgewiesen_und_aendert_nichts()
+    {
+        var kaputt = JsonNode.Parse("""
+            { "lieferanten": [], "bestellungen": [{ "nummer": "4500000001", "lieferantId": "L999", "betrag": 1 }] }
+            """);
+
+        var antwort = await _system.Erp.PutAsJsonAsync("/stammdaten", kaputt);
+
+        Assert.Equal(HttpStatusCode.BadRequest, antwort.StatusCode);
+        Assert.Equal(2, (await _system.Erp.GetFromJsonAsync<JsonArray>("/lieferanten"))!.Count);
+    }
 }

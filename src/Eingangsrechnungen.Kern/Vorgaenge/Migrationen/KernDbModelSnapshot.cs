@@ -28,6 +28,9 @@ namespace Eingangsrechnungen.Kern.Vorgaenge.Migrationen
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<bool>("Betrugsverdacht")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Buchungsnummer")
                         .HasColumnType("nvarchar(max)");
 
@@ -48,6 +51,9 @@ namespace Eingangsrechnungen.Kern.Vorgaenge.Migrationen
 
                     b.Property<string>("Inhaltstyp")
                         .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Pruefgruende")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Zustand")

@@ -14,6 +14,9 @@ public sealed class ExtraktionsAttrappe : HttpMessageHandler
     /// <summary>Rechnungsnummer, die die Attrappe für ein Dokument ausliest; Standard: RE-1.</summary>
     public Func<byte[], string> Rechnungsnummer { get; set; } = _ => "RE-1";
 
+    /// <summary>Wandelt die ausgelesene Rechnung ab, bevor die Attrappe sie liefert.</summary>
+    public Action<JsonObject> Aendern { get; set; } = _ => { };
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         var formular = await new MultipartReaderHilfe(request.Content!).LesenAsync(ct);
@@ -21,9 +24,11 @@ public sealed class ExtraktionsAttrappe : HttpMessageHandler
         lock (Anfragen)
             Anfragen.Add(new(request.RequestUri!.AbsolutePath, Encoding.UTF8.GetString(formular["pipeline"]),
                 Encoding.UTF8.GetString(formular["modell"]), dokument));
+        var rechnung = Rechnung(Rechnungsnummer(dokument));
+        Aendern(rechnung);
         var antwort = new JsonObject
         {
-            ["rechnung"] = Rechnung(Rechnungsnummer(dokument)),
+            ["rechnung"] = rechnung,
             ["wahrscheinlichkeiten"] = new JsonObject { ["/kopfdaten/rechnungsnummer"] = 0.99 },
             ["pipeline"] = "vision",
             ["modell"] = Encoding.UTF8.GetString(formular["modell"]),

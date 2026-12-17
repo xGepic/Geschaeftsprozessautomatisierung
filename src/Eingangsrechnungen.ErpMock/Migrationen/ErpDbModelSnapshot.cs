@@ -60,7 +60,11 @@ namespace Eingangsrechnungen.ErpMock.Migrationen
                         .HasColumnType("nvarchar(450)");
 
                     b.Property<string>("Lieferant")
-                        .HasColumnType("nvarchar(450)");
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("LieferantSchluessel")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<string>("Rechnung")
                         .IsRequired()
@@ -74,9 +78,9 @@ namespace Eingangsrechnungen.ErpMock.Migrationen
                     b.HasIndex("IdempotenzKey")
                         .IsUnique();
 
-                    b.HasIndex("Lieferant", "Rechnungsnummer")
+                    b.HasIndex("LieferantSchluessel", "Rechnungsnummer")
                         .IsUnique()
-                        .HasFilter("[Lieferant] IS NOT NULL AND [Rechnungsnummer] IS NOT NULL");
+                        .HasFilter("[LieferantSchluessel] IS NOT NULL AND [Rechnungsnummer] IS NOT NULL");
 
                     b.ToTable("Buchungen");
                 });

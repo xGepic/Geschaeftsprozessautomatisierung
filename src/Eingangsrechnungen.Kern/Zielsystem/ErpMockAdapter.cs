@@ -12,6 +12,12 @@ public sealed class ErpMockAdapter(HttpClient http) : IZielsystem
     public async Task<IReadOnlyList<Bestellung>> BestellungenAsync(CancellationToken ct) =>
         await http.GetFromJsonAsync<List<Bestellung>>("/bestellungen", ct) ?? [];
 
+    public async Task<bool> IstGebuchtAsync(string lieferant, string rechnungsnummer, CancellationToken ct)
+    {
+        var pfad = $"/buchungen?lieferant={Uri.EscapeDataString(lieferant)}&rechnungsnummer={Uri.EscapeDataString(rechnungsnummer)}";
+        return (await http.GetFromJsonAsync<JsonArray>(pfad, ct))?.Count > 0;
+    }
+
     public async Task<Buchungsergebnis> BuchenAsync(string idempotenzKey, JsonObject rechnung, CancellationToken ct)
     {
         using var anfrage = new HttpRequestMessage(HttpMethod.Post, "/buchungen") { Content = JsonContent.Create(rechnung) };

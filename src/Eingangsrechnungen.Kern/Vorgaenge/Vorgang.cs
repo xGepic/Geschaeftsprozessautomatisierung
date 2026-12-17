@@ -1,4 +1,6 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
+using Eingangsrechnungen.Kern.Pruefung;
 
 namespace Eingangsrechnungen.Kern.Vorgaenge;
 
@@ -24,6 +26,8 @@ public sealed class Vorgang
     public Zustand Zustand { get; private set; } = Zustand.Eingegangen;
     public string? Extraktion { get; private set; }  // Antwort des Extraktionsdienstes (JSON)
     public string? Buchungsnummer { get; private set; }
+    public string? Pruefgruende { get; private set; }  // Verstöße als JSON-Array, gesetzt mit dem Wechsel in den Prüffall
+    public bool Betrugsverdacht { get; private set; }
     public List<Vorgangsereignis> Ereignisse { get; private set; } = [];
 
     public static Vorgang Eingehen(string hash, string dateiname, string inhaltstyp)
@@ -52,7 +56,18 @@ public sealed class Vorgang
         Buchungsnummer = buchungsnummer;
     }
 
-    public void ZurPruefung(string grund) => Wechsle(Zustand.Prüffall, new JsonObject { ["grund"] = grund });
+    public IReadOnlyList<Verstoss> Gruende() =>
+        Pruefgruende is null ? [] : JsonSerializer.Deserialize<List<Verstoss>>(Pruefgruende, JsonSerializerOptions.Web)!;
+
+    /// <summary>Legt den Vorgang einem Sachbearbeiter vor. Das System lehnt nie selbst ab.</summary>
+    public void ZurPruefung(IReadOnlyList<Verstoss> verstoesse)
+    {
+        var gruende = JsonSerializer.SerializeToNode(verstoesse, JsonSerializerOptions.Web)!.AsArray();
+        var betrugsverdacht = verstoesse.Any(v => v.Betrugsverdacht);
+        Wechsle(Zustand.Prüffall, new JsonObject { ["gruende"] = gruende.DeepClone(), ["betrugsverdacht"] = betrugsverdacht });
+        Pruefgruende = gruende.ToJsonString();
+        Betrugsverdacht = betrugsverdacht;
+    }
 
     private void Wechsle(Zustand ziel, JsonObject daten)
     {

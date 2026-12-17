@@ -43,7 +43,23 @@ public sealed class Aufbau(SqlServer sql) : IAsyncLifetime
             });
         });
         Kern = _kern.CreateClient();
+        (await Erp.PutAsJsonAsync("/stammdaten", Stammdaten)).EnsureSuccessStatusCode();
     }
+
+    /// <summary>Stammdaten im Format des Testdatengenerators (stammdaten.json); passend zur Rechnung der Attrappe.</summary>
+    public static readonly JsonObject Stammdaten = JsonNode.Parse("""
+        {
+          "lieferanten": [
+            { "id": "L001", "name": "Muster Bürobedarf GmbH", "ustIdnr": "DE123456789", "iban": "DE89370400440532013000" },
+            { "id": "L002", "name": "Andere Handels GmbH", "ustIdnr": "DE136695976", "iban": "DE02120300000000202051" }
+          ],
+          "bestellungen": [
+            { "nummer": "B-7781", "lieferantId": "L001", "betrag": 100.0 },
+            { "nummer": "B-1000", "lieferantId": "L001", "betrag": 1000.0 },
+            { "nummer": "B-9000", "lieferantId": "L002", "betrag": 100.0 }
+          ]
+        }
+        """)!.AsObject();
 
     public async Task DisposeAsync()
     {

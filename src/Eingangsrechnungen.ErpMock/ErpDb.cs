@@ -14,8 +14,44 @@ public sealed class ErpDb(DbContextOptions<ErpDb> options) : DbContext(options)
         model.Entity<Bestellung>().Property(b => b.Betrag).HasPrecision(18, 2);
         model.Entity<Buchung>().Property(b => b.Bruttobetrag).HasPrecision(18, 2);
         model.Entity<Buchung>().HasIndex(b => b.IdempotenzKey).IsUnique();
-        // Dubletten auch auf Zielsystemseite abfangen (SPEC: Lieferant plus Rechnungsnummer)
-        model.Entity<Buchung>().HasIndex(b => new { b.Lieferant, b.Rechnungsnummer }).IsUnique();
+        // Dubletten auch auf Zielsystemseite abfangen (SPEC: Lieferant plus Rechnungsnummer), unabhängig von der Schreibweise
+        model.Entity<Buchung>().Property(b => b.LieferantSchluessel).HasMaxLength(200);
+        model.Entity<Buchung>().HasIndex(b => new { b.LieferantSchluessel, b.Rechnungsnummer }).IsUnique();
+    }
+
+    /// <summary>Ersetzt Lieferanten und Bestellungen vollständig; Buchungen bleiben.</summary>
+    public Task StammdatenErsetzenAsync(Stammdaten stammdaten, CancellationToken ct) =>
+        // Die Retry-Strategie (Aspire) verlangt, dass eine eigene Transaktion als Ganzes wiederholbar ist.
+        Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            ChangeTracker.Clear();
+            await using var transaktion = await Database.BeginTransactionAsync(ct);
+            await Bestellungen.ExecuteDeleteAsync(ct);
+            await Lieferanten.ExecuteDeleteAsync(ct);
+            Lieferanten.AddRange(stammdaten.Lieferanten);
+            Bestellungen.AddRange(stammdaten.Bestellungen);
+            await SaveChangesAsync(ct);
+            await transaktion.CommitAsync(ct);
+        });
+}
+
+/// <summary>Seed-Format des Testdatengenerators (stammdaten.json).</summary>
+public sealed record Stammdaten(List<Lieferant> Lieferanten, List<Bestellung> Bestellungen)
+{
+    public IEnumerable<string> Fehler()
+    {
+        if (Lieferanten is null || Bestellungen is null)
+        {
+            yield return "„lieferanten“ und „bestellungen“ müssen angegeben sein.";
+            yield break;
+        }
+        var ids = Lieferanten.Select(l => l.Id).ToList();
+        foreach (var doppelt in ids.GroupBy(i => i).Where(g => g.Count() > 1))
+            yield return $"Lieferant {doppelt.Key} kommt mehrfach vor.";
+        foreach (var doppelt in Bestellungen.GroupBy(b => b.Nummer).Where(g => g.Count() > 1))
+            yield return $"Bestellung {doppelt.Key} kommt mehrfach vor.";
+        foreach (var b in Bestellungen.Where(b => !ids.Contains(b.LieferantId)))
+            yield return $"Bestellung {b.Nummer} verweist auf unbekannten Lieferanten {b.LieferantId}.";
     }
 }
 
@@ -39,9 +75,21 @@ public sealed class Buchung
     public int Id { get; private set; }
     public required string IdempotenzKey { get; init; }
     public string? Lieferant { get; init; }
+    public string? LieferantSchluessel { get; private init; }
     public string? Rechnungsnummer { get; init; }
     public decimal? Bruttobetrag { get; init; }
     public required string Rechnung { get; init; }  // Rechnung nach schema/rechnung.schema.json
     public DateTimeOffset GebuchtAm { get; init; } = DateTimeOffset.UtcNow;
     public string Buchungsnummer => $"BU-{Id:D6}";
+
+    public static Buchung Neu(string idempotenzKey, string? lieferant, string? rechnungsnummer, decimal? bruttobetrag, string rechnung) =>
+        new()
+        {
+            IdempotenzKey = idempotenzKey, Lieferant = lieferant, LieferantSchluessel = Schluessel(lieferant),
+            Rechnungsnummer = rechnungsnummer, Bruttobetrag = bruttobetrag, Rechnung = rechnung,
+        };
+
+    /// <summary>Lieferantenname ohne Leerraum und Groß-/Kleinschreibung: dieselbe Firma, anders ausgelesen.</summary>
+    public static string? Schluessel(string? lieferant) =>
+        lieferant is null ? null : new string(lieferant.Where(z => !char.IsWhiteSpace(z)).Take(200).ToArray()).ToUpperInvariant();
 }

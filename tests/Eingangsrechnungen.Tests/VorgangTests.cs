@@ -21,6 +21,8 @@ public sealed class VorgangTests(SqlServer sql) : IAsyncLifetime
         var id = (string)eingereicht.Single()!["id"]!;
         var vorgang = await _system.WarteAufAsync(id, "Gebucht", "Prüffall", "Fehlgeschlagen");
         Assert.Equal("Gebucht", (string)vorgang["zustand"]!);
+        Assert.Null(vorgang["pruefgruende"]);
+        Assert.False((bool)vorgang["betrugsverdacht"]!);
         Assert.Equal(["Eingegangen", "Ausgelesen", "Gebucht"], vorgang["ereignisse"]!.AsArray().Select(e => (string)e!["art"]!));
 
         var anfrage = Assert.Single(_system.Extraktion.Anfragen);
@@ -62,7 +64,7 @@ public sealed class VorgangTests(SqlServer sql) : IAsyncLifetime
         var vorgang = await _system.WarteAufAsync(zweiter, "Gebucht", "Prüffall");
 
         Assert.Equal("Prüffall", (string)vorgang["zustand"]!);
-        Assert.Contains("bereits gebucht", (string)vorgang["ereignisse"]!.AsArray().Last()!["daten"]!["grund"]!);
+        Assert.Contains("bereits gebucht", (string)vorgang["pruefgruende"]![0]!["meldung"]!);
         Assert.Single((await _system.Erp.GetFromJsonAsync<JsonArray>("/buchungen"))!);
     }
 

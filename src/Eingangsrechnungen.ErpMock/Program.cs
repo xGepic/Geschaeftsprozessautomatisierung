@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Eingangsrechnungen.ErpMock;
 using Microsoft.AspNetCore.Mvc;
@@ -9,14 +10,39 @@ builder.AddSqlServerDbContext<ErpDb>("erpdb");
 
 var app = builder.Build();
 await using (var scope = app.Services.CreateAsyncScope())
-    await scope.ServiceProvider.GetRequiredService<ErpDb>().Database.MigrateAsync();
+{
+    var db = scope.ServiceProvider.GetRequiredService<ErpDb>();
+    await db.Database.MigrateAsync();
+    // Seed-Import aus dem Testdatengenerator, nur in eine leere Datenbank; ersetzen geht per PUT /stammdaten.
+    if (app.Configuration["Stammdaten:Pfad"] is { } pfad && File.Exists(pfad) && !await db.Lieferanten.AnyAsync())
+    {
+        var stammdaten = JsonSerializer.Deserialize<Stammdaten>(await File.ReadAllTextAsync(pfad), JsonSerializerOptions.Web)
+            ?? throw new InvalidOperationException($"{pfad} enthält keine Stammdaten.");
+        if (stammdaten.Fehler().FirstOrDefault() is { } fehler) throw new InvalidOperationException($"{pfad}: {fehler}");
+        await db.StammdatenErsetzenAsync(stammdaten, CancellationToken.None);
+        app.Logger.LogInformation("Stammdaten aus {Pfad} importiert: {Lieferanten} Lieferanten, {Bestellungen} Bestellungen",
+            pfad, stammdaten.Lieferanten.Count, stammdaten.Bestellungen.Count);
+    }
+}
 
 app.MapDefaultEndpoints();
 
 app.MapGet("/lieferanten", (ErpDb db) => db.Lieferanten.AsNoTracking().ToListAsync());
 app.MapGet("/bestellungen", (ErpDb db) => db.Bestellungen.AsNoTracking().ToListAsync());
-app.MapGet("/buchungen", async (ErpDb db) =>
-    (await db.Buchungen.AsNoTracking().OrderBy(b => b.Id).ToListAsync()).Select(Darstellung));
+app.MapPut("/stammdaten", async (Stammdaten stammdaten, ErpDb db, CancellationToken ct) =>
+{
+    var fehler = stammdaten.Fehler().ToArray();
+    if (fehler.Length > 0) return Results.ValidationProblem(new Dictionary<string, string[]> { ["stammdaten"] = fehler });
+    await db.StammdatenErsetzenAsync(stammdaten, ct);
+    return Results.NoContent();
+});
+app.MapGet("/buchungen", async (string? lieferant, string? rechnungsnummer, ErpDb db) =>
+{
+    var abfrage = db.Buchungen.AsNoTracking();
+    if (Buchung.Schluessel(lieferant) is { } schluessel) abfrage = abfrage.Where(b => b.LieferantSchluessel == schluessel);
+    if (rechnungsnummer is not null) abfrage = abfrage.Where(b => b.Rechnungsnummer == rechnungsnummer);
+    return (await abfrage.OrderBy(b => b.Id).ToListAsync()).Select(Darstellung);
+});
 
 app.MapPost("/buchungen", async ([FromHeader(Name = "Idempotency-Key")] string? key, JsonObject rechnung, ErpDb db) =>
 {
@@ -30,19 +56,15 @@ app.MapPost("/buchungen", async ([FromHeader(Name = "Idempotency-Key")] string? 
     {
         if (await db.Buchungen.AsNoTracking().SingleOrDefaultAsync(b => b.IdempotenzKey == key) is { } wiederholt)
             return Results.Ok(Darstellung(wiederholt));
-        if (lieferant is not null && nummer is not null
-            && await db.Buchungen.AnyAsync(b => b.Lieferant == lieferant && b.Rechnungsnummer == nummer))
+        if (Buchung.Schluessel(lieferant) is { } schluessel && nummer is not null
+            && await db.Buchungen.AnyAsync(b => b.LieferantSchluessel == schluessel && b.Rechnungsnummer == nummer))
             return Results.Problem($"Eingangsrechnung {nummer} von {lieferant} ist bereits gebucht.", statusCode: 409);
         return null;
     }
 
     if (await Bestehende() is { } ergebnis) return ergebnis;
-    var buchung = new Buchung
-    {
-        IdempotenzKey = key, Lieferant = lieferant, Rechnungsnummer = nummer,
-        Bruttobetrag = kopf?["bruttobetrag"] is JsonValue b && b.TryGetValue<decimal>(out var betrag) ? betrag : null,
-        Rechnung = rechnung.ToJsonString(),
-    };
+    var buchung = Buchung.Neu(key, lieferant, nummer,
+        kopf?["bruttobetrag"] is JsonValue b && b.TryGetValue<decimal>(out var betrag) ? betrag : null, rechnung.ToJsonString());
     db.Buchungen.Add(buchung);
     try
     {

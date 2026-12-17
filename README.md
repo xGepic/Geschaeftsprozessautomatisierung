@@ -24,6 +24,10 @@ Der AppHost startet SQL Server, ERP-Mock, Kern und den Python-Extraktionsdienst;
 Eine andere Modell-API (z. B. llama.cpp) setzt `ModellApiUrl` in `src/Eingangsrechnungen.AppHost/appsettings.json`.
 Originaldokumente liegen unter `daten/originale/`, benannt nach ihrem SHA-256-Hash.
 
+**Stammdaten:** Der ERP-Mock importiert beim Start `daten/testdaten/stammdaten.json` (vorher `cd generator && uv run testdaten`),
+aber nur in eine leere Datenbank. Ersetzen: `curl -X PUT http://localhost:5103/stammdaten -H "Content-Type: application/json" --data-binary @daten/testdaten/stammdaten.json`.
+Ohne Stammdaten ist jeder Lieferant unbekannt und jeder Vorgang ein Prüffall.
+
 ## Tests
 
 ```sh

@@ -1,6 +1,8 @@
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Eingangsrechnungen.Kern.Components;
 using Eingangsrechnungen.Kern.Extraktion;
+using Eingangsrechnungen.Kern.Pruefung;
 using Eingangsrechnungen.Kern.Vorgaenge;
 using Eingangsrechnungen.Kern.Zielsystem;
 using Hangfire;
@@ -42,6 +44,7 @@ builder.Services.AddHttpClient<IZielsystem, ErpMockAdapter>(http => http.BaseAdd
 builder.Services.AddSingleton<Originale>();
 builder.Services.AddScoped<VorgangService>();
 builder.Services.AddScoped<Schritte>();
+builder.Services.AddScoped<FachlichePruefung>();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
@@ -76,13 +79,16 @@ api.MapPost("/", async (IFormFileCollection dokumente, VorgangService vorgaenge,
     return ergebnisse;
 }).DisableAntiforgery();
 api.MapGet("/", async (VorgangService vorgaenge, CancellationToken ct) =>
-    (await vorgaenge.ListeAsync(ct)).Select(v => new { v.Id, v.Dateiname, v.Zustand, v.EingegangenAm, v.Buchungsnummer }));
+    (await vorgaenge.ListeAsync(ct)).Select(v => new
+    {
+        v.Id, v.Dateiname, v.Zustand, v.EingegangenAm, v.Buchungsnummer, Pruefgruende = Json(v.Pruefgruende), v.Betrugsverdacht,
+    }));
 api.MapGet("/{id:guid}", async (Guid id, VorgangService vorgaenge, CancellationToken ct) =>
     await vorgaenge.LadenAsync(id, ct) is { } v
         ? Results.Ok(new
         {
-            v.Id, v.Dateiname, v.Zustand, v.EingegangenAm, v.Buchungsnummer,
-            Ereignisse = v.Ereignisse.Select(e => new { e.Zeitpunkt, e.Art, Daten = System.Text.Json.Nodes.JsonNode.Parse(e.Daten) }),
+            v.Id, v.Dateiname, v.Zustand, v.EingegangenAm, v.Buchungsnummer, Pruefgruende = Json(v.Pruefgruende), v.Betrugsverdacht,
+            Ereignisse = v.Ereignisse.Select(e => new { e.Zeitpunkt, e.Art, Daten = Json(e.Daten) }),
         })
         : Results.NotFound());
 
@@ -90,3 +96,5 @@ app.MapStaticAssets();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 
 app.Run();
+
+static JsonNode? Json(string? text) => text is null ? null : JsonNode.Parse(text);

@@ -41,3 +41,6 @@ th, td { padding: 0.25rem 0.75rem; text-align: left; border-bottom: 1px solid #c
 .zustand-gebucht { color: #1a6b1a; }
 .zustand-prüffall { color: #8a5a00; font-weight: 600; }
 .zustand-fehlgeschlagen { color: #a01818; font-weight: 600; }
+.gruende { margin: 0; padding-left: 1.1rem; }
+.gruende .feld { color: #555; font-size: 0.85em; }
+.betrugsverdacht { color: #a01818; }

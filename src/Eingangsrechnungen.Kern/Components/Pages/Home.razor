@@ -25,7 +25,7 @@
     {
         <table>
             <thead>
-                <tr><th scope="col">Eingang</th><th scope="col">Datei</th><th scope="col">Zustand</th><th scope="col">Buchung</th></tr>
+                <tr><th scope="col">Eingang</th><th scope="col">Datei</th><th scope="col">Zustand</th><th scope="col">Buchung</th><th scope="col">Gründe</th></tr>
             </thead>
             <tbody>
                 @foreach (var v in _vorgaenge)
@@ -35,6 +35,21 @@
                         <td>@v.Dateiname</td>
                         <td class="zustand zustand-@v.Zustand.ToString().ToLowerInvariant()">@v.Zustand</td>
                         <td>@v.Buchungsnummer</td>
+                        <td>
+                            @if (v.Betrugsverdacht)
+                            {
+                                <strong class="betrugsverdacht">Betrugsverdacht</strong>
+                            }
+                            @if (v.Gruende() is { Count: > 0 } gruende)
+                            {
+                                <ul class="gruende">
+                                    @foreach (var g in gruende)
+                                    {
+                                        <li>@g.Meldung <span class="feld">(@string.Join(", ", g.Felder))</span></li>
+                                    }
+                                </ul>
+                            }
+                        </td>
                     </tr>
                 }
             </tbody>

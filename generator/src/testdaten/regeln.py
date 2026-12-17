@@ -2,6 +2,8 @@
 
 Die Regeln selbst gehören in den .NET-Kern (ADR 0001). Diese Fassung dient nur dazu, die Ground Truth
 konsistent zu halten; Abweichungen zwischen beiden zeigen sich im Evaluationslauf.
+Bewusste Abweichung: Der Kern vergleicht Lieferantenname, USt-IdNr., IBAN und Bestellnummer ohne Leerraum und
+Groß-/Kleinschreibung, diese Referenz exakt. Für die erzeugten Dokumente ist das gleichwertig.
 """
 
 from decimal import ROUND_HALF_UP, Decimal
