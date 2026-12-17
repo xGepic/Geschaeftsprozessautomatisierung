@@ -17,7 +17,9 @@ public sealed class ErpDb(DbContextOptions<ErpDb> options) : DbContext(options)
         model.Entity<Buchung>().Property(b => b.Dokumenttyp).HasMaxLength(20);
         // Dubletten auch auf Zielsystemseite abfangen (SPEC: Lieferant plus Rechnungsnummer), unabhängig von der Schreibweise
         model.Entity<Buchung>().Property(b => b.LieferantSchluessel).HasMaxLength(200);
-        model.Entity<Buchung>().HasIndex(b => new { b.LieferantSchluessel, b.Rechnungsnummer }).IsUnique();
+        // Je Mandant: Ein Evaluationslauf bucht unter eigenem Mandanten und wiederholt so einen Datensatz ohne Dubletten.
+        model.Entity<Buchung>().Property(b => b.Mandant).HasMaxLength(40);
+        model.Entity<Buchung>().HasIndex(b => new { b.Mandant, b.LieferantSchluessel, b.Rechnungsnummer }).IsUnique();
     }
 
     /// <summary>Ersetzt Lieferanten und Bestellungen vollständig; Buchungen bleiben.</summary>
@@ -75,6 +77,8 @@ public sealed class Buchung
 {
     public int Id { get; private set; }
     public required string IdempotenzKey { get; init; }
+    /// <summary>Leer im Betrieb; sonst der Evaluationslauf, unter dem gebucht wird.</summary>
+    public string Mandant { get; init; } = "";
     public string? Lieferant { get; init; }
     public string? LieferantSchluessel { get; private init; }
     public string? Rechnungsnummer { get; init; }
@@ -87,10 +91,10 @@ public sealed class Buchung
 
     public static readonly string[] BuchbareDokumenttypen = ["Rechnung", "Gutschrift"];
 
-    public static Buchung Neu(string idempotenzKey, string dokumenttyp, string? lieferant, string? rechnungsnummer, decimal? bruttobetrag, string rechnung) =>
+    public static Buchung Neu(string idempotenzKey, string mandant, string dokumenttyp, string? lieferant, string? rechnungsnummer, decimal? bruttobetrag, string rechnung) =>
         new()
         {
-            IdempotenzKey = idempotenzKey, Dokumenttyp = dokumenttyp, Lieferant = lieferant, LieferantSchluessel = Schluessel(lieferant),
+            IdempotenzKey = idempotenzKey, Mandant = mandant, Dokumenttyp = dokumenttyp, Lieferant = lieferant, LieferantSchluessel = Schluessel(lieferant),
             Rechnungsnummer = rechnungsnummer, Bruttobetrag = bruttobetrag, Rechnung = rechnung,
         };
 

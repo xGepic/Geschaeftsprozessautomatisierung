@@ -2,6 +2,7 @@
 @rendermode InteractiveServer
 @using System.Diagnostics
 @using System.Text.Json.Nodes
+@using Eingangsrechnungen.Kern.Evaluation
 @using Eingangsrechnungen.Kern.Extraktion
 @using Eingangsrechnungen.Kern.Pruefung
 @using Eingangsrechnungen.Kern.Vorgaenge
@@ -184,7 +185,9 @@ else
         _rechnung = _ausgelesen.DeepClone().AsObject();
         _gruende = _vorgang.Gruende();
         _wahrscheinlichkeiten = _vorgang.Wahrscheinlichkeiten();
-        _schwellwert = _vorgang.Modell() is { } modell ? Confidence.Schwellwert(Config, modell) : null;
+        _schwellwert = _vorgang.Modell() is { } modell
+            ? (await scope.ServiceProvider.GetRequiredService<Einstellungsquelle>().FuerAsync(_vorgang, CancellationToken.None)).Schwellwert(modell)
+            : null;
         _fundstellen = _vorgang.Fundstellen();
         if (_fundstellen.Count > 0 && Offen) _seitenbilder = await SeitenbilderAsync(scope.ServiceProvider);
     }

@@ -7,7 +7,8 @@ namespace Eingangsrechnungen.Tests;
 /// <summary>Attrappe des Python-Extraktionsdienstes an seiner HTTP-Schnittstelle (POST /auslesen, POST /seitenbilder).</summary>
 public sealed class ExtraktionsAttrappe : HttpMessageHandler
 {
-    public record Anfrage(string Pfad, string Pipeline, string Modell, byte[] Dokument);
+    /// <param name="Beispiele">Few-Shot-Beispiele der Anfrage (Feld „beispiele“), leer ohne.</param>
+    public record Anfrage(string Pfad, string Pipeline, string Modell, byte[] Dokument, JsonArray Beispiele);
 
     public List<Anfrage> Anfragen { get; } = [];
 
@@ -17,11 +18,17 @@ public sealed class ExtraktionsAttrappe : HttpMessageHandler
     /// <summary>Wandelt die ausgelesene Rechnung ab, bevor die Attrappe sie liefert.</summary>
     public Action<JsonObject> Aendern { get; set; } = _ => { };
 
+    /// <summary>Wandelt die Rechnung je Anfrage ab, z. B. nur ohne Few-Shot-Beispiele falsch.</summary>
+    public Action<Anfrage, JsonObject> AendernJeAnfrage { get; set; } = (_, _) => { };
+
     /// <summary>Wandelt die Rechnung je Modell zusätzlich ab, z. B. liest nur das kleine Modell falsch.</summary>
     public Dictionary<string, Action<JsonObject>> AendernJeModell { get; } = [];
 
     /// <summary>Modell-Wahrscheinlichkeit je Modell und Feld (JSON-Pointer); Standard: sicher.</summary>
     public Func<string, string, double> Wahrscheinlichkeit { get; set; } = (_, _) => 0.99;
+
+    /// <summary>Modell-Wahrscheinlichkeit je Dokument, Modell und Feld; gesetzt, ersetzt sie <see cref="Wahrscheinlichkeit"/>.</summary>
+    public Func<byte[], string, string, double>? WahrscheinlichkeitJeDokument { get; set; }
 
     /// <summary>Pipeline, die der Dienst als tatsächlich genutzt meldet.</summary>
     public string GenutztePipeline { get; set; } = "vision";
@@ -35,16 +42,19 @@ public sealed class ExtraktionsAttrappe : HttpMessageHandler
         if (request.RequestUri!.AbsolutePath == "/seitenbilder")
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent($"[\"{Seitenbild}\"]", Encoding.UTF8, "application/json") };
         var dokument = formular["dokument"];
+        var anfrage = new Anfrage(request.RequestUri!.AbsolutePath, Encoding.UTF8.GetString(formular["pipeline"]),
+            Encoding.UTF8.GetString(formular["modell"]), dokument,
+            formular.TryGetValue("beispiele", out var beispiele) ? JsonNode.Parse(beispiele)!.AsArray() : []);
         lock (Anfragen)
-            Anfragen.Add(new(request.RequestUri!.AbsolutePath, Encoding.UTF8.GetString(formular["pipeline"]),
-                Encoding.UTF8.GetString(formular["modell"]), dokument));
+            Anfragen.Add(anfrage);
         var modell = Encoding.UTF8.GetString(formular["modell"]);
         var rechnung = Rechnung(Rechnungsnummer(dokument));
         Aendern(rechnung);
+        AendernJeAnfrage(anfrage, rechnung);
         if (AendernJeModell.TryGetValue(modell, out var aendernJeModell)) aendernJeModell(rechnung);
         var wahrscheinlichkeiten = new JsonObject();
         foreach (var zeiger in Blaetter(rechnung, ""))
-            wahrscheinlichkeiten[zeiger] = Wahrscheinlichkeit(modell, zeiger);
+            wahrscheinlichkeiten[zeiger] = WahrscheinlichkeitJeDokument?.Invoke(dokument, modell, zeiger) ?? Wahrscheinlichkeit(modell, zeiger);
         var antwort = new JsonObject
         {
             ["rechnung"] = rechnung,
@@ -55,6 +65,8 @@ public sealed class ExtraktionsAttrappe : HttpMessageHandler
                 ? new JsonObject { ["/kopfdaten/bruttobetrag"] = new JsonObject { ["seite"] = 1, ["links"] = 0.7, ["oben"] = 0.8, ["rechts"] = 0.9, ["unten"] = 0.82 } }
                 : new JsonObject(),
             ["modell"] = modell,
+            ["modell_digest"] = $"digest-{modell}",
+            ["versionen"] = new JsonObject { ["extraktion"] = "0.1.0", ["docling"] = "2.159.1" },
             ["laufzeit_s"] = 7.3, ["ladezeit_s"] = 0.0, ["eingabetokens"] = 2159, ["ausgabetokens"] = 450, ["gpu_sekunden"] = 7.1,
         };
         return new HttpResponseMessage(HttpStatusCode.OK)

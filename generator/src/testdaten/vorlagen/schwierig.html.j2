@@ -1,0 +1,60 @@
+{#- Absichtlich schwieriges Layout für den Lerneffekt (Ticket 21): ungewohnte Bezeichnungen und Störwerte neben den
+    gesuchten Feldern. Die Ground Truth bleibt dieselbe wie bei den übrigen Vorlagen. -#}
+{%- set at = d.land == "AT" -%}
+{%- set s = d.stoerer -%}
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Beleg</title>
+<style>
+  body { font-family: "Courier New", monospace; font-size: 9pt; color: #222; }
+  .raster { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2mm 6mm; border: 1px solid #222; padding: 3mm; margin-top: 6mm; }
+  .raster div span { display: block; font-size: 7pt; text-transform: uppercase; color: #666; }
+  table.posten { width: 100%; border-collapse: collapse; margin-top: 6mm; }
+  table.posten th, table.posten td { border: 1px solid #999; padding: 1.5mm; }
+  .zahl { text-align: right; white-space: nowrap; }
+  .netto { font-size: 18pt; font-weight: bold; text-align: right; margin-top: 6mm; }
+  .klein { font-size: 7.5pt; text-align: right; color: #444; }
+  .empfaenger { margin-top: 8mm; }
+  footer { margin-top: 10mm; font-size: 7.5pt; color: #555; }
+</style>
+</head>
+<body>
+<header><strong>{{ k.lieferant.name }}</strong> · {{ k.lieferant.anschrift }}</header>
+
+<div class="empfaenger">An: {{ k.empfaenger.name }}, {{ k.empfaenger.anschrift }} ({{ "UID" if at else "USt-ID" }} {{ k.empfaenger.uid }})</div>
+
+<div class="raster">
+  <div><span>Kunden-Nr.</span>{{ s.kundennummer }}</div>
+  <div><span>Beleg-Nr.</span>{{ k.rechnungsnummer }}</div>
+  <div><span>Auftrags-Nr.</span>{{ s.auftragsnummer }}</div>
+  <div><span>Druckdatum</span>{{ d.stichtag | datum }}</div>
+  <div><span>Belegdatum</span>{{ k.rechnungsdatum | datum }}</div>
+  <div><span>Lieferschein</span>{{ s.lieferschein }}</div>
+  <div><span>Unser Zeichen</span>{{ s.zeichen }}</div>
+  <div><span>Ihr Zeichen</span>{{ k.bestellnummer or "" }}</div>
+  <div><span>Leistung</span>{{ k.leistungszeitraum.von | datum }}{% if k.leistungszeitraum.von != k.leistungszeitraum.bis %} – {{ k.leistungszeitraum.bis | datum }}{% endif %}</div>
+</div>
+
+<table class="posten">
+  <thead><tr><th class="zahl">Betrag</th><th>Text</th><th class="zahl">Anz.</th><th>ME</th><th class="zahl">à</th><th class="zahl">St.</th></tr></thead>
+  <tbody>
+  {% for p in r.positionen %}
+  <tr><td class="zahl">{{ p.betrag_netto | geld }}</td><td>{{ p.beschreibung }}</td><td class="zahl">{{ p.menge | zahl }}</td><td>{{ p.einheit }}</td>
+      <td class="zahl">{{ p.einzelpreis_netto | geld }}</td><td class="zahl">{{ p.steuersatz | zahl }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<p class="netto">{{ (k.steuern | sum(attribute="nettobetrag")) | geld }} EUR</p>
+{% for st in k.steuern %}
+<p class="klein">zzgl. {{ st.steuersatz | zahl }} % auf {{ st.nettobetrag | geld }}: {{ st.steuerbetrag | geld }}</p>
+{% endfor %}
+<p class="klein">Endbetrag inkl. Steuer {{ k.bruttobetrag | geld }} EUR, fällig {{ k.faelligkeitsdatum | datum }}</p>
+
+<footer>
+  {{ k.lieferant.name }}{% if k.ust_idnr %} · {{ "UID" if at else "USt-IdNr." }} {{ k.ust_idnr }}{% endif %}{% if k.iban %} · IBAN {{ k.iban }}{% endif %}
+</footer>
+</body>
+</html>

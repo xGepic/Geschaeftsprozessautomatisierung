@@ -278,8 +278,8 @@ Jede Regel hat eine Kennung, eine Art (**auslesebedingt** oder **fachlich**), di
 
 - Jede Korrektur wird gespeichert: Vorgang, Lieferant, ursprünglich ausgelesene Werte, korrigierte Werte, Pipeline und Modell.
 - Korrigierte Vorgänge bilden das **Korrektur-Testset**. Die korrigierten Werte gelten dort als Ground Truth.
-- **Few-Shot:** Vor jeder Extraktion sucht der Kern bis zu 2 Korrekturen desselben Lieferanten aus, die jüngsten zuerst, und schickt sie mit. Den Lieferanten bestimmt er bei unbekanntem Absender nach dem ersten Auslesen. In diesem Fall gibt es keine Beispiele.
-- **Messung des Effekts:** Precision und Recall pro Lieferant, verglichen zwischen den Rechnungen vor und nach seiner ersten Korrektur.
+- **Few-Shot:** Vor jeder Extraktion sucht der Kern bis zu 2 Korrekturen desselben Lieferanten aus, die jüngsten zuerst, und schickt sie mit. Den Lieferanten bestimmt er nach dem ersten Auslesen, das ohne Beispiele läuft. Gibt es Korrekturen dieses Lieferanten, liest dasselbe Modell mit den Beispielen erneut aus, und dieses Ergebnis gilt (Ereignis `ErstesAuslesen` hält das erste fest). Eine Eskalation bekommt dieselben Beispiele. Beispiele kommen nur aus demselben Kontext: Produktion oder derselbe Evaluationslauf.
+- **Messung des Effekts:** Precision und Recall pro Lieferant, verglichen zwischen den Rechnungen vor und nach seiner ersten Korrektur. Reproduzierbar mit `testdaten --lerneffekt N` (Lieferanten mit der Vorlage `schwierig`: ungewohnte Bezeichnungen, Störnummern, Nettobetrag als größte Zahl) und dem Skript `lerneffekt`: Phase 1 als Lauf ohne Eskalation mit Schwellwert 1, alle Prüffälle auf die Ground Truth korrigieren, Phase 2 in denselben Lauf nachreichen.
 
 ### Testdatengenerator
 
@@ -287,7 +287,7 @@ Jede Regel hat eine Kennung, eine Art (**auslesebedingt** oder **fachlich**), di
   - Faker (`de_DE`, `de_AT`) für Firmen, Adressen und IBANs
   - Jinja2-HTML-Vorlagen, per Playwright/Chromium zu PDF gerendert
   - Augraphy für Scan-Verfremdungen (Rauschen, Schräglage, Kopierer-Artefakte)
-- **8 Layout-Vorlagen** (DE und AT, unterschiedliche Kopfbereiche und Tabellenstile).
+- **8 Layout-Vorlagen** (DE und AT, unterschiedliche Kopfbereiche und Tabellenstile), dazu die Vorlage `schwierig` nur für den Lerneffekt-Datensatz.
 - **Deterministisch:** Derselbe Seed liefert dieselben Dokumente.
 - **Stammdaten:** 40 Lieferanten und 200 Bestellungen, passend zu den Rechnungen erzeugt und als Seed für den ERP-Mock exportiert.
 - **Datensatz:**
@@ -308,6 +308,9 @@ Jede Regel hat eine Kennung, eine Art (**auslesebedingt** oder **fachlich**), di
 ### Messung und Dashboard
 
 - **Evaluationslauf:** Er speichert Konfiguration (Pipeline, Modelle, Schwellwerte, Versionen), das Ergebnis pro Dokument und die Kennzahlen. Läufe lassen sich miteinander vergleichen.
+  - Start per `POST /api/laeufe` (Ordner relativ zu `Evaluation:Datenpfad`, Filter `teil`, `form`, Stichprobe `jedes`, Overrides für Pipeline, Modelle und Schwellwerte, `ohneEskalation`, `korrekturen` für das Korrektur-Testset) oder über die Seite `/laeufe`. Jede Datei braucht ihre Ground Truth (`<id>.json`) daneben.
+  - Jeder Lauf ist ein eigener **Mandant** im ERP-Mock (Header `Mandant`): Dubletten- und Buchungsprüfung sehen nur die Buchungen des Laufs, so laufen Läufe unabhängig voneinander und von der Produktion. Der Stichtag der Ground Truth ersetzt das Tagesdatum in den Datumsregeln.
+  - Läufe erscheinen nicht in der Prüfoberfläche; `POST /api/laeufe/{id}/kalibrierung` berechnet auf einem abgeschlossenen Lauf ohne Eskalation den Schwellwert (höchste Automatisierungsquote bei höchstens 1 % falschen Feldern in der Dunkelverarbeitung, bei Gleichstand der höhere Wert).
 - **Vereinheitlichung vor dem Vergleich:** Beträge als Dezimalzahl, Datum im ISO-Format, IBAN ohne Leerzeichen, Texte ohne Unterschied in Groß- und Kleinschreibung und Leerzeichen. Danach muss der Wert exakt übereinstimmen.
 - **Kennzahlen:**
   - **Precision pro Feld:** richtig ausgelesene Felder geteilt durch alle ausgelesenen Felder.
@@ -323,7 +326,7 @@ Jede Regel hat eine Kennung, eine Art (**auslesebedingt** oder **fachlich**), di
   - **Rechenkosten:** GPU-Sekunden × 450 W × 0,30 €/kWh.
   - **Cloud-Vergleich:** gezählte Ein- und Ausgabetokens × Listenpreis eines Cloud-Modells, nur hochgerechnet, nie aufgerufen.
 - **Ausgangslage:** feste Werte aus Studien (siehe Further Notes), jeweils mit Quellenangabe.
-- **Pipeline-Vergleich:** Jede Kombination aus Pipeline (OCR+LLM oder Vision), Dokumentform (digital oder Scan) und Modell (klein oder groß) läuft über den Testteil, der ZUGFeRD-Realitätscheck nur digital. Ausgewiesen werden Feld-Precision und -Recall, Laufzeit und Automatisierungsquote.
+- **Pipeline-Vergleich:** Jede Kombination aus Pipeline (OCR+LLM oder Vision), Dokumentform (digital oder Scan) und Modell (klein oder groß) läuft über den Testteil, der ZUGFeRD-Realitätscheck nur digital. Ausgewiesen werden Feld-Precision und -Recall, Laufzeit und Automatisierungsquote. Damit die GPU nicht stundenlang belegt ist, laufen Einzelmodell-Läufe (`ohneEskalation`) auf Stichproben (`jedes`, rund 80 Dokumente je Lauf); die Dokumentform ergibt sich aus der Ground Truth.
 - **Dashboard (Blazor, für das Demo-Publikum):**
   - Vorher-Nachher-Kacheln
   - Precision und Recall pro Feld

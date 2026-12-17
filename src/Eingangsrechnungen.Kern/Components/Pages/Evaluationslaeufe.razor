@@ -1,0 +1,215 @@
+@page "/laeufe"
+@rendermode InteractiveServer
+@using System.Globalization
+@using Eingangsrechnungen.Kern.Evaluation
+@inject IServiceScopeFactory Scopes
+
+<PageTitle>Evaluationsläufe</PageTitle>
+
+<nav><a href="/">Vorgänge</a> · <a href="/dashboard">Dashboard</a></nav>
+<h1>Evaluationsläufe</h1>
+
+<section aria-labelledby="start-titel">
+    <h2 id="start-titel">Batch-Import</h2>
+    <form @onsubmit="StartenAsync" class="laufstart">
+        <label for="ordner">Ordner unter dem Datenpfad</label>
+        <input id="ordner" @bind="_ordner" placeholder="testdaten/dokumente" disabled="@_korrekturen" />
+        <label><input type="checkbox" @bind="_evaluation" /> Als Evaluationslauf mit Ground Truth (je Dokument eine JSON-Datei daneben)</label>
+        @if (_evaluation)
+        {
+            <label><input type="checkbox" @bind="_korrekturen" /> Korrektur-Testset statt Ordner (korrigierte Werte als Ground Truth)</label>
+            <label for="bezeichnung">Bezeichnung</label>
+            <input id="bezeichnung" @bind="_anfrage.Bezeichnung" />
+            <label for="pipeline">Pipeline</label>
+            <select id="pipeline" @bind="_anfrage.Pipeline">
+                <option value="">wie konfiguriert</option>
+                @foreach (var p in Einstellungen.Pipelines) { <option value="@p">@p</option> }
+            </select>
+            <label for="klein">Kleines Modell</label>
+            <input id="klein" @bind="_anfrage.KleinesModell" placeholder="wie konfiguriert" />
+            <label for="gross">Großes Modell</label>
+            <input id="gross" @bind="_anfrage.GrossesModell" placeholder="wie konfiguriert" disabled="@_anfrage.OhneEskalation" />
+            <label><input type="checkbox" @bind="_anfrage.OhneEskalation" /> Ohne Eskalation (ein Modell; Voraussetzung für die Kalibrierung)</label>
+            <label for="teil">Teil</label>
+            <select id="teil" @bind="_anfrage.Teil"><option value="">alle</option><option value="kalibrierung">Kalibrierungsteil</option><option value="test">Testteil</option></select>
+            <label for="form">Form</label>
+            <select id="form" @bind="_anfrage.Form"><option value="">alle</option><option value="digital">digital</option><option value="scan">Scan</option></select>
+            <label for="jedes">Stichprobe: jedes n-te Dokument</label>
+            <input id="jedes" type="number" min="1" @bind="_anfrage.Jedes" />
+            <label><input type="checkbox" @bind="_anfrage.FastPath" /> E-Rechnungen über den Fast-Path (aus: wie gewöhnliche PDFs lesen)</label>
+        }
+        <button type="submit" disabled="@_laeuft">@(_evaluation ? "Lauf starten" : "Importieren")</button>
+    </form>
+    <p role="status">@_meldung</p>
+</section>
+
+<section aria-labelledby="liste-titel">
+    <h2 id="liste-titel">Läufe</h2>
+    @if (_laeufe.Count == 0)
+    {
+        <p>Noch keine Läufe.</p>
+    }
+    else
+    {
+        <table>
+            <thead>
+                <tr><th scope="col">Gestartet</th><th scope="col">Bezeichnung</th><th scope="col">Quelle</th><th scope="col">Dokumente</th>
+                    <th scope="col">Automatisierung</th><th scope="col">Feldfehler dunkel</th><th scope="col">Schwellwert</th><th scope="col"><span class="visuell-versteckt">Aktionen</span></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var (lauf, k) in _laeufe)
+                {
+                    <tr>
+                        <td>@lauf.GestartetAm.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                        <td>@lauf.Bezeichnung</td>
+                        <td>@lauf.Quelle @lauf.Teil @lauf.Form</td>
+                        <td>@k.Dokumente @(k.Abgeschlossen ? "" : $"({k.Verteilung["offen"]} offen)")</td>
+                        <td>@Prozent(k.Automatisierungsquote)</td>
+                        <td>@Prozent(k.Fehlerquote.Felder)</td>
+                        <td>@Kalibriert(lauf)</td>
+                        <td>
+                            <a href="/dashboard?lauf=@lauf.Id">Dashboard</a>
+                            <a href="/api/laeufe/@lauf.Id">JSON</a>
+                            @if (k.Abgeschlossen && lauf.Einstellungen().GrossesModell is null)
+                            {
+                                <button type="button" @onclick="() => KalibrierenAsync(lauf.Id)">Kalibrieren</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</section>
+
+@if (_laeufe.Count >= 2)
+{
+    <section aria-labelledby="vergleich-titel">
+        <h2 id="vergleich-titel">Zwei Läufe vergleichen</h2>
+        <label for="lauf-a">Lauf A</label>
+        <select id="lauf-a" @bind="_a">@Optionen()</select>
+        <label for="lauf-b">Lauf B</label>
+        <select id="lauf-b" @bind="_b">@Optionen()</select>
+        @if (Gewaehlt(_a) is { } a && Gewaehlt(_b) is { } b)
+        {
+            <table>
+                <thead><tr><th scope="col">Kennzahl</th><th scope="col">A: @a.Lauf.Bezeichnung</th><th scope="col">B: @b.Lauf.Bezeichnung</th></tr></thead>
+                <tbody>
+                    @foreach (var (name, wert) in Zeilen)
+                    {
+                        <tr><th scope="row">@name</th><td>@wert(a.Lauf, a.Kennzahlen)</td><td>@wert(b.Lauf, b.Kennzahlen)</td></tr>
+                    }
+                </tbody>
+            </table>
+            <Feldtabelle Titel="Kopfdaten" Felder="a.Kennzahlen.Felder" Vergleich="b.Kennzahlen.Felder" />
+            <Feldtabelle Titel="Positionen" Felder="a.Kennzahlen.Positionen" Vergleich="b.Kennzahlen.Positionen" />
+        }
+    </section>
+}
+
+@code {
+    private static readonly CultureInfo Deutsch = CultureInfo.GetCultureInfo("de-DE");
+    private List<(Evaluationslauf Lauf, Kennzahlen Kennzahlen)> _laeufe = [];
+    private Formular _anfrage = new();
+    private string? _ordner, _meldung;
+    private bool _evaluation = true, _korrekturen, _laeuft;
+    private Guid? _a, _b;
+
+    /// <summary>Formularzustand; leere Felder heißen „wie konfiguriert“.</summary>
+    private sealed class Formular
+    {
+        public string? Bezeichnung, Pipeline, KleinesModell, GrossesModell, Teil, Form;
+        public bool OhneEskalation, FastPath = true;
+        public int Jedes = 1;
+    }
+
+    private static readonly (string, Func<Evaluationslauf, Kennzahlen, string>)[] Zeilen =
+    [
+        ("Konfiguration", (l, _) => $"{Wert(l.Einstellungen().Pipeline)}, {l.Einstellungen().KleinesModell} → {l.Einstellungen().GrossesModell ?? "keine Eskalation"}"),
+        ("Dokumente", (_, k) => k.Dokumente.ToString(Deutsch)),
+        ("Automatisierungsquote", (_, k) => Prozent(k.Automatisierungsquote)),
+        ("Eskalationsquote", (_, k) => Prozent(k.Eskalationsquote)),
+        ("Fast-Path", (_, k) => Prozent(k.FastPathAnteil)),
+        ("Prüffälle", (_, k) => k.Verteilung["prueffall"].ToString(Deutsch)),
+        ("Fehlerquote nachher: Vorgänge", (_, k) => Prozent(k.Fehlerquote.Vorgaenge)),
+        ("Fehlerquote nachher: Felder", (_, k) => Prozent(k.Fehlerquote.Felder)),
+        ("Ergebnis wie erwartet", (_, k) => Prozent(k.ErgebnisRichtig)),
+        ("Verstöße wie erwartet", (_, k) => Prozent(k.VerstoesseRichtig)),
+        ("Laufzeit je Dokument", (_, k) => k.Dokumente == 0 ? "–" : (k.Messung.LaufzeitS / k.Dokumente).ToString("0.0", Deutsch) + " s"),
+        ("GPU-Sekunden je Dokument", (_, k) => k.Dokumente == 0 ? "–" : (k.Messung.GpuSekunden / k.Dokumente).ToString("0.0", Deutsch) + " s"),
+        ("Ladezeit der Modelle gesamt", (_, k) => k.Messung.LadezeitS.ToString("0.0", Deutsch) + " s"),
+        ("Tokens ein/aus", (_, k) => $"{k.Messung.Eingabetokens.ToString("N0", Deutsch)} / {k.Messung.Ausgabetokens.ToString("N0", Deutsch)}"),
+        ("Modelle", (_, k) => string.Join(", ", k.Modelle.Select(m => $"{m.Key} ({m.Value?[..Math.Min(12, m.Value.Length)] ?? "ohne Digest"})"))),
+    ];
+
+    protected override Task OnInitializedAsync() => LadenAsync();
+
+    private async Task LadenAsync()
+    {
+        await using var scope = Scopes.CreateAsyncScope();
+        var laeufe = scope.ServiceProvider.GetRequiredService<Laeufe>();
+        _laeufe = [];
+        foreach (var lauf in await laeufe.ListeAsync(CancellationToken.None))
+            if (await laeufe.LadenAsync(lauf.Id, CancellationToken.None) is { } geladen)
+                _laeufe.Add((geladen.Lauf, geladen.Kennzahlen));
+        _a ??= _laeufe.ElementAtOrDefault(1).Lauf?.Id;
+        _b ??= _laeufe.ElementAtOrDefault(0).Lauf?.Id;
+    }
+
+    private async Task StartenAsync()
+    {
+        _laeuft = true;
+        try
+        {
+            await using var scope = Scopes.CreateAsyncScope();
+            var laeufe = scope.ServiceProvider.GetRequiredService<Laeufe>();
+            if (!_evaluation)
+            {
+                var importiert = await laeufe.ImportierenAsync(_ordner, CancellationToken.None);
+                _meldung = $"{importiert.Count(i => !i.Bestehend)} neu, {importiert.Count(i => i.Bestehend)} bereits vorhanden.";
+                return;
+            }
+            var f = _anfrage;
+            var lauf = await laeufe.StartenAsync(new Laufanfrage(
+                _korrekturen ? null : _ordner, Wert(f.Bezeichnung), Wert(f.Pipeline), Wert(f.KleinesModell), Wert(f.GrossesModell),
+                f.OhneEskalation, null, Wert(f.Teil), Wert(f.Form), f.Jedes, f.FastPath, _korrekturen), CancellationToken.None);
+            _meldung = $"Lauf „{lauf.Bezeichnung}“ mit {lauf.Dokumente.Count} Dokumenten gestartet; die Verarbeitung läuft im Hintergrund.";
+            await LadenAsync();
+        }
+        catch (ArgumentException fehler)
+        {
+            _meldung = fehler.Message;
+        }
+        finally
+        {
+            _laeuft = false;
+        }
+    }
+
+    private async Task KalibrierenAsync(Guid id)
+    {
+        await using var scope = Scopes.CreateAsyncScope();
+        var ergebnis = await scope.ServiceProvider.GetRequiredService<Laeufe>().KalibrierenAsync(id, CancellationToken.None);
+        _meldung = ergebnis?.Schwellwert is { } s
+            ? $"Schwellwert für {ergebnis.Modell}: {s.ToString("0.0000", Deutsch)} (Automatisierungsquote {Prozent(ergebnis.Automatisierungsquote)}, Feldfehler {Prozent(ergebnis.Feldfehlerquote)}). In Extraktion:Schwellwerte übernehmen."
+            : "Kein Schwellwert erreicht höchstens 1 % falsche Felder.";
+        await LadenAsync();
+    }
+
+    private (Evaluationslauf Lauf, Kennzahlen Kennzahlen)? Gewaehlt(Guid? id) =>
+        _laeufe.FirstOrDefault(l => l.Lauf.Id == id) is { Lauf: not null } l ? l : null;
+
+    private RenderFragment Optionen() => __builder =>
+    {
+        foreach (var (lauf, _) in _laeufe)
+        {
+            <option value="@lauf.Id">@lauf.Bezeichnung (@lauf.GestartetAm.ToLocalTime().ToString("dd.MM. HH:mm"))</option>
+        }
+    };
+
+    private static string Kalibriert(Evaluationslauf lauf) =>
+        lauf.Kalibrierung is { } k && System.Text.Json.Nodes.JsonNode.Parse(k)?["schwellwert"] is { } s ? ((double)s).ToString("0.0000", Deutsch) : "";
+
+    private static string? Wert(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+    private static string Prozent(double? anteil) => anteil is { } a ? (a * 100).ToString("0.#", Deutsch) + " %" : "–";
+}

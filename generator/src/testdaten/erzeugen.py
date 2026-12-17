@@ -88,14 +88,8 @@ def _verteilung(anzahl: int, anteile: dict[str, int], zufall: random.Random) -> 
     return liste
 
 
-def erzeuge(seed: int, anzahl: int, stichtag: date, kalibrierung: int = 0) -> Datensatz:
-    """Stammdaten (40 Lieferanten, 200 Bestellungen) und `anzahl` Dokumente; besteht den Selbstcheck.
-
-    Die ersten `kalibrierung` Dokumente bilden den Kalibrierungsteil, der Rest den Testteil. Jeder Teil hat die Anteile
-    aus TYPEN und FORMEN und verweist nur auf eigene Dokumente: Er läuft gegen einen frischen ERP-Mock, in ID-Reihenfolge.
-    """
-    if not 0 <= kalibrierung <= anzahl:
-        raise ValueError(f"Kalibrierungsteil ({kalibrierung}) muss zwischen 0 und der Anzahl ({anzahl}) liegen")
+def _grundlage(seed: int):
+    """Zufallsquelle, Firmen und Stammdaten; derselbe Seed liefert dieselben Stammdaten wie im Hauptdatensatz."""
     zufall = random.Random(seed)
     fakers = {"DE": Faker("de_DE"), "AT": Faker("de_AT")}
     for faker in fakers.values():
@@ -123,6 +117,18 @@ def erzeuge(seed: int, anzahl: int, stichtag: date, kalibrierung: int = 0) -> Da
                          for b in bestellungen],
     }
 
+    return zufall, fakers, empfaenger, bekannt, unbekannt, bestellungen, stammdaten
+
+
+def erzeuge(seed: int, anzahl: int, stichtag: date, kalibrierung: int = 0) -> Datensatz:
+    """Stammdaten (40 Lieferanten, 200 Bestellungen) und `anzahl` Dokumente; besteht den Selbstcheck.
+
+    Die ersten `kalibrierung` Dokumente bilden den Kalibrierungsteil, der Rest den Testteil. Jeder Teil hat die Anteile
+    aus TYPEN und FORMEN und verweist nur auf eigene Dokumente: Er läuft gegen einen frischen ERP-Mock, in ID-Reihenfolge.
+    """
+    if not 0 <= kalibrierung <= anzahl:
+        raise ValueError(f"Kalibrierungsteil ({kalibrierung}) muss zwischen 0 und der Anzahl ({anzahl}) liegen")
+    zufall, fakers, empfaenger, bekannt, unbekannt, bestellungen, stammdaten = _grundlage(seed)
     plan = []
     for teil, n in (("kalibrierung", kalibrierung), ("test", anzahl - kalibrierung)):
         plan += [(teil, typ, form) for typ, form in zip(_verteilung(n, TYPEN, zufall), _verteilung(n, FORMEN, zufall))]
@@ -172,6 +178,40 @@ def erzeuge(seed: int, anzahl: int, stichtag: date, kalibrierung: int = 0) -> Da
     datensatz = Datensatz(stammdaten, dokumente)
     selbstcheck(datensatz)
     return datensatz
+
+
+def erzeuge_lerneffekt(seed: int, stichtag: date, lieferanten: int = 4, je_phase: int = 3) -> tuple[Datensatz, int]:
+    """Lerneffekt-Datensatz (Ticket 21): fehlerfreie digitale Rechnungen von `lieferanten` Lieferanten mit absichtlich
+    schwierigem Layout, je Lieferant `je_phase` in Phase 1 und danach `je_phase` in Phase 2. Stammdaten wie in
+    `erzeuge` mit demselben Seed. Liefert den Datensatz und die Anzahl der Phase-1-Dokumente (die ersten)."""
+    zufall, fakers, empfaenger, _, _, bestellungen, stammdaten = _grundlage(seed)
+    zufall.seed(f"lerneffekt-{seed}")  # eigener Strom: unabhängig davon, wie viele Zufallszahlen die Grundlage zieht
+    je_lieferant: dict[str, list[dict]] = {}
+    for b in bestellungen:
+        je_lieferant.setdefault(b["lieferant"]["id"], []).append(b)
+    gewaehlt = [je_lieferant[i] for i in sorted(je_lieferant)[:lieferanten]]
+    dokumente: list[dict] = []
+    gebucht: set[tuple[str, str]] = set()
+    for phase in (1, 2):
+        for _ in range(je_phase):
+            for eigene in gewaehlt:
+                bestellung = zufall.choice(eigene)
+                dokument = {"id": f"lern-{len(dokumente) + 1:04d}", "seed": seed, "stichtag": stichtag.isoformat(),
+                            "teil": f"lerneffekt-{phase}", "form": "digital", "fehlerfall": None}
+                dokument |= _rechnung(zufall, "Rechnung", None, bestellung["lieferant"], bestellung, empfaenger, fakers,
+                                      stichtag)
+                dokument["vorlage"] = "schwierig"
+                dokument["stoerer"] = {"kundennummer": f"KD{zufall.randint(10000, 99999)}",
+                                       "auftragsnummer": f"AB{zufall.randint(100000, 999999)}",
+                                       "lieferschein": f"LS-{zufall.randint(1000, 9999)}",
+                                       "zeichen": zufall.choice(["MK", "TS", "AB", "JH"]) + "/" + zufall.choice(["vt", "bh", "ek"])}
+                dokument["erwartet"] = {"ergebnis": "Dunkelverarbeitung",
+                                        "verstoesse": verstoesse(dokument["rechnung"], dokument["land"], stammdaten, gebucht)}
+                gebucht.add(buchungsschluessel(dokument, stammdaten))  # type: ignore[arg-type]
+                dokumente.append(dokument)
+    datensatz = Datensatz(stammdaten, dokumente)
+    selbstcheck(datensatz)
+    return datensatz, lieferanten * je_phase
 
 
 def _kopf(lieferant: dict, empfaenger: dict) -> dict:

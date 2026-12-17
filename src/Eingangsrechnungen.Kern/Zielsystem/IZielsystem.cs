@@ -10,10 +10,11 @@ public interface IZielsystem
 
     /// <summary>Ist eine Eingangsrechnung dieses Lieferanten mit dieser Rechnungsnummer schon gebucht?
     /// Eine Buchung unter <paramref name="idempotenzKey"/> zählt nicht: Das ist die eigene, deren Antwort verloren ging.</summary>
-    Task<bool> IstGebuchtAsync(string lieferant, string rechnungsnummer, string? idempotenzKey, CancellationToken ct);
+    /// <param name="mandant">Null im Betrieb; ein Evaluationslauf bucht unter eigenem Mandanten.</param>
+    Task<bool> IstGebuchtAsync(string lieferant, string rechnungsnummer, string? idempotenzKey, string? mandant, CancellationToken ct);
 
     /// <summary>Bucht idempotent: Derselbe Key liefert dieselbe Buchung. Ist die Rechnung schon unter einem anderen Key gebucht, ist die Buchungsnummer null.</summary>
-    Task<Buchungsergebnis> BuchenAsync(string idempotenzKey, JsonObject rechnung, CancellationToken ct);
+    Task<Buchungsergebnis> BuchenAsync(string idempotenzKey, string? mandant, JsonObject rechnung, CancellationToken ct);
 }
 
 public sealed record Lieferant(string Id, string Name, string? UstIdnr, string? Iban);

@@ -23,6 +23,7 @@ public sealed class Aufbau(SqlServer sql) : IAsyncLifetime
     private WebApplicationFactory<ErpDb> _erp = null!;
     private WebApplicationFactory<KernDb> _kern = null!;
     private readonly string _originale = Directory.CreateTempSubdirectory("originale-").FullName;
+    private readonly string _daten = Directory.CreateTempSubdirectory("daten-").FullName;
 
     public async Task InitializeAsync()
     {
@@ -37,6 +38,7 @@ public sealed class Aufbau(SqlServer sql) : IAsyncLifetime
             b.UseSetting("ConnectionStrings:kerndb", kernDb);
             b.UseSetting("ConnectionStrings:hangfiredb", hangfireDb);
             b.UseSetting("Originale:Pfad", _originale);
+            b.UseSetting("Evaluation:Datenpfad", _daten);
             b.UseSetting("services:extraktion:http:0", "http://extraktion");
             b.UseSetting("services:erp:http:0", "http://erp");
             b.UseSetting("Pruefung:Stichtag", Stichtag);  // Bezugsdatum für „Datum plausibel“, fest statt heute
@@ -80,6 +82,7 @@ public sealed class Aufbau(SqlServer sql) : IAsyncLifetime
         await _kern.DisposeAsync();
         await _erp.DisposeAsync();
         Directory.Delete(_originale, recursive: true);
+        Directory.Delete(_daten, recursive: true);
     }
 
     public async Task<JsonArray> EinreichenAsync(params (string Name, byte[] Inhalt)[] dateien)
@@ -143,4 +146,49 @@ public sealed class Aufbau(SqlServer sql) : IAsyncLifetime
     }
 
     public static byte[] Pdf(string inhalt) => System.Text.Encoding.UTF8.GetBytes($"%PDF-1.7 {inhalt}");
+
+    /// <summary>Der Inhalt eines Dokuments aus <see cref="Pdf"/>.</summary>
+    public static string Text(byte[] pdf) => System.Text.Encoding.UTF8.GetString(pdf).Replace("%PDF-1.7 ", "");
+
+    /// <summary>Ground Truth im Format des Testdatengenerators zur Rechnung der Attrappe.</summary>
+    public static JsonObject GroundTruth(string id, string rechnungsnummer, string ergebnis = "Dunkelverarbeitung", params string[] verstoesse) => new()
+    {
+        ["id"] = id, ["stichtag"] = Stichtag, ["teil"] = "test", ["form"] = "digital",
+        ["rechnung"] = ExtraktionsAttrappe.Rechnung(rechnungsnummer),
+        ["erwartet"] = new JsonObject { ["ergebnis"] = ergebnis, ["verstoesse"] = new JsonArray([.. verstoesse.Select(v => JsonValue.Create(v))]) },
+    };
+
+    /// <summary>Legt einen Datensatz unter dem Datenpfad an: je Dokument ein PDF mit der Rechnungsnummer und die Ground Truth daneben.</summary>
+    /// <returns>Den Ordner relativ zum Datenpfad.</returns>
+    public string Datensatz(string name, params (string Id, string Rechnungsnummer, JsonObject? GroundTruth)[] dokumente)
+    {
+        var ordner = Directory.CreateDirectory(Path.Combine(_daten, name, "dokumente")).FullName;
+        foreach (var (id, nummer, wahrheit) in dokumente)
+        {
+            File.WriteAllBytes(Path.Combine(ordner, id + ".pdf"), Pdf(nummer));
+            if (wahrheit is not null) File.WriteAllText(Path.Combine(ordner, id + ".json"), wahrheit.ToJsonString());
+        }
+        return $"{name}/dokumente";
+    }
+
+    /// <summary>Startet einen Evaluationslauf und wartet, bis jedes Dokument entschieden ist.</summary>
+    public async Task<JsonObject> LaufAsync(object anfrage)
+    {
+        var antwort = await Kern.PostAsJsonAsync("/api/laeufe", anfrage);
+        Assert.True(antwort.IsSuccessStatusCode, await antwort.Content.ReadAsStringAsync());
+        var id = (string)(await antwort.Content.ReadFromJsonAsync<JsonObject>())!["id"]!;
+        return await LaufAbwartenAsync(id);
+    }
+
+    public async Task<JsonObject> LaufAbwartenAsync(string id)
+    {
+        var frist = DateTime.UtcNow.AddSeconds(60);
+        while (true)
+        {
+            var lauf = (await Kern.GetFromJsonAsync<JsonObject>($"/api/laeufe/{id}"))!;
+            if ((bool)lauf["kennzahlen"]!["abgeschlossen"]!) return lauf;
+            if (DateTime.UtcNow > frist) throw new TimeoutException($"Lauf {id} wird nicht fertig: {lauf["kennzahlen"]}");
+            await Task.Delay(200);
+        }
+    }
 }

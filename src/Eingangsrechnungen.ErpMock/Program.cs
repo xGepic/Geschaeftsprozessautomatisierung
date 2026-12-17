@@ -52,16 +52,19 @@ app.MapPut("/stammdaten", async (Stammdaten stammdaten, ErpDb db, CancellationTo
     await db.StammdatenErsetzenAsync(stammdaten, ct);
     return Results.NoContent();
 });
-stoerbar.MapGet("/buchungen", async (string? lieferant, string? rechnungsnummer, ErpDb db) =>
+// Header Mandant: fehlt er, gilt der Betrieb (leer). Ein Evaluationslauf bucht unter seiner ID.
+stoerbar.MapGet("/buchungen", async (string? lieferant, string? rechnungsnummer, [FromHeader(Name = "Mandant")] string? mandant, ErpDb db) =>
 {
-    var abfrage = db.Buchungen.AsNoTracking();
+    var abfrage = db.Buchungen.AsNoTracking().Where(b => b.Mandant == (mandant ?? ""));
     if (Buchung.Schluessel(lieferant) is { } schluessel) abfrage = abfrage.Where(b => b.LieferantSchluessel == schluessel);
     if (rechnungsnummer is not null) abfrage = abfrage.Where(b => b.Rechnungsnummer == rechnungsnummer);
     return (await abfrage.OrderBy(b => b.Id).ToListAsync()).Select(Darstellung);
 });
 
-stoerbar.MapPost("/buchungen", async ([FromHeader(Name = "Idempotency-Key")] string? key, JsonObject rechnung, ErpDb db) =>
+stoerbar.MapPost("/buchungen", async ([FromHeader(Name = "Idempotency-Key")] string? key, [FromHeader(Name = "Mandant")] string? mandant,
+    JsonObject rechnung, ErpDb db) =>
 {
+    mandant ??= "";
     if (string.IsNullOrWhiteSpace(key))
         return Results.Problem("Header Idempotency-Key fehlt.", statusCode: 400);
     if (Text(rechnung["dokumenttyp"]) is not { } dokumenttyp || !Buchung.BuchbareDokumenttypen.Contains(dokumenttyp))
@@ -75,13 +78,13 @@ stoerbar.MapPost("/buchungen", async ([FromHeader(Name = "Idempotency-Key")] str
         if (await db.Buchungen.AsNoTracking().SingleOrDefaultAsync(b => b.IdempotenzKey == key) is { } wiederholt)
             return Results.Ok(Darstellung(wiederholt));
         if (Buchung.Schluessel(lieferant) is { } schluessel && nummer is not null
-            && await db.Buchungen.AnyAsync(b => b.LieferantSchluessel == schluessel && b.Rechnungsnummer == nummer))
+            && await db.Buchungen.AnyAsync(b => b.Mandant == mandant && b.LieferantSchluessel == schluessel && b.Rechnungsnummer == nummer))
             return Results.Problem($"Eingangsrechnung {nummer} von {lieferant} ist bereits gebucht.", statusCode: 409);
         return null;
     }
 
     if (await Bestehende() is { } ergebnis) return ergebnis;
-    var buchung = Buchung.Neu(key, dokumenttyp, lieferant, nummer,
+    var buchung = Buchung.Neu(key, mandant, dokumenttyp, lieferant, nummer,
         kopf?["bruttobetrag"] is JsonValue b && b.TryGetValue<decimal>(out var betrag) ? betrag : null, rechnung.ToJsonString());
     db.Buchungen.Add(buchung);
     try
@@ -103,5 +106,5 @@ static string? Text(JsonNode? knoten) => knoten is JsonValue wert && wert.TryGet
 
 static object Darstellung(Buchung b) => new
 {
-    b.Buchungsnummer, b.IdempotenzKey, b.Dokumenttyp, b.Lieferant, b.Rechnungsnummer, b.Bruttobetrag, b.GebuchtAm,
+    b.Buchungsnummer, b.IdempotenzKey, b.Mandant, b.Dokumenttyp, b.Lieferant, b.Rechnungsnummer, b.Bruttobetrag, b.GebuchtAm,
 };

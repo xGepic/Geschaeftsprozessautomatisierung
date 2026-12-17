@@ -19,12 +19,6 @@ public static partial class Confidence
     [GeneratedRegex(@"^/kopfdaten/steuern/\d+/(nettobetrag|steuerbetrag)$")]
     private static partial Regex Steuerbetrag();
 
-    /// <summary>Schwellwert der Vorgangs-Confidence je Modell (Extraktion:Schwellwerte).</summary>
-    // shortcut: Die Schwellwerte sind Platzhalter (0,9); Ticket 17 bestimmt sie auf dem Kalibrierungsteil.
-    public static double Schwellwert(IConfiguration config, string modell) =>
-        config.GetSection("Extraktion:Schwellwerte").GetChildren().FirstOrDefault(s => s["Modell"] == modell)?.GetValue<double?>("Wert")
-        ?? throw new InvalidOperationException($"Extraktion:Schwellwerte enthält keinen Schwellwert für {modell}.");
-
     /// <summary>JSON-Pointer jedes kritischen Felds → Confidence. Fehlt die Wahrscheinlichkeit (Modell-API ohne Logprobs), ist sie 0.</summary>
     public static Dictionary<string, double> Kritisch(JsonObject wahrscheinlichkeiten, IEnumerable<Verstoss> verstoesse)
     {

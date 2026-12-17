@@ -4,8 +4,8 @@
 
 **Blocked by:** 05 (Scans, Datensatz und ZUGFeRD-Realitätscheck), 16 (Evaluationslauf und Kennzahlen)
 
-**Status:** ready-for-agent
+**Status:** in-progress (Code fertig, Kalibrierungsläufe auf der GPU stehen aus)
 
-- [ ] Auf dem Kalibrierungsteil wird für jedes Modell der Schwellwert gesucht, der höchstens 1 % falsche Felder in der Dunkelverarbeitung ergibt, bei möglichst hoher Automatisierungsquote
+- [x] Auf dem Kalibrierungsteil wird für jedes Modell der Schwellwert gesucht, der höchstens 1 % falsche Felder in der Dunkelverarbeitung ergibt, bei möglichst hoher Automatisierungsquote
 - [ ] Die gefundenen Schwellwerte stehen in der Konfiguration und im Kalibrierungslauf
 - [ ] Ein Lauf auf dem Testteil mit diesen Schwellwerten zeigt, ob die Fehlerquote in der Dunkelverarbeitung tatsächlich bei höchstens 1 % liegt. Das Ergebnis ist dokumentiert, auch wenn das Ziel verfehlt wird.

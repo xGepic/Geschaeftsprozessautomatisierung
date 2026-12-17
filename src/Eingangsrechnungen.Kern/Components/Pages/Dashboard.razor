@@ -1,0 +1,267 @@
+@page "/dashboard"
+@using System.Globalization
+@using Eingangsrechnungen.Kern.Evaluation
+@using Eingangsrechnungen.Kern.Vorgaenge
+@inject Laeufe LaeufeDienst
+@inject VorgangService Vorgaenge
+
+<PageTitle>Dashboard: vorher und nachher</PageTitle>
+
+<nav><a href="/">Vorgänge</a> · <a href="/laeufe">Evaluationsläufe</a></nav>
+<h1>Eingangsrechnungen: vorher und nachher</h1>
+
+@if (_laeufe.Count == 0)
+{
+    <p>Noch kein Evaluationslauf. Läufe startet die Seite <a href="/laeufe">Evaluationsläufe</a>.</p>
+    return;
+}
+
+<form method="get" class="laufwahl">
+    <label for="lauf">Nachher-Werte aus dem Evaluationslauf</label>
+    <select id="lauf" name="lauf">
+        @foreach (var l in _laeufe)
+        {
+            <option value="@l.Id" selected="@(l.Id == _lauf?.Lauf.Id)">@l.Bezeichnung (@l.GestartetAm.ToLocalTime().ToString("dd.MM.yyyy HH:mm"))</option>
+        }
+    </select>
+    <button type="submit">Anzeigen</button>
+</form>
+
+@if (_lauf is not { } lauf || _nachher is not { } nachher)
+{
+    return;
+}
+@{ var k = lauf.Kennzahlen; }
+@if (!k.Abgeschlossen)
+{
+    <p role="status">Der Lauf ist noch nicht abgeschlossen: @k.Verteilung["offen"] von @k.Dokumente Dokumenten offen.</p>
+}
+
+<section aria-labelledby="kacheln-titel">
+    <h2 id="kacheln-titel">Pro Rechnung</h2>
+    <div class="kacheln">
+        <article class="kachel">
+            <h3>Durchlaufzeit</h3>
+            <p class="vorher">Vorher <strong>8 Tage</strong> <span class="spanne">(3–11 Tage)</span> <span class="marke">US-Benchmark</span></p>
+            <p class="nachher">Nachher
+                @if (nachher.DurchlaufzeitTage is { } d)
+                {
+                    <strong>@Tage(d.Wert)</strong> <span class="spanne">(@Tage(d.Von!.Value)–@Tage(d.Bis!.Value))</span>
+                }
+                else
+                {
+                    <strong>–</strong> <span class="spanne">(Prüfminuten noch nicht gemessen)</span>
+                }
+            </p>
+            <p class="hinweis">Dunkelverarbeitung gemessen (Ø @Sekunden(k.Messung.DurchlaufzeitDunkelS)); Prüffälle: Annahme 1 Arbeitstag Liegezeit (0,5–3) plus gemessene Bearbeitungszeit.</p>
+        </article>
+        <article class="kachel">
+            <h3>Kosten pro Vorgang</h3>
+            <p class="vorher">Vorher <strong>7,50 €</strong> <span class="spanne">(4,50–15 €)</span></p>
+            <p class="nachher">Nachher
+                @if (nachher.Personalkosten is { } p)
+                {
+                    <strong>@Euro(p.Wert + nachher.Rechenkosten)</strong> <span class="spanne">(@EuroSpanne(p.Von!.Value + nachher.Rechenkosten, p.Bis!.Value + nachher.Rechenkosten))</span>
+                }
+                else
+                {
+                    <strong>–</strong> <span class="spanne">(Prüfminuten noch nicht gemessen)</span>
+                }
+            </p>
+            <dl class="hinweis">
+                <dt>Personal</dt>
+                <dd>@(nachher.Personalkosten is { } pk ? $"{Euro(pk.Wert)} ({EuroSpanne(pk.Von!.Value, pk.Bis!.Value)})" : "–"): @Prozent(nachher.Prueffallanteil) Prüffälle × Prüfminuten × 45 €/h (40–60 €/h)</dd>
+                <dt>Rechenkosten lokal</dt>
+                <dd>@Klein(nachher.Rechenkosten, "€"): GPU-Sekunden × 450 W × 0,30 €/kWh</dd>
+                <dt>Cloud-Vergleich</dt>
+                <dd>@Klein(nachher.CloudUsd, "$"): dieselben Tokens über @VorherNachher.CloudModell (@VorherNachher.CloudPreisStand), hochgerechnet, nie aufgerufen</dd>
+            </dl>
+        </article>
+        <article class="kachel">
+            <h3>Fehlerquote</h3>
+            <p class="vorher">Vorher <strong>1 %</strong> der Felder <span class="spanne">(0,5–2 %)</span></p>
+            <p class="nachher">Nachher <strong>@Prozent(k.Fehlerquote.Felder)</strong> der Felder in der Dunkelverarbeitung</p>
+            <p class="hinweis">@Prozent(k.Fehlerquote.Vorgaenge) der @k.Fehlerquote.Gebucht dunkel gebuchten Vorgänge haben mindestens ein falsches Feld.</p>
+            @if (k.Fehlerquote.ProFeld.Where(f => f.Value > 0).ToList() is { Count: > 0 } falsch)
+            {
+                <p class="hinweis">Pro Feld: @string.Join(", ", falsch.Select(f => $"{f.Key} {Prozent(f.Value)}"))</p>
+            }
+        </article>
+        <article class="kachel">
+            <h3>Automatisierungsquote</h3>
+            <p class="vorher">Vorher <strong>0 %</strong>, jede Rechnung von Hand; davon 18 % Ausnahmen <span class="marke">US-Benchmark</span></p>
+            <p class="nachher">Nachher <strong>@Prozent(k.Automatisierungsquote)</strong> Dunkelverarbeitung</p>
+            <p class="hinweis">Fast-Path (E-Rechnung ohne Modell): @Prozent(k.FastPathAnteil) der Vorgänge.</p>
+        </article>
+    </div>
+</section>
+
+<section aria-labelledby="annahmen-titel">
+    <h2 id="annahmen-titel">Annahmen und Spannen</h2>
+    <ul>
+        <li>Stundensatz 45 €/h, Spanne 40–60 €/h.</li>
+        <li>Prüfminuten:
+            @if (nachher.Pruefminuten is { } m)
+            {
+                <text>Ø @Minuten(m.Wert), Spanne @Minuten(m.Von!.Value)–@Minuten(m.Bis!.Value), gemessen an @nachher.GemessenePrueffaelle selbst bearbeiteten Prüffällen.</text>
+            }
+            else
+            {
+                <text>noch keine gemessen.</text>
+            }
+            Grundlage sind rund 30 Prüffälle, die der Entwickler selbst bearbeitet hat, nicht der Arbeitsalltag einer Buchhaltung.
+        </li>
+        <li>Liegezeit eines Prüffalls 1 Arbeitstag (Annahme), Spanne 0,5–3 Tage.</li>
+    </ul>
+</section>
+
+<section aria-labelledby="verteilung-titel">
+    <h2 id="verteilung-titel">Wohin die Vorgänge gehen</h2>
+    <table>
+        <thead><tr><th scope="col">Weg</th><th scope="col">Vorgänge</th><th scope="col">Anteil</th></tr></thead>
+        <tbody>
+            @foreach (var (name, schluessel) in Wege)
+            {
+                <tr><td>@name</td><td>@k.Verteilung[schluessel]</td><td>@Prozent(k.Dokumente == 0 ? null : (double)k.Verteilung[schluessel] / k.Dokumente)</td></tr>
+            }
+        </tbody>
+    </table>
+</section>
+
+<section aria-labelledby="felder-titel">
+    <h2 id="felder-titel">Precision und Recall pro Feld</h2>
+    <Feldtabelle Titel="Kopfdaten" Felder="k.Felder" />
+    <Feldtabelle Titel="Positionen (nach Reihenfolge zugeordnet)" Felder="k.Positionen" />
+</section>
+
+<section aria-labelledby="ausgangslage-titel">
+    <h2 id="ausgangslage-titel">Ausgangslage aus Studien</h2>
+    <table>
+        <thead><tr><th scope="col">Größe</th><th scope="col">Basiswert</th><th scope="col">Spanne</th><th scope="col">Quelle</th></tr></thead>
+        <tbody>
+            @foreach (var s in VorherNachher.Ausgangslage)
+            {
+                <tr>
+                    <td>@s.Groesse</td><td>@s.Basiswert</td><td>@s.Spanne</td>
+                    <td>@s.Quelle @if (s.UsBenchmark) { <span class="marke">US-Benchmark</span> }</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <p class="hinweis">Die Minuten sind hergeleitet, nicht gemessen. Die Werte von Ardent Partners sind nur über Zusammenfassungen belegt.
+        Eine aktuelle, unabhängige DACH-Studie, die alle Größen misst, gibt es nicht.</p>
+</section>
+
+<section aria-labelledby="vergleich-titel">
+    <h2 id="vergleich-titel">Pipeline-Vergleich</h2>
+    @if (_vergleich.Count == 0)
+    {
+        <p>Noch keine Vergleichsläufe: Läufe mit einem Modell ohne Eskalation, außerhalb des Kalibrierungsteils und des Lerneffekts.</p>
+    }
+    else
+    {
+        <table>
+            <thead>
+                <tr><th scope="col">Pipeline</th><th scope="col">Modell</th><th scope="col">Dokumentform</th><th scope="col">Dokumente</th>
+                    <th scope="col">Precision</th><th scope="col">Recall</th><th scope="col">Laufzeit je Dokument</th><th scope="col">Automatisierungsquote</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var z in _vergleich)
+                {
+                    <tr>
+                        <td>@z.Pipeline</td><td>@z.Modell</td><td>@z.Form</td><td>@z.Bilanz.Dokumente</td>
+                        <td>@Prozent(z.Bilanz.Precision)</td><td>@Prozent(z.Bilanz.Recall)</td>
+                        <td>@Sekunden(z.LaufzeitS)</td><td>@Prozent(z.Automatisierungsquote)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <p class="hinweis">Bei <code>auto</code> nimmt ein Dokument mit Textschicht den OCR-Pfad, ein Scan den Vision-Pfad. Die ZUGFeRD-Dateien werden ohne Fast-Path wie gewöhnliche PDFs gelesen.</p>
+    }
+</section>
+
+<section aria-labelledby="lerneffekt-titel">
+    <h2 id="lerneffekt-titel">Lerneffekt pro Lieferant</h2>
+    @if (_lerneffekte.Count == 0)
+    {
+        <p>Noch kein Lauf mit Korrekturen.</p>
+    }
+    @foreach (var (bezeichnung, effekt) in _lerneffekte)
+    {
+        <table>
+            <caption>@bezeichnung</caption>
+            <thead>
+                <tr><th scope="col">Lieferant</th><th scope="col">Rechnungen vorher</th><th scope="col">Precision vorher</th><th scope="col">Recall vorher</th>
+                    <th scope="col">Rechnungen nachher</th><th scope="col">Precision nachher</th><th scope="col">Recall nachher</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var l in effekt.Lieferanten)
+                {
+                    <tr><td>@l.Lieferant</td>@Bilanzzellen(l.Vorher)@Bilanzzellen(l.Nachher)</tr>
+                }
+                <tr class="gesamt"><td>Gesamt</td>@Bilanzzellen(effekt.Gesamt.Vorher)@Bilanzzellen(effekt.Gesamt.Nachher)</tr>
+            </tbody>
+        </table>
+    }
+    <p class="hinweis">Vorher: vor der ersten Korrektur des Lieferanten ausgelesen. Nachher: danach, mit bis zu zwei Korrekturen als Beispielen.</p>
+</section>
+
+@code {
+    [SupplyParameterFromQuery(Name = "lauf")] public Guid? LaufId { get; set; }
+
+    private static readonly CultureInfo Deutsch = CultureInfo.GetCultureInfo("de-DE");
+    private static readonly (string, string)[] Wege =
+    [
+        ("Dunkelverarbeitung", "dunkelverarbeitung"), ("Dunkelverarbeitung nach Eskalation", "nachEskalation"),
+        ("Prüffall", "prueffall"), ("Fehlgeschlagen", "fehlgeschlagen"), ("Noch offen", "offen"),
+    ];
+
+    private List<Evaluationslauf> _laeufe = [];
+    private (Evaluationslauf Lauf, Kennzahlen Kennzahlen, List<Dokumentergebnis> Dokumente)? _lauf;
+    private VorherNachher.Nachher? _nachher;
+    private List<Vergleichszeile> _vergleich = [];
+    private List<(string, Lerneffekt)> _lerneffekte = [];
+
+    private sealed record Vergleichszeile(string Pipeline, string Modell, string Form, Feldbilanz Bilanz, double LaufzeitS, double Automatisierungsquote);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _laeufe = await LaeufeDienst.ListeAsync(CancellationToken.None);
+        var geladen = new List<(Evaluationslauf Lauf, Kennzahlen Kennzahlen, List<Dokumentergebnis> Dokumente)>();
+        foreach (var l in _laeufe)
+            if (await LaeufeDienst.LadenAsync(l.Id, CancellationToken.None) is { } g) geladen.Add(g);
+        // Standard: der jüngste abgeschlossene Lauf mit Eskalation, also wie im Betrieb.
+        _lauf = geladen.FirstOrDefault(g => g.Lauf.Id == LaufId) is { Lauf: not null } gewaehlt ? gewaehlt
+            : geladen.FirstOrDefault(g => g.Kennzahlen.Abgeschlossen && g.Lauf.Einstellungen().GrossesModell is not null) is { Lauf: not null } betrieb ? betrieb
+            : geladen.FirstOrDefault();
+        if (_lauf is { } lauf)
+            _nachher = VorherNachher.Berechnen(lauf.Kennzahlen, await Vorgaenge.BearbeitungszeitenAsync(CancellationToken.None));
+
+        _vergleich = [.. geladen
+            .Where(g => g.Kennzahlen.Abgeschlossen && g.Lauf.Einstellungen().GrossesModell is null && g.Lauf.Teil != "kalibrierung" && g.Lauf.Teil?.StartsWith("lerneffekt", StringComparison.Ordinal) != true
+                        && g.Lauf.Quelle != Evaluationslauf.KorrekturTestset)
+            .SelectMany(g => g.Dokumente.GroupBy(d => Form(d.Form)).Select(f => new Vergleichszeile(
+                g.Lauf.Einstellungen().Pipeline, g.Lauf.Einstellungen().KleinesModell, f.Key,
+                f.Aggregate(Feldbilanz.Leer, (a, d) => a.Plus(d.Felder)), f.Average(d => d.LaufzeitS), (double)f.Count(d => d.Dunkel) / f.Count())))
+            .OrderBy(z => z.Form).ThenBy(z => z.Pipeline).ThenBy(z => z.Modell)];
+        _lerneffekte = [.. geladen.Where(g => g.Kennzahlen.Lerneffekt.Lieferanten.Count > 0).Select(g => (g.Lauf.Bezeichnung, g.Kennzahlen.Lerneffekt))];
+    }
+
+    private static string Form(string? form) => form switch
+    {
+        null => "ZUGFeRD-Realitätscheck",
+        "digital" => "digital",
+        _ => "Scan",
+    };
+
+    private static RenderFragment Bilanzzellen(Feldbilanz b) =>
+        @<text><td>@b.Dokumente</td><td>@Prozent(b.Precision)</td><td>@Prozent(b.Recall)</td></text>;
+
+    private static string Prozent(double? anteil) => anteil is { } a ? (a * 100).ToString("0.#", Deutsch) + " %" : "–";
+    private static string Euro(double wert) => wert.ToString("N2", Deutsch) + " €";
+    private static string EuroSpanne(double von, double bis) => von.ToString("N2", Deutsch) + "–" + bis.ToString("N2", Deutsch) + " €";
+    private static string Klein(double wert, string einheit) => wert.ToString("N4", Deutsch) + " " + einheit;
+    private static string Tage(double tage) => tage < 1 ? (tage * 24).ToString("0.#", Deutsch) + " h" : tage.ToString("0.#", Deutsch) + " Tage";
+    private static string Minuten(double minuten) => minuten.ToString("0.#", Deutsch) + " min";
+    private static string Sekunden(double? sekunden) => sekunden is { } s ? s.ToString("0.#", Deutsch) + " s" : "–";
+}

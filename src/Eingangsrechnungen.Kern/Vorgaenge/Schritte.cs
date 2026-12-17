@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Eingangsrechnungen.Kern.ERechnung;
+using Eingangsrechnungen.Kern.Evaluation;
 using Eingangsrechnungen.Kern.Extraktion;
 using Eingangsrechnungen.Kern.Pruefung;
 using Eingangsrechnungen.Kern.Zielsystem;
@@ -14,7 +15,7 @@ namespace Eingangsrechnungen.Kern.Vorgaenge;
 /// „Requeue“ im Hangfire-Dashboard nimmt ihn im Zustand vor dem Fehler wieder auf.</remarks>
 public sealed class Schritte(
     KernDb db, Originale originale, Extraktionsdienst extraktion, IZielsystem zielsystem,
-    Regelpruefung regeln,
+    Regelpruefung regeln, Einstellungsquelle einstellungsquelle,
     IBackgroundJobClient jobs, IConfiguration config)
 {
     public const string ExtraktionsQueue = "extraktion";
@@ -28,11 +29,27 @@ public sealed class Schritte(
     public Task AuslesenAsync(Guid id, PerformContext? kontext, CancellationToken ct) =>
         AbgesichertAsync(id, kontext, nameof(AuslesenAsync), async vorgang =>
         {
+            var einstellungen = await einstellungsquelle.FuerAsync(vorgang, ct);
             if (vorgang.Zustand == Zustand.Eingegangen)
             {
                 // E-Rechnungen liest der Kern selbst aus dem XML, ohne Python-Dienst und Modell.
-                vorgang.Ausgelesen(ERechnungen.FastPath(await originale.LesenAsync(vorgang.Hash, ct))
-                    ?? await ExtrahierenAsync(vorgang, Einstellung("Extraktion:KleinesModell"), ct));
+                if ((einstellungen.FastPath ? ERechnungen.FastPath(await originale.LesenAsync(vorgang.Hash, ct)) : null) is { } fastPath)
+                    vorgang.Ausgelesen(fastPath);
+                else
+                {
+                    // Den Lieferanten kennt der Kern erst nach dem ersten Auslesen. Gibt es Korrekturen zu ihm, liest dasselbe Modell
+                    // mit ihnen als Beispielen erneut aus, damit derselbe Fehler nicht wieder passiert; sonst bleibt es beim ersten Ergebnis.
+                    var erstes = await ExtrahierenAsync(vorgang, einstellungen, einstellungen.KleinesModell, [], ct);
+                    var beispiele = await BeispieleAsync(vorgang, JsonNode.Parse(erstes)!["rechnung"]!.AsObject(), ct);
+                    if (beispiele.Count == 0)
+                        vorgang.Ausgelesen(erstes);
+                    else
+                    {
+                        vorgang.ErstesAuslesen(erstes);
+                        vorgang.Ausgelesen(await ExtrahierenAsync(vorgang, einstellungen, einstellungen.KleinesModell, [.. beispiele.Select(b => b.Beispiel)], ct),
+                            [.. beispiele.Select(b => b.Vorgang)]);
+                    }
+                }
                 await db.SaveChangesAsync(ct);
             }
             // Gespeicherte Ergebnisse überspringen das Auslesen: Eine Wiederholung leitet nur neu.
@@ -40,14 +57,14 @@ public sealed class Schritte(
             {
                 List<Verstoss> verstoesse =
                 [
-                    .. await regeln.PruefenAsync(vorgang.Rechnung(), vorgang.Id.ToString(), vorgang.IstFastPath, ct),
+                    .. await regeln.PruefenAsync(vorgang.Rechnung(), einstellungen.Kontext(vorgang), ct),
                     .. vorgang.XmlFehler() is [_, ..] xmlFehler
                         ? [Regeln.ERechnungUngueltig.Verletzt($"Die E-Rechnung hat Formatfehler und gilt so nicht als E-Rechnung: {string.Join(" ", xmlFehler)}")]
                         : Array.Empty<Verstoss>(),
                 ];
                 var modell = vorgang.Modell();  // das der geltenden Antwort, auch wenn sich die Konfiguration seither geändert hat
                 // Fast-Path: Confidence 1 ohne Schwellwert; mit null ist kein Feld unsicher (Vergleich mit null ist falsch).
-                double? schwellwert = modell is null ? null : Confidence.Schwellwert(config, modell);
+                double? schwellwert = modell is null ? null : einstellungen.Schwellwert(modell);
                 var kritisch = RelevanteFelder(vorgang, Confidence.Kritisch(vorgang.Wahrscheinlichkeiten(), verstoesse)).ToDictionary();
                 var unsicher = kritisch.Where(f => f.Value <= schwellwert).ToDictionary();  // Dunkelverarbeitung nur darüber
                 // Ein größeres Modell macht keinen unbekannten Lieferanten bekannt: Fachliche Verstöße werden sofort Prüffall.
@@ -55,7 +72,7 @@ public sealed class Schritte(
                 var fachlich = verstoesse.Any(v => v.Art == Regel.Fachlich && v.Kennung != Regeln.Mahnung.Kennung);
                 var entscheidung =
                     verstoesse.Count == 0 && unsicher.Count == 0 ? "Dunkelverarbeitung"
-                    : vorgang.Eskalation is null && !vorgang.IstFastPath && !fachlich && (unsicher.Count > 0 || verstoesse.Any(v => v.Art == Regel.Auslesebedingt)) ? "Eskalation"
+                    : vorgang.Eskalation is null && einstellungen.GrossesModell is not null && !vorgang.IstFastPath && !fachlich && (unsicher.Count > 0 || verstoesse.Any(v => v.Art == Regel.Auslesebedingt)) ? "Eskalation"
                     : "Prüffall";
                 vorgang.Geprueft(new JsonObject
                 {
@@ -68,7 +85,11 @@ public sealed class Schritte(
                 });
 
                 if (entscheidung == "Eskalation")
-                    vorgang.Eskaliert(await ExtrahierenAsync(vorgang, Einstellung("Extraktion:GrossesModell"), ct));
+                {
+                    var beispiele = await BeispieleAsync(vorgang, vorgang.Rechnung(), ct);
+                    vorgang.Eskaliert(await ExtrahierenAsync(vorgang, einstellungen, einstellungen.GrossesModell!, [.. beispiele.Select(b => b.Beispiel)], ct),
+                        [.. beispiele.Select(b => b.Vorgang)]);
+                }
                 else if (entscheidung == "Prüffall")
                 {
                     // Felder, die schon ein Verstoß nennt, markiert der Sachbearbeiter dort; „unsicher“ nennt nur die übrigen.
@@ -91,7 +112,7 @@ public sealed class Schritte(
         {
             if (vorgang.Zustand is not (Zustand.Ausgelesen or Zustand.Freigegeben)) return;
 
-            var ergebnis = await zielsystem.BuchenAsync(vorgang.Id.ToString(), vorgang.Rechnung(), ct);
+            var ergebnis = await zielsystem.BuchenAsync(vorgang.Id.ToString(), vorgang.LaufId?.ToString(), vorgang.Rechnung(), ct);
             if (ergebnis.Buchungsnummer is { } nummer)
                 vorgang.Gebucht(nummer);
             else
@@ -100,20 +121,33 @@ public sealed class Schritte(
             await db.SaveChangesAsync(ct);
         }, ct);
 
-    private async Task<string> ExtrahierenAsync(Vorgang vorgang, string modell, CancellationToken ct)
+    /// <summary>Bis zu zwei Korrekturen desselben Lieferanten, die jüngsten zuerst; nur aus demselben Evaluationslauf bzw. aus dem Betrieb.</summary>
+    /// <remarks>Dieselbe Datei ist nie ihr eigenes Beispiel (Korrektur-Testset). Ohne lesbaren Lieferanten gibt es keine Beispiele.</remarks>
+    private async Task<List<(Guid Vorgang, Beispiel Beispiel)>> BeispieleAsync(Vorgang vorgang, JsonObject rechnung, CancellationToken ct)
     {
-        var pipeline = config["Extraktion:Pipeline"];
-        if (pipeline is not ("auto" or "ocr" or "vision"))
-            throw new InvalidOperationException($"Extraktion:Pipeline muss auto, ocr oder vision sein, nicht „{pipeline}“.");
-        var original = await originale.LesenAsync(vorgang.Hash, ct);
-        var antwort = await extraktion.AuslesenAsync(original, vorgang.Dateiname, vorgang.Inhaltstyp, pipeline, modell, ct);
-        // ZUGFeRD MINIMUM und BASIC WL: Die Kopfdaten gelten aus dem XML, auch nach einer Eskalation.
-        // shortcut: liest das Original ein zweites Mal (nach FastPath), merkbar erst bei großen PDFs in Menge; dann das Lesen-Ergebnis am Vorgang merken.
-        return ERechnungen.Lesen(original) is { Teilprofil: true } teilprofil ? ERechnungen.MitKopfdaten(antwort, teilprofil) : antwort;
+        if (Vorgang.Lieferantenschluessel(rechnung) is not { } lieferant) return [];
+        var korrigiert = await db.Vorgaenge.AsNoTracking()
+            .Where(v => v.LaufId == vorgang.LaufId && v.KorrekturLieferant == lieferant && v.Id != vorgang.Id && v.Hash != vorgang.Hash)
+            .OrderByDescending(v => v.KorrigiertAm).Take(2).ToListAsync(ct);
+        var beispiele = new List<(Guid, Beispiel)>();
+        foreach (var v in korrigiert)
+            beispiele.Add((v.Id, new Beispiel(
+                $"data:{v.Inhaltstyp};base64,{Convert.ToBase64String(await originale.LesenAsync(v.Hash, ct))}", v.Rechnung())));
+        return beispiele;
     }
 
-    private string Einstellung(string schluessel) =>
-        config[schluessel] ?? throw new InvalidOperationException($"{schluessel} ist nicht gesetzt.");
+    private async Task<string> ExtrahierenAsync(Vorgang vorgang, Einstellungen einstellungen, string modell, IReadOnlyList<Beispiel> beispiele, CancellationToken ct)
+    {
+        var pipeline = einstellungen.Pipeline;
+        if (!Einstellungen.Pipelines.Contains(pipeline))
+            throw new InvalidOperationException($"Extraktion:Pipeline muss auto, ocr oder vision sein, nicht „{pipeline}“.");
+        var original = await originale.LesenAsync(vorgang.Hash, ct);
+        var antwort = await extraktion.AuslesenAsync(original, vorgang.Dateiname, vorgang.Inhaltstyp, pipeline, modell, beispiele, ct);
+        // ZUGFeRD MINIMUM und BASIC WL: Die Kopfdaten gelten aus dem XML, auch nach einer Eskalation.
+        // shortcut: liest das Original ein zweites Mal (nach FastPath), merkbar erst bei großen PDFs in Menge; dann das Lesen-Ergebnis am Vorgang merken.
+        return einstellungen.FastPath && ERechnungen.Lesen(original) is { Teilprofil: true } teilprofil
+            ? ERechnungen.MitKopfdaten(antwort, teilprofil) : antwort;
+    }
 
     /// <summary>Bei der Mahnung zählen nur die Felder ihres Hinweises; Sonstiges wird nie gebucht, Unsicherheit ändert nichts.</summary>
     private static IEnumerable<KeyValuePair<string, double>> RelevanteFelder(Vorgang vorgang, Dictionary<string, double> kritisch) =>

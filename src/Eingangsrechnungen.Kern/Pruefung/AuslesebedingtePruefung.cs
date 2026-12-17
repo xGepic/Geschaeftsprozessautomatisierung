@@ -16,7 +16,8 @@ public sealed class AuslesebedingtePruefung(IConfiguration config)
     private static readonly CultureInfo Deutsch = CultureInfo.GetCultureInfo("de-DE");
 
     /// <param name="fastPath">Aus dem E-Rechnungs-Fast-Path: Fehlen die Positionen ganz (nur Summen je Steuersatz), entfallen die Positionsregeln.</param>
-    public List<Verstoss> Pruefen(JsonObject rechnung, bool fastPath)
+    /// <param name="stichtag">Bezugsdatum für „Datum plausibel“; null: Pruefung:Stichtag, sonst heute.</param>
+    public List<Verstoss> Pruefen(JsonObject rechnung, bool fastPath, DateOnly? stichtag = null)
     {
         var verstoesse = new List<Verstoss>();
         var land = Land(rechnung["kopfdaten"]);
@@ -28,7 +29,7 @@ public sealed class AuslesebedingtePruefung(IConfiguration config)
         if (Saetze(rechnung, land) is { } satz) verstoesse.Add(satz);
         if (Pflichtangaben(rechnung, land, ohnePositionen) is { } pflicht) verstoesse.Add(pflicht);
         verstoesse.AddRange(FormatVerstoesse(rechnung["kopfdaten"]));
-        if (Plausibel(rechnung["kopfdaten"]) is { } datum) verstoesse.Add(datum);
+        if (Plausibel(rechnung["kopfdaten"], stichtag ?? Stichtag()) is { } datum) verstoesse.Add(datum);
         return verstoesse;
     }
 
@@ -40,10 +41,9 @@ public sealed class AuslesebedingtePruefung(IConfiguration config)
     private DateOnly Stichtag() => festerStichtag ?? DateOnly.FromDateTime(DateTime.Today);
 
     /// <summary>Rechnungsdatum nicht in der Zukunft und nicht älter als 12 Monate (Stichtag eingeschlossen).</summary>
-    private Verstoss? Plausibel(JsonNode? kopf)
+    private static Verstoss? Plausibel(JsonNode? kopf, DateOnly stichtag)
     {
         if (Datum(Wert(kopf, "/kopfdaten/rechnungsdatum")) is not { } datum) return null;  // fehlt oder unlesbar: andere Regeln
-        var stichtag = Stichtag();
         if (datum > stichtag)
             return Regeln.DatumPlausibel.Verletzt(AufDeutsch($"Das Rechnungsdatum {datum:dd.MM.yyyy} liegt in der Zukunft (Stichtag {stichtag:dd.MM.yyyy})."));
         if (datum < stichtag.AddMonths(-12))

@@ -2,7 +2,8 @@ var builder = DistributedApplication.CreateBuilder(args);
 
 // Ollama läuft nativ unter Windows (einfachster GPU-Weg) und wird nur per URL eingebunden.
 var modellApiUrl = builder.Configuration["ModellApiUrl"] ?? "http://localhost:11434/v1";
-var originale = Path.GetFullPath(Path.Combine(builder.AppHostDirectory, "..", "..", "daten", "originale"));
+var daten = Path.GetFullPath(Path.Combine(builder.AppHostDirectory, "..", "..", "daten"));
+var originale = Path.Combine(daten, "originale");
 // Seed des ERP-Mocks aus dem Testdatengenerator (cd generator && uv run testdaten); importiert nur in eine leere Datenbank.
 var stammdaten = Path.GetFullPath(Path.Combine(builder.AppHostDirectory, "..", "..", "daten", "testdaten", "stammdaten.json"));
 
@@ -28,6 +29,7 @@ builder.AddDotnetProject("kern", "../Eingangsrechnungen.Kern")
     .WithReference(extraktion)
     .WithReference(erp).WaitFor(erp)
     .WithEnvironment("Originale__Pfad", originale)
+    .WithEnvironment("Evaluation__Datenpfad", daten)  // Batch-Import und Evaluationsläufe lesen nur darunter
     .WithExternalHttpEndpoints();
 
 builder.Build().Run();

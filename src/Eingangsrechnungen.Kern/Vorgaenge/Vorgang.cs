@@ -28,15 +28,21 @@ public sealed class Vorgang
     /// <summary>Ereignis im Prüffall: Der Sachbearbeiter hat Felder korrigiert.</summary>
     public const string KorrigiertEreignis = "Korrigiert";
 
+    /// <summary>Ereignis vor Ausgelesen: das erste Auslesen ohne Beispiele, bevor mit Korrekturen desselben Lieferanten erneut ausgelesen wird.</summary>
+    public const string ErstesAuslesenEreignis = "ErstesAuslesen";
+
     public Guid Id { get; private set; } = Guid.CreateVersion7();
     public required string Hash { get; init; }
     public required string Dateiname { get; init; }
     public required string Inhaltstyp { get; init; }
+    public Guid? LaufId { get; init; }  // gesetzt, wenn der Vorgang zu einem Evaluationslauf gehört
     public DateTimeOffset EingegangenAm { get; private set; } = DateTimeOffset.UtcNow;
     public Zustand Zustand { get; private set; } = Zustand.Eingegangen;
     public string? Extraktion { get; private set; }  // Antwort des Extraktionsdienstes mit dem kleinen Modell (JSON)
     public string? Eskalation { get; private set; }  // Antwort mit dem großen Modell (JSON), gesetzt nach einer Eskalation
     public string? Korrektur { get; private set; }  // vom Sachbearbeiter korrigierte Rechnung (JSON); die ausgelesene bleibt oben erhalten
+    public string? KorrekturLieferant { get; private set; }  // Lieferant der Korrektur (Formate.Kompakt): Auswahl der Few-Shot-Beispiele
+    public DateTimeOffset? KorrigiertAm { get; private set; }
     public string? Pipeline { get; private set; }  // ocr oder vision (vom Extraktionsdienst tatsächlich genutzt) oder fastpath
     public string? Buchungsnummer { get; private set; }
     public string? Pruefgruende { get; private set; }  // Verstöße als JSON-Array, gesetzt mit dem Wechsel in den Prüffall
@@ -44,16 +50,17 @@ public sealed class Vorgang
     public Zustand? ZustandVorFehler { get; private set; }  // gesetzt, solange der Vorgang Fehlgeschlagen ist
     public List<Vorgangsereignis> Ereignisse { get; private set; } = [];
 
-    public static Vorgang Eingehen(string hash, string dateiname, string inhaltstyp)
+    public static Vorgang Eingehen(string hash, string dateiname, string inhaltstyp, Guid? laufId = null)
     {
-        var vorgang = new Vorgang { Hash = hash, Dateiname = dateiname, Inhaltstyp = inhaltstyp };
+        var vorgang = new Vorgang { Hash = hash, Dateiname = dateiname, Inhaltstyp = inhaltstyp, LaufId = laufId };
         vorgang.Ereignis(nameof(Zustand.Eingegangen), new JsonObject { ["hash"] = hash, ["dateiname"] = dateiname });
         return vorgang;
     }
 
-    public void Ausgelesen(string extraktion)
+    /// <param name="beispiele">Vorgänge, deren Korrekturen als Few-Shot-Beispiele mitgingen.</param>
+    public void Ausgelesen(string extraktion, IReadOnlyList<Guid>? beispiele = null)
     {
-        var messwerte = Messwerte(extraktion);
+        var messwerte = MitBeispielen(Messwerte(extraktion), beispiele);
         Wechsle(Zustand.Ausgelesen, messwerte);
         Extraktion = extraktion;
         Pipeline = (string?)messwerte["pipeline"];
@@ -62,15 +69,34 @@ public sealed class Vorgang
     /// <summary>Regeln und Confidence sind bewertet: Confidence, Schwellwert, Verstöße und die Entscheidung für den Audit-Trail.</summary>
     public void Geprueft(JsonObject bewertung) => Ereignis(GeprueftEreignis, bewertung);
 
+    /// <summary>Das erste Auslesen ohne Beispiele; es wird gleich mit Korrekturen desselben Lieferanten wiederholt, hier bleiben die Messwerte.</summary>
+    public void ErstesAuslesen(string extraktion) => Ereignis(ErstesAuslesenEreignis, Messwerte(extraktion));
+
     /// <summary>Das große Modell hat den Vorgang ein zweites Mal ausgelesen; ab jetzt gilt sein Ergebnis.</summary>
-    public void Eskaliert(string extraktion)
+    public void Eskaliert(string extraktion, IReadOnlyList<Guid>? beispiele = null)
     {
-        Ereignis(EskaliertEreignis, Messwerte(extraktion));
+        Ereignis(EskaliertEreignis, MitBeispielen(Messwerte(extraktion), beispiele));
         Eskalation = extraktion;
     }
 
+    private static JsonObject MitBeispielen(JsonObject daten, IReadOnlyList<Guid>? beispiele)
+    {
+        if (beispiele is [_, ..]) daten["beispiele"] = new JsonArray([.. beispiele.Select(b => JsonValue.Create(b.ToString()))]);
+        return daten;
+    }
+
+    /// <summary>Lieferant als Vergleichsschlüssel (ohne Leerraum und Groß-/Kleinschreibung); null, wenn er fehlt.</summary>
+    public static string? Lieferantenschluessel(JsonObject rechnung) =>
+        (string?)rechnung["kopfdaten"]?["lieferant"]?["name"] is { } name && !string.IsNullOrWhiteSpace(name) ? Lieferantenschluessel(name) : null;
+
+    /// <summary>Schlüssel zum Lieferantennamen, wie er in <see cref="KorrekturLieferant"/> steht (kompakt, höchstens 200 Zeichen).</summary>
+    public static string Lieferantenschluessel(string name) => Formate.Kompakt(name) is var k && k.Length > 200 ? k[..200] : k;
+
     private JsonObject Ergebnis() =>
         JsonNode.Parse(Eskalation ?? Extraktion ?? throw new InvalidOperationException($"Vorgang {Id} ist noch nicht ausgelesen."))!.AsObject();
+
+    /// <summary>Die maschinell ausgelesene Rechnung, ohne Korrektur: die des großen Modells nach einer Eskalation, sonst die erste.</summary>
+    public JsonObject AusgeleseneRechnung() => Ergebnis()["rechnung"]!.AsObject();
 
     /// <summary>Die geltende Rechnung nach schema/rechnung.schema.json: korrigiert, sonst die des großen Modells nach einer Eskalation, sonst die ausgelesene.</summary>
     public JsonObject Rechnung() => Korrektur is null ? Ergebnis()["rechnung"]!.AsObject() : JsonNode.Parse(Korrektur)!.AsObject();
@@ -141,6 +167,8 @@ public sealed class Vorgang
             ["verstoesse"] = new JsonArray([.. verstoesse.Select(v => JsonValue.Create(v.Kennung))]),
         });
         Korrektur = rechnung.ToJsonString();
+        KorrekturLieferant = Lieferantenschluessel(rechnung);
+        KorrigiertAm = DateTimeOffset.UtcNow;
     }
 
     /// <summary>Der Sachbearbeiter gibt den Prüffall zur Buchung frei.</summary>

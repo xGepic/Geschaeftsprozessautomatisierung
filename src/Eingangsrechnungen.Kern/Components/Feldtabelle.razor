@@ -1,0 +1,46 @@
+@using System.Globalization
+@using Eingangsrechnungen.Kern.Evaluation
+
+@* Precision und Recall je Feld; mit Vergleich zwei Spaltenpaare (Lauf A und B). *@
+<table class="feldtabelle">
+    <caption>@Titel</caption>
+    <thead>
+        <tr>
+            <th scope="col">Feld</th>
+            @if (Vergleich is null)
+            {
+                <th scope="col">Precision</th><th scope="col">Recall</th><th scope="col">Vorhanden</th>
+            }
+            else
+            {
+                <th scope="col">Precision A</th><th scope="col">Precision B</th><th scope="col">Recall A</th><th scope="col">Recall B</th>
+            }
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var feld in Felder.Keys.Union(Vergleich?.Keys ?? []).Order(StringComparer.Ordinal))
+        {
+            var a = Felder.GetValueOrDefault(feld);
+            <tr>
+                <th scope="row"><code>@feld</code></th>
+                @if (Vergleich is null)
+                {
+                    <td>@Prozent(a?.Precision)</td><td>@Prozent(a?.Recall)</td><td>@a?.Vorhanden</td>
+                }
+                else
+                {
+                    var b = Vergleich.GetValueOrDefault(feld);
+                    <td>@Prozent(a?.Precision)</td><td>@Prozent(b?.Precision)</td><td>@Prozent(a?.Recall)</td><td>@Prozent(b?.Recall)</td>
+                }
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    [Parameter, EditorRequired] public string Titel { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyDictionary<string, Feldwert> Felder { get; set; } = new Dictionary<string, Feldwert>();
+    [Parameter] public IReadOnlyDictionary<string, Feldwert>? Vergleich { get; set; }
+
+    private static string Prozent(double? anteil) => anteil is { } a ? (a * 100).ToString("0.#", CultureInfo.GetCultureInfo("de-DE")) + " %" : "–";
+}

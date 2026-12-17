@@ -47,9 +47,10 @@ def modell_antwort(inhalt: str, logprob=lambda token: math.log(0.99), mit_logpro
 class ModellAttrappe:
     """Attrappe der OpenAI-kompatiblen Modell-API; merkt sich die Anfragen."""
 
-    def __init__(self, antwort, laden: httpx.Response, ladedauer: float):
+    def __init__(self, antwort, laden: httpx.Response, ladedauer: float, tags: httpx.Response):
         self.antwort = antwort  # dict, httpx.Response oder Exception
         self.laden = laden  # Antwort auf Ollamas Vorladen über /api/generate
+        self.tags = tags  # Antwort auf Ollamas Modellliste /api/tags (Digest)
         self.ladedauer = ladedauer
         self.anfragen: list[dict] = []
         self.ladeanfragen: list[dict] = []
@@ -59,6 +60,8 @@ class ModellAttrappe:
             self.ladeanfragen.append(json.loads(request.content))
             time.sleep(self.ladedauer)
             return self.laden
+        if request.url.path == "/api/tags":
+            return self.tags
         self.anfragen.append(json.loads(request.content))
         assert request.url.path.endswith("/chat/completions")
         if isinstance(self.antwort, Exception):
@@ -73,8 +76,9 @@ def dienst():
     """Liefert (TestClient, Setzer der Modellantwort)."""
     attrappen = []
 
-    def mit_antwort(antwort, laden=httpx.Response(200, json={"done": True, "done_reason": "load"}), ladedauer=0.0):
-        attrappe = ModellAttrappe(antwort, laden, ladedauer)
+    def mit_antwort(antwort, laden=httpx.Response(200, json={"done": True, "done_reason": "load"}), ladedauer=0.0,
+                    tags=httpx.Response(200, json={"models": [{"name": "qwen3.5:4b", "digest": "d8b0f5e9760c" + "0" * 52}]})):
+        attrappe = ModellAttrappe(antwort, laden, ladedauer, tags)
         attrappen.append(attrappe)
         app.dependency_overrides[modell_client] = lambda: httpx.AsyncClient(
             transport=httpx.MockTransport(attrappe), base_url="http://modell/v1"

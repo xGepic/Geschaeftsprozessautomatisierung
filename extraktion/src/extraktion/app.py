@@ -1,6 +1,7 @@
 """Zustandsloser Extraktionsdienst: Dokument rein, Rechnung mit Modell-Wahrscheinlichkeiten raus (ADR 0001)."""
 
 import base64
+import importlib.metadata
 import io
 import json
 import os
@@ -36,21 +37,34 @@ SYSTEM_PROMPT = (
     "Datumsangaben im Format JJJJ-MM-TT, Beträge als Zahl mit Punkt als Dezimaltrenner, Steuersätze in Prozent."
 )
 
+# Im Evaluationslauf gespeichert, damit Messungen reproduzierbar bleiben (SPEC: Versionen pinnen).
+VERSIONEN = {paket: importlib.metadata.version(paket) for paket in ("extraktion", "docling")}
+
 app = FastAPI(title="Extraktionsdienst")
 
 
 class Beispiel(BaseModel):
-    """Few-Shot-Beispiel: ein Dokument als Text oder Bild (Data-URL) und seine korrigierten Felder."""
+    """Few-Shot-Beispiel und seine korrigierten Felder. Das Dokument kommt als Text, als Bild (Data-URL) oder als Original
+    (Data-URL, PDF oder Bild); ein Original wird passend zur Pipeline zu Docling-Markdown oder zu Seitenbildern."""
 
     dokument_text: str | None = None
     dokument_bild: Annotated[str, Field(pattern=r"^data:image/[\w.+-]+;base64,")] | None = None
+    dokument: Annotated[str, Field(pattern=r"^data:(application/pdf|image/[\w.+-]+);base64,")] | None = None
     felder: Rechnung
 
     @model_validator(mode="after")
     def _genau_eine_form(self):
-        if (self.dokument_text is None) == (self.dokument_bild is None):
-            raise ValueError("Ein Beispiel braucht genau eines von dokument_text oder dokument_bild.")
+        if sum(f is not None for f in (self.dokument_text, self.dokument_bild, self.dokument)) != 1:
+            raise ValueError("Ein Beispiel braucht genau eines von dokument_text, dokument_bild oder dokument.")
         return self
+
+    def original(self) -> tuple[bytes, str]:
+        """Bytes und MIME-Typ des Originals."""
+        kopf, daten = self.dokument.split(",", 1)  # pyright: ignore[reportOptionalMemberAccess]
+        try:
+            return base64.b64decode(daten, validate=True), kopf.removeprefix("data:").removesuffix(";base64")
+        except ValueError as fehler:
+            raise HTTPException(422, f"Beispiel: Original ist kein gültiges Base64: {fehler}")
 
 
 _BEISPIELE = TypeAdapter(Annotated[list[Beispiel], Field(max_length=2)])
@@ -70,6 +84,8 @@ class Antwort(BaseModel):
     fundstellen: dict[str, ocr.Fundstelle]  # JSON-Pointer des Felds → Fundstelle, nur im OCR-Pfad
     pipeline: Literal["ocr", "vision"]
     modell: str
+    modell_digest: str | None  # aus Ollamas Modellliste; None, wenn die Modell-API keine liefert (llama-server)
+    versionen: dict[str, str]
     laufzeit_s: float
     ladezeit_s: float  # Laden des Modells in den VRAM, in gpu_sekunden nicht enthalten
     eingabetokens: int
@@ -151,6 +167,27 @@ async def auslesen(
             _pdf(daten, mime)  # dieselben Fehler wie im Vision-Pfad, bevor Docling startet
         else:
             bilder = seitenbilder(daten, mime)
+    # Originale der Beispiele in der Form, in der auch das Dokument gelesen wird.
+    beispiel_bilder: list[list[str]] = []
+    beispiel_texte: list[str | None] = []
+    for b in few_shot:
+        if b.dokument is None:
+            beispiel_texte.append(b.dokument_text)
+            beispiel_bilder.append([b.dokument_bild] if b.dokument_bild else [])
+            continue
+        original, original_mime = b.original()
+        if pipeline == "ocr":
+            with pypdfium2_lock:
+                _pdf(original, original_mime)
+            try:
+                beispiel_texte.append(ocr.markdown(await run_in_threadpool(ocr.lesen, original, original_mime)))
+            except ConversionError as fehler:
+                raise HTTPException(422, f"Docling kann das Original eines Beispiels nicht lesen: {fehler}")
+            beispiel_bilder.append([])
+        else:
+            with pypdfium2_lock:
+                beispiel_bilder.append(seitenbilder(original, original_mime))
+            beispiel_texte.append(None)
     docling_dok = None
     if pipeline == "ocr":
         try:
@@ -161,11 +198,11 @@ async def auslesen(
     else:
         dokument_inhalt = _nutzernachricht("Lies dieses Dokument aus.", [_bild(url) for url in bilder])
     nachrichten = [{"role": "system", "content": SYSTEM_PROMPT}]
-    for b in few_shot:
-        if b.dokument_bild is None:
-            nachrichten.append(_nutzernachricht(f"Lies dieses Dokument aus:\n\n{b.dokument_text}", []))
+    for b, text, urls in zip(few_shot, beispiel_texte, beispiel_bilder):
+        if text is not None:
+            nachrichten.append(_nutzernachricht(f"Lies dieses Dokument aus:\n\n{text}", []))
         else:
-            nachrichten.append(_nutzernachricht("Lies dieses Dokument aus.", [_bild(b.dokument_bild)]))
+            nachrichten.append(_nutzernachricht("Lies dieses Dokument aus.", [_bild(url) for url in urls]))
         nachrichten.append({"role": "assistant", "content": b.felder.model_dump_json()})
     nachrichten.append(dokument_inhalt)
     try:
@@ -173,6 +210,8 @@ async def auslesen(
         lade_start = time.perf_counter()
         laden = await client.post(f"{OLLAMA_URL}/api/generate", json={"model": modell})
         ladezeit_s = time.perf_counter() - lade_start if laden.is_success else 0.0
+        tags = await client.get(f"{OLLAMA_URL}/api/tags")
+        digest = next((m.get("digest") for m in tags.json().get("models", []) if m.get("name") == modell), None) if tags.is_success else None
         modell_start = time.perf_counter()
         r = await client.post(
             "/chat/completions",
@@ -203,6 +242,8 @@ async def auslesen(
         fundstellen=ocr.fundstellen(docling_dok, rechnung.model_dump(mode="json")) if docling_dok else {},
         pipeline=pipeline,
         modell=daten.get("model", modell),
+        modell_digest=digest,
+        versionen=VERSIONEN,
         laufzeit_s=time.perf_counter() - start,
         ladezeit_s=ladezeit_s,
         eingabetokens=daten["usage"]["prompt_tokens"],

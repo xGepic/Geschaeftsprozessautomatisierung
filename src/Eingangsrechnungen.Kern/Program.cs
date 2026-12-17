@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Eingangsrechnungen.Kern.Components;
+using Eingangsrechnungen.Kern.Evaluation;
 using Eingangsrechnungen.Kern.Extraktion;
 using Eingangsrechnungen.Kern.Pruefung;
 using Eingangsrechnungen.Kern.Vorgaenge;
@@ -63,6 +64,8 @@ builder.Services.AddHttpClient<IZielsystem, ErpMockAdapter>(http => http.BaseAdd
 #pragma warning restore EXTEXP0001
 builder.Services.AddSingleton<Originale>();
 builder.Services.AddScoped<VorgangService>();
+builder.Services.AddScoped<Einstellungsquelle>();
+builder.Services.AddScoped<Laeufe>();
 builder.Services.AddScoped<Schritte>();
 builder.Services.AddScoped<FachlichePruefung>();
 builder.Services.AddScoped<Regelpruefung>();
@@ -101,6 +104,8 @@ api.MapPost("/", async (IFormFileCollection dokumente, VorgangService vorgaenge,
     }
     return ergebnisse;
 }).DisableAntiforgery();
+api.MapPost("/import", (Ordnerangabe angabe, Laeufe laeufe, CancellationToken ct) =>
+    Antworten(async () => (await laeufe.ImportierenAsync(angabe.Ordner, ct)).Select(e => new { e.Vorgang.Id, e.Vorgang.Zustand, e.Bestehend }).ToList(), e => e));
 api.MapGet("/", async (VorgangService vorgaenge, CancellationToken ct) =>
     (await vorgaenge.ListeAsync(ct)).Select(v => new
     {
@@ -124,6 +129,36 @@ api.MapPost("/{id:guid}/korrektur/pruefung", (Guid id, Korrektur korrektur, Vorg
     Antworten(() => vorgaenge.KorrekturPruefenAsync(id, korrektur.Rechnung, ct), verstoesse => new { Verstoesse = verstoesse }));
 api.MapPost("/{id:guid}/korrektur", (Guid id, Korrektur korrektur, VorgangService vorgaenge, CancellationToken ct) =>
     Antworten(() => vorgaenge.KorrigierenUndFreigebenAsync(id, korrektur.Rechnung, Sekunden(korrektur.BearbeitungszeitSekunden), ct), v => new { v.Id, v.Zustand }));
+// Lernschleife: jede Korrektur mit Lieferant, ausgelesenen und korrigierten Werten, Pipeline und Modell.
+app.MapGet("/api/korrekturen", async (string? lieferant, VorgangService vorgaenge, CancellationToken ct) =>
+    (await vorgaenge.KorrekturenAsync(lieferant, ct)).Select(v =>
+    {
+        var korrigiert = JsonNode.Parse(v.Ereignisse.Last(e => e.Art == Vorgang.KorrigiertEreignis).Daten)!;
+        return new
+        {
+            VorgangId = v.Id, v.LaufId, v.KorrigiertAm, Lieferant = (string?)v.Rechnung()["kopfdaten"]?["lieferant"]?["name"],
+            Ausgelesen = v.AusgeleseneRechnung(), Korrigiert = v.Rechnung(),
+            Pipeline = (string?)korrigiert["pipeline"], Modell = (string?)korrigiert["modell"], Aenderungen = korrigiert["aenderungen"],
+        };
+    })).WithMetadata(new Microsoft.AspNetCore.Mvc.SkipStatusCodePagesAttribute());
+var laeufeApi = app.MapGroup("/api/laeufe").WithMetadata(new Microsoft.AspNetCore.Mvc.SkipStatusCodePagesAttribute());
+laeufeApi.MapPost("/", (Laufanfrage anfrage, Laeufe laeufe, CancellationToken ct) =>
+    Antworten(() => laeufe.StartenAsync(anfrage, ct)!, l => new { l.Id, l.Bezeichnung, Dokumente = l.Dokumente.Count }));
+laeufeApi.MapPost("/{id:guid}/dokumente", (Guid id, Ordnerangabe angabe, Laeufe laeufe, CancellationToken ct) =>
+    Antworten(() => laeufe.ErgaenzenAsync(id, angabe.Ordner, ct), l => new { l.Id, Dokumente = l.Dokumente.Count }));
+laeufeApi.MapPost("/{id:guid}/kalibrierung", (Guid id, Laeufe laeufe, CancellationToken ct) =>
+    Antworten(() => laeufe.KalibrierenAsync(id, ct), k => k));
+laeufeApi.MapGet("/", async (Laeufe laeufe, CancellationToken ct) =>
+    (await laeufe.ListeAsync(ct)).Select(l => new { l.Id, l.Bezeichnung, l.GestartetAm, Konfiguration = l.KonfigurationAlsJson() }));
+laeufeApi.MapGet("/{id:guid}", async (Guid id, Laeufe laeufe, CancellationToken ct) =>
+    await laeufe.LadenAsync(id, ct) is var (lauf, kennzahlen, dokumente)
+        ? Results.Ok(new
+        {
+            lauf.Id, lauf.Bezeichnung, lauf.GestartetAm, Konfiguration = lauf.KonfigurationAlsJson(), Kalibrierung = Json(lauf.Kalibrierung),
+            Kennzahlen = kennzahlen, Dokumente = dokumente,
+        })
+        : Results.NotFound());
+
 // Nur Formate, die der Browser anzeigt und die kein Skript ausführen: Ein hochgeladenes SVG oder HTML liefe sonst im Origin des Kerns.
 string[] anzeigbar = ["application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp"];
 api.MapGet("/{id:guid}/original", async (Guid id, VorgangService vorgaenge, HttpContext http, CancellationToken ct) =>
@@ -162,5 +197,6 @@ static async Task<IResult> Antworten<T>(Func<Task<T?>> entscheidung, Func<T, obj
 }
 
 record Freigabe(double? BearbeitungszeitSekunden);
+record Ordnerangabe(string? Ordner);
 record Ablehnung(string? Begruendung, double? BearbeitungszeitSekunden);
 record Korrektur(JsonObject Rechnung, double? BearbeitungszeitSekunden);

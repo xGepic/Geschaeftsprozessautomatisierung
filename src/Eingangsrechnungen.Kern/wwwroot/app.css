@@ -73,3 +73,20 @@ th, td { padding: 0.25rem 0.75rem; text-align: left; border-bottom: 1px solid #c
 .xml-ansicht dd { margin: 0; }
 .audit pre { margin: 0; white-space: pre-wrap; font-size: 0.85em; }
 @media (max-width: 60rem) { .pruefung { grid-template-columns: 1fr; } }
+
+/* Evaluationsläufe und Dashboard */
+.laufstart { display: grid; grid-template-columns: 14rem minmax(0, 28rem); gap: 0.35rem 0.75rem; align-items: center; }
+.laufstart label:has(input[type=checkbox]), .laufstart button { grid-column: 1 / -1; justify-self: start; }
+.laufwahl { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 1rem 0; }
+.kacheln { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; }
+.kachel { border: 1px solid #ccc; padding: 0.75rem 1rem; }
+.kachel h3 { margin-top: 0; }
+.kachel .nachher strong { font-size: 1.5em; color: #1a4f8a; }
+.kachel .vorher strong { font-size: 1.2em; }
+.spanne, .hinweis { color: #555; font-size: 0.9em; }
+.hinweis dt { font-weight: 600; }
+.hinweis dd { margin: 0 0 0.35rem 0; }
+.marke { border: 1px solid #8a5a00; color: #6b4600; padding: 0 0.3rem; font-size: 0.8em; white-space: nowrap; }
+.feldtabelle, section table { margin: 0.75rem 0; }
+caption { text-align: left; font-weight: 600; }
+tr.gesamt { font-weight: 600; }

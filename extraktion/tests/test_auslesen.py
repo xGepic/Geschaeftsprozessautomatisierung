@@ -8,7 +8,11 @@ import jsonschema
 import pytest
 from PIL import Image
 
+from pathlib import Path
+
 from conftest import SCHEMA, auslesen, modell_antwort, pdf
+
+DOKUMENTE = Path(__file__).parent / "dokumente"
 
 
 def test_vision_pfad_liefert_rechnung_nach_schema_und_messwerte(dienst, beispiel):
@@ -101,6 +105,38 @@ def test_few_shot_beispiele_stehen_als_vorherige_runden_im_prompt(dienst, beispi
     assert json.loads(nachrichten[4]["content"]) == beispiel
 
 
+@pytest.mark.parametrize("pipeline", ["vision", "ocr"])
+def test_beispiel_als_original_wird_passend_zur_pipeline_text_oder_bild(dienst, beispiel, pipeline):
+    """Der Kern schickt das Original mit; bei auto entscheidet erst der Dienst über die Pipeline, also auch über die Form des Beispiels."""
+    client, mit_antwort = dienst
+    attrappe = mit_antwort(modell_antwort(json.dumps(beispiel)))
+    original = (DOKUMENTE / "digital.pdf").read_bytes()
+    wahrheit = json.loads((DOKUMENTE / "digital.json").read_text(encoding="utf-8"))
+    dokument = "data:application/pdf;base64," + base64.b64encode(original).decode()
+
+    r = auslesen(client, pipeline=pipeline, beispiele=json.dumps([{"dokument": dokument, "felder": beispiel}]))
+
+    assert r.status_code == 200, r.text
+    runde = attrappe.anfragen[0]["messages"][1]["content"]
+    bilder = [teil["image_url"]["url"] for teil in runde if teil["type"] == "image_url"]
+    if pipeline == "vision":
+        assert len(bilder) == 1 and bilder[0].startswith("data:image/png;base64,")
+    else:
+        assert bilder == []
+        assert wahrheit["rechnung"]["kopfdaten"]["rechnungsnummer"] in runde[0]["text"]  # Docling-Markdown des Originals
+
+
+def test_ein_beispiel_ohne_lesbares_original_wird_abgelehnt(dienst, beispiel):
+    client, mit_antwort = dienst
+    attrappe = mit_antwort(modell_antwort(json.dumps(beispiel)))
+    kaputt = "data:application/pdf;base64," + base64.b64encode(b"kein pdf").decode()
+
+    r = auslesen(client, beispiele=json.dumps([{"dokument": kaputt, "felder": beispiel}]))
+
+    assert r.status_code == 422
+    assert attrappe.anfragen == []
+
+
 def test_mehr_als_zwei_beispiele_werden_abgelehnt(dienst, beispiel):
     client, mit_antwort = dienst
     attrappe = mit_antwort(modell_antwort(json.dumps(beispiel)))
@@ -160,6 +196,23 @@ def test_scan_wird_wie_ein_pdf_auf_a4_mit_150_dpi_verkleinert(dienst, beispiel):
     (url,) = _bild_urls(attrappe)
     assert url.startswith("data:image/png;base64,")
     assert Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1]))).size == (1240, 1754)
+
+
+def test_antwort_nennt_digest_des_modells_und_versionen_fuer_den_evaluationslauf(dienst, beispiel):
+    client, mit_antwort = dienst
+    mit_antwort(modell_antwort(json.dumps(beispiel)))
+
+    body = auslesen(client).json()
+
+    assert body["modell_digest"] == "d8b0f5e9760c" + "0" * 52  # aus Ollamas /api/tags
+    assert set(body["versionen"]) == {"extraktion", "docling"}
+
+
+def test_ohne_ollama_tags_etwa_bei_llama_server_bleibt_der_digest_leer(dienst, beispiel):
+    client, mit_antwort = dienst
+    mit_antwort(modell_antwort(json.dumps(beispiel)), tags=httpx.Response(404))
+
+    assert auslesen(client).json()["modell_digest"] is None
 
 
 def test_ladezeit_wird_getrennt_von_den_gpu_sekunden_ausgewiesen(dienst, beispiel):
