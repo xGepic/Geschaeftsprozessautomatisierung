@@ -19,13 +19,17 @@ public sealed class Vorgang
         [Zustand.Fehlgeschlagen] = [Zustand.Eingegangen, Zustand.Ausgelesen, Zustand.Freigegeben],
     };
 
+    /// <summary>Ereignisse innerhalb von Ausgelesen, keine Zustände: Routing-Entscheidung und zweites Auslesen mit dem großen Modell.</summary>
+    public const string GeprueftEreignis = "Geprüft", EskaliertEreignis = "Eskaliert";
+
     public Guid Id { get; private set; } = Guid.CreateVersion7();
     public required string Hash { get; init; }
     public required string Dateiname { get; init; }
     public required string Inhaltstyp { get; init; }
     public DateTimeOffset EingegangenAm { get; private set; } = DateTimeOffset.UtcNow;
     public Zustand Zustand { get; private set; } = Zustand.Eingegangen;
-    public string? Extraktion { get; private set; }  // Antwort des Extraktionsdienstes (JSON)
+    public string? Extraktion { get; private set; }  // Antwort des Extraktionsdienstes mit dem kleinen Modell (JSON)
+    public string? Eskalation { get; private set; }  // Antwort mit dem großen Modell (JSON), gesetzt nach einer Eskalation
     public string? Pipeline { get; private set; }  // vom Extraktionsdienst tatsächlich genutzt: ocr oder vision
     public string? Buchungsnummer { get; private set; }
     public string? Pruefgruende { get; private set; }  // Verstöße als JSON-Array, gesetzt mit dem Wechsel in den Prüffall
@@ -36,24 +40,49 @@ public sealed class Vorgang
     public static Vorgang Eingehen(string hash, string dateiname, string inhaltstyp)
     {
         var vorgang = new Vorgang { Hash = hash, Dateiname = dateiname, Inhaltstyp = inhaltstyp };
-        vorgang.Ereignis(Zustand.Eingegangen, new JsonObject { ["hash"] = hash, ["dateiname"] = dateiname });
+        vorgang.Ereignis(nameof(Zustand.Eingegangen), new JsonObject { ["hash"] = hash, ["dateiname"] = dateiname });
         return vorgang;
     }
 
     public void Ausgelesen(string extraktion)
     {
-        var messwerte = JsonNode.Parse(extraktion)!.AsObject().DeepClone().AsObject();
-        messwerte.Remove("rechnung");
-        messwerte.Remove("wahrscheinlichkeiten");
-        messwerte.Remove("fundstellen");
+        var messwerte = Messwerte(extraktion);
         Wechsle(Zustand.Ausgelesen, messwerte);
         Extraktion = extraktion;
         Pipeline = (string?)messwerte["pipeline"];
     }
 
-    /// <summary>Die ausgelesene Rechnung nach schema/rechnung.schema.json.</summary>
-    public JsonObject Rechnung() =>
-        JsonNode.Parse(Extraktion ?? throw new InvalidOperationException($"Vorgang {Id} ist noch nicht ausgelesen."))!["rechnung"]!.AsObject();
+    /// <summary>Regeln und Confidence sind bewertet: Confidence, Schwellwert, Verstöße und die Entscheidung für den Audit-Trail.</summary>
+    public void Geprueft(JsonObject bewertung) => Ereignis(GeprueftEreignis, bewertung);
+
+    /// <summary>Das große Modell hat den Vorgang ein zweites Mal ausgelesen; ab jetzt gilt sein Ergebnis.</summary>
+    public void Eskaliert(string extraktion)
+    {
+        Ereignis(EskaliertEreignis, Messwerte(extraktion));
+        Eskalation = extraktion;
+    }
+
+    private JsonObject Ergebnis() =>
+        JsonNode.Parse(Eskalation ?? Extraktion ?? throw new InvalidOperationException($"Vorgang {Id} ist noch nicht ausgelesen."))!.AsObject();
+
+    /// <summary>Die ausgelesene Rechnung nach schema/rechnung.schema.json, nach einer Eskalation die des großen Modells.</summary>
+    public JsonObject Rechnung() => Ergebnis()["rechnung"]!.AsObject();
+
+    /// <summary>Das Modell, das die geltende Rechnung ausgelesen hat.</summary>
+    public string Modell() => (string?)Ergebnis()["modell"] ?? throw new InvalidOperationException($"Vorgang {Id}: Antwort ohne Modell.");
+
+    /// <summary>JSON-Pointer → Modell-Wahrscheinlichkeit zur geltenden Rechnung.</summary>
+    public JsonObject Wahrscheinlichkeiten() => Ergebnis()["wahrscheinlichkeiten"]?.AsObject() ?? [];
+
+    /// <summary>Die Antwort des Extraktionsdienstes ohne Rechnung und Feldwerte: Pipeline, Modell, Laufzeit, Tokens.</summary>
+    private static JsonObject Messwerte(string extraktion)
+    {
+        var messwerte = JsonNode.Parse(extraktion)!.AsObject();
+        messwerte.Remove("rechnung");
+        messwerte.Remove("wahrscheinlichkeiten");
+        messwerte.Remove("fundstellen");
+        return messwerte;
+    }
 
     public void Gebucht(string buchungsnummer)
     {
@@ -96,11 +125,11 @@ public sealed class Vorgang
         if (!Erlaubt.GetValueOrDefault(Zustand, []).Contains(ziel))
             throw new InvalidOperationException($"Vorgang {Id}: Wechsel von {Zustand} nach {ziel} ist nicht erlaubt.");
         Zustand = ziel;
-        Ereignis(ziel, daten);
+        Ereignis(ziel.ToString(), daten);
     }
 
-    private void Ereignis(Zustand art, JsonObject daten) =>
-        Ereignisse.Add(new Vorgangsereignis { Art = art.ToString(), Daten = daten.ToJsonString() });
+    private void Ereignis(string art, JsonObject daten) =>
+        Ereignisse.Add(new Vorgangsereignis { Art = art, Daten = daten.ToJsonString() });
 }
 
 public sealed class Vorgangsereignis

@@ -23,7 +23,7 @@ public sealed class VorgangTests(SqlServer sql) : IAsyncLifetime
         Assert.Equal("Gebucht", (string)vorgang["zustand"]!);
         Assert.Null(vorgang["pruefgruende"]);
         Assert.False((bool)vorgang["betrugsverdacht"]!);
-        Assert.Equal(["Eingegangen", "Ausgelesen", "Gebucht"], vorgang["ereignisse"]!.AsArray().Select(e => (string)e!["art"]!));
+        Assert.Equal(["Eingegangen", "Ausgelesen", "Geprüft", "Gebucht"], vorgang["ereignisse"]!.AsArray().Select(e => (string)e!["art"]!));
 
         var anfrage = Assert.Single(_system.Extraktion.Anfragen);
         Assert.Equal("/auslesen", anfrage.Pfad);

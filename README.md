@@ -25,6 +25,12 @@ Der AppHost startet SQL Server, ERP-Mock, Kern und den Python-Extraktionsdienst;
 Eine andere Modell-API (z. B. llama.cpp) setzt `ModellApiUrl` in `src/Eingangsrechnungen.AppHost/appsettings.json`.
 Die Pipeline wählt `Extraktion:Pipeline` im Kern: `auto` (Voreinstellung: OCR bei Textschicht, sonst Vision), `ocr` oder
 `vision`. Die genutzte Pipeline steht am Vorgang.
+**Routing:** Liegt die Confidence aller kritischen Felder (kleinste Modell-Wahrscheinlichkeit, 0 bei Formatfehler) über dem
+Schwellwert des Modells und gibt es keinen Verstoß, wird gebucht. Fachliche Verstöße werden sofort Prüffall. Bei Unsicherheit
+oder auslesebedingtem Verstoß liest `Extraktion:GrossesModell` ein zweites Mal aus (Ereignis „Eskaliert“), danach entscheidet
+dieselbe Prüfung ohne weitere Eskalation. Jede Entscheidung steht mit Confidence, Schwellwert und unsicheren Feldern im
+Ereignis „Geprüft“. Schwellwerte je Modell stehen in `Extraktion:Schwellwerte`, vorläufig 0,9 bis zur
+Kalibrierung (Ticket 17).
 Originaldokumente liegen unter `daten/originale/`, benannt nach ihrem SHA-256-Hash.
 
 **Stammdaten:** Der ERP-Mock importiert beim Start `daten/testdaten/stammdaten.json` (vorher `cd generator && uv run testdaten`),

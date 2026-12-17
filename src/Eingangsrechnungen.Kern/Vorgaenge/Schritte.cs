@@ -21,42 +21,67 @@ public sealed class Schritte(
     /// <summary>Wie oft Hangfire einen gescheiterten Schritt wiederholt (Einstellung Hangfire:Wiederholungen).</summary>
     public static int Wiederholungen(IConfiguration config) => config.GetValue("Hangfire:Wiederholungen", 10);
 
+    /// <summary>Liest mit dem kleinen Modell aus, prüft und leitet: Dunkelverarbeitung, Eskalation oder Prüffall.</summary>
+    /// <remarks>Die Eskalation läuft im selben Job, damit auch das große Modell nur über die Extraktions-Queue (eine GPU) läuft.</remarks>
     [Queue(ExtraktionsQueue)]
     public Task AuslesenAsync(Guid id, PerformContext? kontext, CancellationToken ct) =>
         AbgesichertAsync(id, kontext, nameof(AuslesenAsync), async vorgang =>
         {
             if (vorgang.Zustand == Zustand.Eingegangen)
             {
-                var modell = config["Extraktion:KleinesModell"]
-                    ?? throw new InvalidOperationException("Extraktion:KleinesModell ist nicht gesetzt.");
-                var pipeline = config["Extraktion:Pipeline"];
-                if (pipeline is not ("auto" or "ocr" or "vision"))
-                    throw new InvalidOperationException($"Extraktion:Pipeline muss auto, ocr oder vision sein, nicht „{pipeline}“.");
-                var antwort = await extraktion.AuslesenAsync(await originale.LesenAsync(vorgang.Hash, ct),
-                    vorgang.Dateiname, vorgang.Inhaltstyp, pipeline, modell, ct);
-                vorgang.Ausgelesen(antwort);
+                vorgang.Ausgelesen(await ExtrahierenAsync(vorgang, Einstellung("Extraktion:KleinesModell"), ct));
                 await db.SaveChangesAsync(ct);
             }
-            // Auch bei einer Wiederholung nach Absturz vor dem Einplanen; Buchen ist idempotent.
-            if (vorgang.Zustand == Zustand.Ausgelesen)
-                jobs.Enqueue<Schritte>(s => s.BuchenAsync(id, null, CancellationToken.None));
+            // Gespeicherte Ergebnisse überspringen das Auslesen: Eine Wiederholung leitet nur neu.
+            while (vorgang.Zustand == Zustand.Ausgelesen)
+            {
+                var verstoesse = await PruefenAsync(vorgang, ct);
+                var modell = vorgang.Modell();  // das der geltenden Antwort, auch wenn sich die Konfiguration seither geändert hat
+                var schwellwert = Schwellwert(modell);
+                var kritisch = RelevanteFelder(vorgang, Confidence.Kritisch(vorgang.Wahrscheinlichkeiten(), verstoesse)).ToDictionary();
+                var unsicher = kritisch.Where(f => f.Value <= schwellwert).ToDictionary();  // Dunkelverarbeitung nur darüber
+                // Ein größeres Modell macht keinen unbekannten Lieferanten bekannt: Fachliche Verstöße werden sofort Prüffall.
+                // Die Mahnung ist immer Prüffall, ihr Hinweis braucht aber eine sicher gelesene Rechnungsnummer.
+                var fachlich = verstoesse.Any(v => v.Art == Regel.Fachlich && v.Kennung != Regeln.Mahnung.Kennung);
+                var entscheidung =
+                    verstoesse.Count == 0 && unsicher.Count == 0 ? "Dunkelverarbeitung"
+                    : vorgang.Eskalation is null && !fachlich && (unsicher.Count > 0 || verstoesse.Any(v => v.Art == Regel.Auslesebedingt)) ? "Eskalation"
+                    : "Prüffall";
+                vorgang.Geprueft(new JsonObject
+                {
+                    ["modell"] = modell,
+                    ["schwellwert"] = schwellwert,
+                    ["confidence"] = kritisch.Count == 0 ? null : kritisch.Values.Min(),
+                    ["unsicher"] = new JsonObject(unsicher.Select(f => KeyValuePair.Create(f.Key, (JsonNode?)f.Value))),
+                    ["verstoesse"] = new JsonArray([.. verstoesse.Select(v => JsonValue.Create(v.Kennung))]),
+                    ["entscheidung"] = entscheidung,
+                });
+
+                if (entscheidung == "Eskalation")
+                    vorgang.Eskaliert(await ExtrahierenAsync(vorgang, Einstellung("Extraktion:GrossesModell"), ct));
+                else if (entscheidung == "Prüffall")
+                {
+                    // Felder, die schon ein Verstoß nennt, markiert der Sachbearbeiter dort; „unsicher“ nennt nur die übrigen.
+                    var nurUnsicher = unsicher.Where(f => !verstoesse.Any(v => v.Felder.Contains(f.Key))).ToDictionary();
+                    vorgang.ZurPruefung(nurUnsicher.Count == 0 ? verstoesse : [.. verstoesse, UnsicherVerletzt(nurUnsicher, schwellwert)]);
+                }
+                await db.SaveChangesAsync(ct);
+                // Dunkelverarbeitung; auch nach einem Absturz vor dem Einplanen, Buchen ist idempotent.
+                if (entscheidung == "Dunkelverarbeitung")
+                {
+                    jobs.Enqueue<Schritte>(s => s.BuchenAsync(id, null, CancellationToken.None));
+                    return;
+                }
+            }
         }, ct);
 
+    /// <summary>Bucht nach bestandenem Routing (Dunkelverarbeitung) oder nach der Freigabe durch einen Sachbearbeiter.</summary>
     public Task BuchenAsync(Guid id, PerformContext? kontext, CancellationToken ct) =>
         AbgesichertAsync(id, kontext, nameof(BuchenAsync), async vorgang =>
         {
             if (vorgang.Zustand is not (Zustand.Ausgelesen or Zustand.Freigegeben)) return;
 
-            // Freigegebene hat ein Sachbearbeiter schon geprüft; nur frisch ausgelesene laufen durch die Regeln.
-            // shortcut: Auslesebedingte Verstöße werden sofort Prüffall; Ticket 11 eskaliert sie erst an das große Modell.
             // shortcut: Eine freigegebene Mahnung oder Sonstiges lehnt das Zielsystem ab (400, Job schlägt fehl); Ticket 12 verbietet ihre Freigabe.
-            if (vorgang.Zustand == Zustand.Ausgelesen && await PruefenAsync(vorgang, ct) is { Count: > 0 } verstoesse)
-            {
-                vorgang.ZurPruefung(verstoesse);
-                await db.SaveChangesAsync(ct);
-                return;
-            }
-
             var ergebnis = await zielsystem.BuchenAsync(vorgang.Id.ToString(), vorgang.Rechnung(), ct);
             if (ergebnis.Buchungsnummer is { } nummer)
                 vorgang.Gebucht(nummer);
@@ -65,6 +90,41 @@ public sealed class Schritte(
                     "Im Zielsystem ist diese Eingangsrechnung (Lieferant und Rechnungsnummer) bereits gebucht.")]);
             await db.SaveChangesAsync(ct);
         }, ct);
+
+    private async Task<string> ExtrahierenAsync(Vorgang vorgang, string modell, CancellationToken ct)
+    {
+        var pipeline = config["Extraktion:Pipeline"];
+        if (pipeline is not ("auto" or "ocr" or "vision"))
+            throw new InvalidOperationException($"Extraktion:Pipeline muss auto, ocr oder vision sein, nicht „{pipeline}“.");
+        return await extraktion.AuslesenAsync(await originale.LesenAsync(vorgang.Hash, ct),
+            vorgang.Dateiname, vorgang.Inhaltstyp, pipeline, modell, ct);
+    }
+
+    private string Einstellung(string schluessel) =>
+        config[schluessel] ?? throw new InvalidOperationException($"{schluessel} ist nicht gesetzt.");
+
+    /// <summary>Schwellwert der Vorgangs-Confidence je Modell (Extraktion:Schwellwerte).</summary>
+    // shortcut: Die Schwellwerte sind Platzhalter (0,9); Ticket 17 bestimmt sie auf dem Kalibrierungsteil.
+    private double Schwellwert(string modell) =>
+        config.GetSection("Extraktion:Schwellwerte").GetChildren().FirstOrDefault(s => s["Modell"] == modell)?.GetValue<double?>("Wert")
+        ?? throw new InvalidOperationException($"Extraktion:Schwellwerte enthält keinen Schwellwert für {modell}.");
+
+    /// <summary>Bei der Mahnung zählen nur die Felder ihres Hinweises; Sonstiges wird nie gebucht, Unsicherheit ändert nichts.</summary>
+    private static IEnumerable<KeyValuePair<string, double>> RelevanteFelder(Vorgang vorgang, Dictionary<string, double> kritisch) =>
+        (string?)vorgang.Rechnung()["dokumenttyp"] switch
+        {
+            "Mahnung" => kritisch.Where(f => Regeln.Mahnung.Felder.Contains(f.Key)),
+            "Sonstiges" => [],
+            _ => kritisch,
+        };
+
+    private static Verstoss UnsicherVerletzt(Dictionary<string, double> unsicher, double schwellwert) =>
+        Regeln.Unsicher.Verletzt(
+            string.Format(Deutsch, "Unsicher ausgelesen (Schwellwert {0:0.00}): {1}.", schwellwert,
+                string.Join(", ", unsicher.Select(f => string.Format(Deutsch, "{0} {1:0.00}", f.Key, f.Value)))),
+            unsicher.Keys);
+
+    private static readonly System.Globalization.CultureInfo Deutsch = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
 
     /// <summary>Rechnung und Gutschrift laufen durch alle Regeln; Mahnung und Sonstiges werden nie gebucht.</summary>
     private async Task<List<Verstoss>> PruefenAsync(Vorgang vorgang, CancellationToken ct)

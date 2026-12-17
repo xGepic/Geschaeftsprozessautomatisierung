@@ -27,6 +27,8 @@ public static class Regeln
     public static readonly Regel UstIdnrFormat = new("ust_idnr_format", Regel.Auslesebedingt, ["/kopfdaten/ust_idnr", "/kopfdaten/empfaenger/uid"]);
     public static readonly Regel DatumFormat = new("datum_format", Regel.Auslesebedingt, ["/kopfdaten/rechnungsdatum"]);
     public static readonly Regel DatumPlausibel = new("datum_plausibel", Regel.Auslesebedingt, ["/kopfdaten/rechnungsdatum"]);
+    // Kritische Felder unter dem Schwellwert, auch nach der Eskalation. Die Ground Truth führt das nicht als Verstoß.
+    public static readonly Regel Unsicher = new("unsicher", Regel.Auslesebedingt, []);
 
     public static readonly Regel LieferantUnbekannt = new("lieferant_unbekannt", Regel.Fachlich, ["/kopfdaten/lieferant/name"]);
     public static readonly Regel UstIdnrAbweichend = new("ust_idnr_abweichend", Regel.Fachlich, ["/kopfdaten/ust_idnr"]);

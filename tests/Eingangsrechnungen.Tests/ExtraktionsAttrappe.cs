@@ -17,6 +17,12 @@ public sealed class ExtraktionsAttrappe : HttpMessageHandler
     /// <summary>Wandelt die ausgelesene Rechnung ab, bevor die Attrappe sie liefert.</summary>
     public Action<JsonObject> Aendern { get; set; } = _ => { };
 
+    /// <summary>Wandelt die Rechnung je Modell zusätzlich ab, z. B. liest nur das kleine Modell falsch.</summary>
+    public Dictionary<string, Action<JsonObject>> AendernJeModell { get; } = [];
+
+    /// <summary>Modell-Wahrscheinlichkeit je Modell und Feld (JSON-Pointer); Standard: sicher.</summary>
+    public Func<string, string, double> Wahrscheinlichkeit { get; set; } = (_, _) => 0.99;
+
     /// <summary>Pipeline, die der Dienst als tatsächlich genutzt meldet.</summary>
     public string GenutztePipeline { get; set; } = "vision";
 
@@ -27,14 +33,19 @@ public sealed class ExtraktionsAttrappe : HttpMessageHandler
         lock (Anfragen)
             Anfragen.Add(new(request.RequestUri!.AbsolutePath, Encoding.UTF8.GetString(formular["pipeline"]),
                 Encoding.UTF8.GetString(formular["modell"]), dokument));
+        var modell = Encoding.UTF8.GetString(formular["modell"]);
         var rechnung = Rechnung(Rechnungsnummer(dokument));
         Aendern(rechnung);
+        if (AendernJeModell.TryGetValue(modell, out var aendernJeModell)) aendernJeModell(rechnung);
+        var wahrscheinlichkeiten = new JsonObject();
+        foreach (var zeiger in Blaetter(rechnung, ""))
+            wahrscheinlichkeiten[zeiger] = Wahrscheinlichkeit(modell, zeiger);
         var antwort = new JsonObject
         {
             ["rechnung"] = rechnung,
-            ["wahrscheinlichkeiten"] = new JsonObject { ["/kopfdaten/rechnungsnummer"] = 0.99 },
+            ["wahrscheinlichkeiten"] = wahrscheinlichkeiten,
             ["pipeline"] = GenutztePipeline,
-            ["modell"] = Encoding.UTF8.GetString(formular["modell"]),
+            ["modell"] = modell,
             ["laufzeit_s"] = 7.3, ["ladezeit_s"] = 0.0, ["eingabetokens"] = 2159, ["ausgabetokens"] = 450, ["gpu_sekunden"] = 7.1,
         };
         return new HttpResponseMessage(HttpStatusCode.OK)
@@ -42,6 +53,14 @@ public sealed class ExtraktionsAttrappe : HttpMessageHandler
             Content = new StringContent(antwort.ToJsonString(), Encoding.UTF8, "application/json"),
         };
     }
+
+    /// <summary>JSON-Pointer jedes Blattfelds, wie der Dienst sie für die Wahrscheinlichkeiten liefert.</summary>
+    private static IEnumerable<string> Blaetter(JsonNode? knoten, string pfad) => knoten switch
+    {
+        JsonObject o => o.SelectMany(p => Blaetter(p.Value, $"{pfad}/{p.Key}")),
+        JsonArray a => a.SelectMany((k, i) => Blaetter(k, $"{pfad}/{i}")),
+        _ => [pfad],
+    };
 
     /// <summary>Setzt den Nettobetrag stimmig: eine Position zum Steuersatz der ersten Steuerzeile, Steuer und Brutto nachgerechnet.</summary>
     public static void NettoSetzen(JsonObject rechnung, decimal netto)

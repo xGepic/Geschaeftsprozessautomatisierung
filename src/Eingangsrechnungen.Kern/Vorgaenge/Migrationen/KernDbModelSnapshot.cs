@@ -41,6 +41,9 @@ namespace Eingangsrechnungen.Kern.Vorgaenge.Migrationen
                     b.Property<DateTimeOffset>("EingegangenAm")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<string>("Eskalation")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Extraktion")
                         .HasColumnType("nvarchar(max)");
 
