@@ -24,7 +24,7 @@ builder.Services.AddHangfire((sp, hangfire) =>
     // Erst hier anlegen: Der Filter holt sich im Konstruktor einen Logger des gerade laufenden Hosts.
     var wiederholung = new AutomaticRetryAttribute { Attempts = Schritte.Wiederholungen(builder.Configuration) };
     if (wartezeit is { } sekunden) wiederholung.DelaysInSeconds = [sekunden];
-    GlobalJobFilters.Filters.Remove(typeof(AutomaticRetryAttribute));
+    GlobalJobFilters.Filters.Remove<AutomaticRetryAttribute>();
     hangfire.UseFilter(wiederholung);
 });
 // Fällige Wiederholungen holt Hangfire alle 15 s ab; bei kurzer Wartezeit entsprechend öfter.

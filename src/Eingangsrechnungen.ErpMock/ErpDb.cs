@@ -100,5 +100,5 @@ public sealed class Buchung
 
     /// <summary>Lieferantenname ohne Leerraum und Groß-/Kleinschreibung: dieselbe Firma, anders ausgelesen.</summary>
     public static string? Schluessel(string? lieferant) =>
-        lieferant is null ? null : new string(lieferant.Where(z => !char.IsWhiteSpace(z)).Take(200).ToArray()).ToUpperInvariant();
+        lieferant is null ? null : new string([.. lieferant.Where(z => !char.IsWhiteSpace(z)).Take(200)]).ToUpperInvariant();
 }

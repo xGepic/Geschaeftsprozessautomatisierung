@@ -25,7 +25,7 @@ public sealed class TeilprofilEbInterfaceTests(SqlServer sql) : IAsyncLifetime
         [.. (vorgang["pruefgruende"]?.AsArray() ?? []).Select(g => (string)g!["kennung"]!)];
 
     [Fact]
-    public async Task ebInterface_6p1_wird_ohne_Modell_ausgelesen()
+    public async Task EbInterface_6p1_wird_ohne_Modell_ausgelesen()
     {
         var vorgang = await VerarbeitenAsync("rechnung.xml", Datei("ebinterface-6p1-dokumentation.xml"));
 
@@ -53,7 +53,7 @@ public sealed class TeilprofilEbInterfaceTests(SqlServer sql) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ebInterface_Platzhalter_UID_gilt_als_fehlend()
+    public async Task EbInterface_Platzhalter_UID_gilt_als_fehlend()
     {
         // ebInterface schreibt "00000000", wenn der Empfänger keine UID hat.
         var xml = Encoding.UTF8.GetString(Datei("ebinterface-6p1-dokumentation.xml")).Replace("ATU18708634", "00000000");
@@ -63,7 +63,7 @@ public sealed class TeilprofilEbInterfaceTests(SqlServer sql) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ebInterface_mit_Schemaverstoss_oder_unbekannter_Version_wird_ein_Prueffall()
+    public async Task EbInterface_mit_Schemaverstoss_oder_unbekannter_Version_wird_ein_Prueffall()
     {
         // ph-ebinterface, absichtlich fehlerhaft: Dem stornierten Beleg fehlt die Rechnungsnummer.
         var ungueltig = await VerarbeitenAsync("ungueltig.xml", Datei("ebinterface-6p1-ungueltig.xml"));

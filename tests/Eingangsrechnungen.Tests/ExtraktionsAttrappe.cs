@@ -63,7 +63,7 @@ public sealed class ExtraktionsAttrappe : HttpMessageHandler
             // Fundstellen gibt es nur im OCR-Pfad; hier eine für den Bruttobetrag.
             ["fundstellen"] = GenutztePipeline == "ocr"
                 ? new JsonObject { ["/kopfdaten/bruttobetrag"] = new JsonObject { ["seite"] = 1, ["links"] = 0.7, ["oben"] = 0.8, ["rechts"] = 0.9, ["unten"] = 0.82 } }
-                : new JsonObject(),
+                : [],
             ["modell"] = modell,
             ["modell_digest"] = $"digest-{modell}",
             ["versionen"] = new JsonObject { ["extraktion"] = "0.1.0", ["docling"] = "2.159.1" },

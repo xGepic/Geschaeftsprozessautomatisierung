@@ -39,7 +39,7 @@ namespace Eingangsrechnungen.ErpMock.Migrationen
             migrationBuilder.CreateIndex(
                 name: "IX_Buchungen_LieferantSchluessel_Rechnungsnummer",
                 table: "Buchungen",
-                columns: new[] { "LieferantSchluessel", "Rechnungsnummer" },
+                columns: ["LieferantSchluessel", "Rechnungsnummer"],
                 unique: true,
                 filter: "[LieferantSchluessel] IS NOT NULL AND [Rechnungsnummer] IS NOT NULL");
         }
@@ -67,7 +67,7 @@ namespace Eingangsrechnungen.ErpMock.Migrationen
             migrationBuilder.CreateIndex(
                 name: "IX_Buchungen_Lieferant_Rechnungsnummer",
                 table: "Buchungen",
-                columns: new[] { "Lieferant", "Rechnungsnummer" },
+                columns: ["Lieferant", "Rechnungsnummer"],
                 unique: true,
                 filter: "[Lieferant] IS NOT NULL AND [Rechnungsnummer] IS NOT NULL");
         }

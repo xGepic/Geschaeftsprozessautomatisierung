@@ -8,7 +8,9 @@ using OpenTelemetry;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 
+#pragma warning disable IDE0130 // Aspire-Vorlage: im Hosting-Namespace sind AddServiceDefaults und MapDefaultEndpoints ohne using sichtbar
 namespace Microsoft.Extensions.Hosting;
+#pragma warning restore IDE0130
 
 // Adds common Aspire services: service discovery, resilience, health checks, and OpenTelemetry.
 // This project should be referenced by each service project in your solution.

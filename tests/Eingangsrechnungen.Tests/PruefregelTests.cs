@@ -20,7 +20,7 @@ public sealed class PruefregelTests(SqlServer sql) : IAsyncLifetime
     }
 
     private static List<string> Kennungen(JsonObject vorgang) =>
-        vorgang["pruefgruende"]!.AsArray().Select(g => (string)g!["kennung"]!).ToList();
+        [.. vorgang["pruefgruende"]!.AsArray().Select(g => (string)g!["kennung"]!)];
 
     [Fact]
     public async Task Unbekannter_Lieferant_wird_zum_Prueffall_mit_Grund_am_Lieferantenfeld()

@@ -20,7 +20,8 @@ await using (var scope = app.Services.CreateAsyncScope())
             ?? throw new InvalidOperationException($"{pfad} enthält keine Stammdaten.");
         if (stammdaten.Fehler().FirstOrDefault() is { } fehler) throw new InvalidOperationException($"{pfad}: {fehler}");
         await db.StammdatenErsetzenAsync(stammdaten, CancellationToken.None);
-        app.Logger.LogInformation("Stammdaten aus {Pfad} importiert: {Lieferanten} Lieferanten, {Bestellungen} Bestellungen",
+        if (app.Logger.IsEnabled(LogLevel.Information))
+            app.Logger.LogInformation("Stammdaten aus {Pfad} importiert: {Lieferanten} Lieferanten, {Bestellungen} Bestellungen",
             pfad, stammdaten.Lieferanten.Count, stammdaten.Bestellungen.Count);
     }
 }

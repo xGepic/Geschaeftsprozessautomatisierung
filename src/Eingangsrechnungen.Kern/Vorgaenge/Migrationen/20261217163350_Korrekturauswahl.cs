@@ -27,7 +27,7 @@ namespace Eingangsrechnungen.Kern.Vorgaenge.Migrationen
             migrationBuilder.CreateIndex(
                 name: "IX_Vorgaenge_LaufId_KorrekturLieferant_KorrigiertAm",
                 table: "Vorgaenge",
-                columns: new[] { "LaufId", "KorrekturLieferant", "KorrigiertAm" });
+                columns: ["LaufId", "KorrekturLieferant", "KorrigiertAm"]);
         }
 
         /// <inheritdoc />

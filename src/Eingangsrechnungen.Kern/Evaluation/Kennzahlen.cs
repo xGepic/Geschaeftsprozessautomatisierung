@@ -73,9 +73,9 @@ public sealed partial record Kennzahlen(
                 modelle[(string)m["modell"]!] = (string?)m["modell_digest"];
             foreach (var (paket, version) in messung.SelectMany(m => m["versionen"]?.AsObject() ?? []))
                 versionen[paket] = (string)version!;
-            var gebucht = ereignisse.FirstOrDefault(e => e.Art == nameof(Zustand.Gebucht));
+            var (_, gebuchtAm, gebucht) = ereignisse.FirstOrDefault(e => e.Art == nameof(Zustand.Gebucht));
             var geprueft = ereignisse.LastOrDefault(e => e.Art == Vorgang.GeprueftEreignis).Daten;
-            var ausgelesen = ereignisse.FirstOrDefault(e => e.Art == nameof(Zustand.Ausgelesen));
+            var (_, ausgelesenAm, ausgelesen) = ereignisse.FirstOrDefault(e => e.Art == nameof(Zustand.Ausgelesen));
 
             ergebnisse.Add(new(
                 dokument.DokumentId, vorgang.Id, (string?)wahrheit["form"], (string?)wahrheit["rechnung"]?["kopfdaten"]?["lieferant"]?["name"],
@@ -86,14 +86,14 @@ public sealed partial record Kennzahlen(
                 ereignisse.Any(e => e.Art == Vorgang.EskaliertEreignis),
                 [.. ereignisse.Where(e => e.Art == nameof(Zustand.Ausgelesen)).SelectMany(e => e.Daten["beispiele"]?.AsArray() ?? []).Select(b => (string)b!)],
                 [.. vergleich.Where(f => f.Value.Richtig == 0).Select(f => f.Key)], vergleich.Count,
-                Feldbilanz.Summe(vergleich.Values) with { Dokumente = 1 }, ausgelesen.Daten is null ? null : ausgelesen.Zeitpunkt,
+                Feldbilanz.Summe(vergleich.Values) with { Dokumente = 1 }, ausgelesen is null ? null : ausgelesenAm,
                 messung.Sum(m => Zahl(m, "laufzeit_s")), messung.Sum(m => Zahl(m, "gpu_sekunden")), messung.Sum(m => Zahl(m, "ladezeit_s")),
                 (int)messung.Sum(m => Zahl(m, "eingabetokens")), (int)messung.Sum(m => Zahl(m, "ausgabetokens")),
-                ergebnis == Dunkelverarbeitung && gebucht.Daten is not null ? (gebucht.Zeitpunkt - vorgang.EingegangenAm).TotalSeconds : null));
+                ergebnis == Dunkelverarbeitung && gebucht is not null ? (gebuchtAm - vorgang.EingegangenAm).TotalSeconds : null));
         }
 
         var n = ergebnisse.Count;
-        double? Anteil(int zaehler, int nenner) => nenner == 0 ? null : (double)zaehler / nenner;
+        static double? Anteil(int zaehler, int nenner) => nenner == 0 ? null : (double)zaehler / nenner;
         var dunkel = ergebnisse.Where(e => e.Dunkel).ToList();
         var mitErwartung = ergebnisse.Where(e => e.ErgebnisRichtig is not null).ToList();
         var verteilung = new Verteilung(

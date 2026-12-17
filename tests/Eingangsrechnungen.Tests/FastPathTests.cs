@@ -6,7 +6,7 @@ namespace Eingangsrechnungen.Tests;
 
 /// <summary>E-Rechnungs-Fast-Path mit Dateien aus der KoSIT-Testsuite und aus ZUGFeRD/corpus (Herkunft: ERechnungen/HERKUNFT.md).</summary>
 [Collection(nameof(SqlServer))]
-public sealed class FastPathTests(SqlServer sql) : IAsyncLifetime
+public sealed partial class FastPathTests(SqlServer sql) : IAsyncLifetime
 {
     private readonly Aufbau _system = new(sql);
 
@@ -40,7 +40,7 @@ public sealed class FastPathTests(SqlServer sql) : IAsyncLifetime
         var cii = await VerarbeitenAsync("cii.xml", Datei("kosit-01.01a-cii.xml"));
 
         Assert.Empty(_system.Extraktion.Anfragen);  // der Python-Dienst bleibt außen vor
-        Assert.All(new[] { ubl, cii }, v => Assert.Equal("fastpath", (string)v["pipeline"]!));
+        Assert.All([ubl, cii], v => Assert.Equal("fastpath", (string)v["pipeline"]!));
         Assert.DoesNotContain("Eskaliert", Arten(ubl));
         // Beide Dateien beschreiben dieselbe Rechnung (KoSIT-Fall 01.01a); Werte aus dem XML gegengelesen.
         var rechnung = ubl["rechnung"]!;
@@ -136,9 +136,7 @@ public sealed class FastPathTests(SqlServer sql) : IAsyncLifetime
     [Fact]
     public async Task Eine_E_Rechnung_nur_mit_Summen_je_Steuersatz_wird_akzeptiert()
     {
-        var ohnePositionen = Abgewandelt("kosit-01.01a-cii.xml", x => System.Text.RegularExpressions.Regex.Replace(
-            x, @"<ram:IncludedSupplyChainTradeLineItem>.*?</ram:IncludedSupplyChainTradeLineItem>\s*", "",
-            System.Text.RegularExpressions.RegexOptions.Singleline));
+        var ohnePositionen = Abgewandelt("kosit-01.01a-cii.xml", x => Positionen().Replace(x, ""));
 
         var vorgang = await VerarbeitenAsync("cii.xml", ohnePositionen);
 
@@ -148,4 +146,8 @@ public sealed class FastPathTests(SqlServer sql) : IAsyncLifetime
         // KoSIT 01.01a nennt kein Leistungsdatum; das bleibt eine fehlende Pflichtangabe, die Positionen nicht.
         Assert.DoesNotContain("Positionen", Grund(vorgang, "pflichtangaben"));
     }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"<ram:IncludedSupplyChainTradeLineItem>.*?</ram:IncludedSupplyChainTradeLineItem>\s*",
+        System.Text.RegularExpressions.RegexOptions.Singleline)]
+    private static partial System.Text.RegularExpressions.Regex Positionen();
 }

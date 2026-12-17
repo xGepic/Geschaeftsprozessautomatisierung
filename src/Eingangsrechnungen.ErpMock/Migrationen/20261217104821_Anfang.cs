@@ -65,7 +65,7 @@ namespace Eingangsrechnungen.ErpMock.Migrationen
             migrationBuilder.CreateIndex(
                 name: "IX_Buchungen_Lieferant_Rechnungsnummer",
                 table: "Buchungen",
-                columns: new[] { "Lieferant", "Rechnungsnummer" },
+                columns: ["Lieferant", "Rechnungsnummer"],
                 unique: true,
                 filter: "[Lieferant] IS NOT NULL AND [Rechnungsnummer] IS NOT NULL");
         }

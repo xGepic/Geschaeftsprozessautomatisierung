@@ -65,7 +65,7 @@ namespace Eingangsrechnungen.Kern.Vorgaenge.Migrationen
             migrationBuilder.CreateIndex(
                 name: "IX_Vorgaenge_LaufId_Hash",
                 table: "Vorgaenge",
-                columns: new[] { "LaufId", "Hash" },
+                columns: ["LaufId", "Hash"],
                 unique: true);
 
             migrationBuilder.CreateIndex(
