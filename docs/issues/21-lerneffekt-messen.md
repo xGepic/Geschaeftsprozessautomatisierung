@@ -4,7 +4,7 @@
 
 **Blocked by:** 18 (Lernschleife: Korrekturen und Few-Shot), 19 (Dashboard: Vorher-Nachher)
 
-**Status:** done (Messung auf der GPU steht aus)
+**Status:** ersetzt; entfernt mit 23 (keine Lernschleife mehr, ADR 0003)
 
 - [x] Precision und Recall werden pro Lieferant getrennt berechnet: für Rechnungen vor und nach seiner ersten Korrektur
 - [x] Ein reproduzierbares Vorgehen (Skript oder Evaluationsmodus) erzeugt den Effekt: Lieferanten mit absichtlich schwierigem Layout, einige Korrekturen, danach weitere Rechnungen derselben Lieferanten

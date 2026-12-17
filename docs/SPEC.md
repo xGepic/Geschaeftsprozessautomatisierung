@@ -1,7 +1,7 @@
 # Spezifikation: Eingangsrechnungen automatisiert verarbeiten
 
 Status: ready-for-agent
-Stand: 2026-12-17
+Stand: 2026-12-18
 Fachsprache: [GLOSSARY.md](GLOSSARY.md) · Architekturentscheidungen: [docs/adr/](adr/)
 
 ## Problem Statement
@@ -17,10 +17,10 @@ Für das KI-Portfolio des Entwicklers soll es eine lokal lauffähige Demo geben.
 Eine lokal laufende Anwendung nimmt Eingangsrechnungen als PDF, Scan oder E-Rechnung entgegen. Für jedes Dokument entsteht ein **Vorgang**:
 
 1. **E-Rechnungen** (XRechnung, ZUGFeRD/Factur-X, ebInterface) werden ohne Modell direkt aus dem XML gelesen. Das ist der Fast-Path.
-2. Alle anderen Dokumente klassifiziert und liest ein **lokales Modell** aus. Das geschieht entweder über OCR und Layout-Analyse plus Textmodell oder direkt per Vision-Modell. Zuerst kommt ein kleines Modell zum Einsatz, bei Unsicherheit ein größeres.
+2. Alle anderen Dokumente macht **Docling** zu Text (Textschicht oder OCR). Ein **lokales Modell** klassifiziert und liest daraus die Felder aus. Danach sucht ein zweites, kleines **Dokumentmodell** jeden Wert eines kritischen Feldes im Seitenbild und schreibt ab, was dort steht (**Bildabgleich**).
 3. Danach wird der Vorgang gegen **Prüfregeln** und **Stammdaten** geprüft (Summen, Pflichtangaben, Lieferant, Bestellabgleich, Dubletten).
-4. Sichere Vorgänge laufen in **Dunkelverarbeitung** bis zur **Buchung** im ERP-Mock. Unsichere oder regelwidrige werden ein **Prüffall** für den **Sachbearbeiter**. Er sieht das Original neben den ausgelesenen Feldern, korrigiert, gibt frei oder lehnt ab.
-5. **Korrekturen** werden gespeichert. Sie dienen als neue Ground Truth und als Few-Shot-Beispiele für weitere Rechnungen desselben Lieferanten.
+4. Vorgänge, deren kritische Felder alle im Bild bestätigt sind und die keine Regel verletzen, laufen in **Dunkelverarbeitung** bis zur **Buchung** im ERP-Mock. Alle anderen werden ein **Prüffall** für den **Sachbearbeiter**. Er sieht das Original neben den ausgelesenen Feldern, korrigiert, gibt frei oder lehnt ab.
+5. **Korrekturen** werden gespeichert. Sie dienen als neue Ground Truth (Korrektur-Testset).
 6. Ein **Evaluationslauf** über synthetisch erzeugte Rechnungen mit bekannter Ground Truth misst Precision und Recall pro Feld, die Automatisierungsquote, die Durchlaufzeit und die Kosten. Ein **Dashboard** stellt das der Ausgangslage aus Studien gegenüber.
 
 ## User Stories
@@ -50,10 +50,10 @@ Eine lokal laufende Anwendung nimmt Eingangsrechnungen als PDF, Scan oder E-Rech
 15. Als Sachbearbeiter möchte ich, dass Mahnungen nie automatisch gebucht, sondern als Prüffall mit dem Hinweis vorgelegt werden, ob die gemahnte Rechnung bereits gebucht ist, damit nichts doppelt bezahlt wird.
 16. Als Sachbearbeiter möchte ich, dass Dokumente vom Typ Sonstiges (z. B. Lieferschein, Werbung) als Prüffall „kein Rechnungsdokument“ erscheinen, damit ich sie aussortieren kann.
 17. Als Sachbearbeiter möchte ich, dass Kopfdaten und Positionen nach einem festen Schema ausgelesen werden, damit jede Rechnung gleich strukturiert im System landet.
-18. Als Entwickler möchte ich wählen können, ob ein Dokument über den OCR-Pfad, den Vision-Pfad oder automatisch geroutet wird (Textschicht vorhanden → OCR, sonst Vision), damit ich beide Pipelines vergleichen und die bessere einsetzen kann.
+18. Als Entwickler möchte ich, dass alle PDFs und Scans denselben Weg nehmen (Docling-Text → Auslesemodell → Bildabgleich), damit Verhalten und Messung nicht von einer Pipeline-Wahl abhängen.
 19. Als Entwickler möchte ich, dass ausschließlich lokale Modelle verwendet werden, damit keine Rechnungsdaten das Gerät verlassen und keine API-Kosten entstehen.
-20. Als Entwickler möchte ich, dass beide Pipelines dasselbe Modell, denselben Prompt und dasselbe Schema nutzen, damit der Vergleich nur die Eingabeart misst.
-21. Als Sachbearbeiter möchte ich, dass bei OCR-Extraktion die Fundstelle jedes Feldes auf dem Original bekannt ist, damit ich es in der Prüfoberfläche sofort finde.
+20. Als Entwickler möchte ich, dass Auslesemodell und Prüfmodell zwei verschiedene Modelle auf zwei verschiedenen Eingaben sind (Text bzw. Bild), damit der Bildabgleich unabhängig vom Auslesen ist.
+21. Als Sachbearbeiter möchte ich, dass die Fundstelle jedes Feldes auf dem Original bekannt ist, damit ich es in der Prüfoberfläche sofort finde.
 
 ### Prüfregeln und Stammdaten
 
@@ -69,21 +69,21 @@ Eine lokal laufende Anwendung nimmt Eingangsrechnungen als PDF, Scan oder E-Rech
 31. Als Sachbearbeiter möchte ich, dass jeder Regelverstoß mit verständlichem Text am betroffenen Feld erscheint, damit ich nicht raten muss, was falsch ist.
 32. Als Sachbearbeiter möchte ich, dass das System nie selbst ablehnt, sondern jeden Zweifelsfall mir vorlegt, damit die Verantwortung für Ablehnungen beim Menschen bleibt.
 
-### Confidence und Routing
+### Bildabgleich und Routing
 
 33. Als Sachbearbeiter möchte ich, dass sichere Vorgänge ohne mein Zutun gebucht werden, damit ich mich auf die schwierigen Fälle konzentrieren kann.
-34. Als Entwickler möchte ich, dass zuerst ein kleines, schnelles Modell ausliest und nur bei Unsicherheit oder einem auslesebedingten Verstoß das große Modell, damit Rechenzeit gespart wird.
-35. Als Entwickler möchte ich, dass bei fachlichen Verstößen nicht eskaliert wird, weil ein größeres Modell einen unbekannten Lieferanten nicht bekannt machen kann.
-36. Als Entwickler möchte ich, dass die Confidence pro Feld aus Modell-Wahrscheinlichkeit, Formatprüfung und Regelergebnis entsteht, damit sie mehr ist als ein Bauchgefühl des Modells.
-37. Als Entwickler möchte ich, dass die Confidence eines Vorgangs der kleinste Wert unter seinen kritischen Feldern ist, damit ein einziges unsicheres kritisches Feld den Vorgang zum Prüffall macht.
-38. Als Entwickler möchte ich, dass die Schwellwerte auf einem Kalibrierungsteil der Testdaten so bestimmt werden, dass in der Dunkelverarbeitung höchstens 1 % der Felder falsch sind, damit die Automatisierung nachweislich nicht schlechter ist als ein Mensch.
-39. Als Entscheider möchte ich sehen, wie sich die Vorgänge auf Dunkelverarbeitung, Eskalation und Prüffall verteilen, damit ich verstehe, wie viel Arbeit wirklich wegfällt.
+34. Als Prüfer möchte ich, dass jede Buchung ohne Menschen nachvollziehbar begründet ist (welches kritische Feld wurde wo im Bild gefunden, was stand dort), damit sie nicht auf der Selbsteinschätzung eines Modells beruht.
+35. Als Entwickler möchte ich, dass ein Prüfmodell jeden Wert eines kritischen Feldes im Seitenbild sucht und abschreibt, was an der gefundenen Stelle steht, damit Lesefehler des Auslesemodells auffallen.
+36. Als Entwickler möchte ich, dass der Kern und nicht das Prüfmodell entscheidet, ob ein Feld bestätigt ist (Vergleich des Abgeschriebenen mit dem ausgelesenen Wert nach festen Regeln), damit ein zustimmendes Modell nichts bestätigen kann, was nicht dasteht.
+37. Als Entwickler möchte ich, dass ein Vorgang nur gebucht wird, wenn alle vorhandenen kritischen Felder bestätigt sind und keine Prüfregel verletzt ist, damit ein einziges unbestätigtes Feld den Vorgang zum Prüffall macht.
+38. Als Entwickler möchte ich, dass die Modell-Wahrscheinlichkeiten weiter gespeichert, aber nicht zur Entscheidung herangezogen werden, damit das Routing ohne Schwellwerte und Kalibrierung auskommt.
+39. Als Entscheider möchte ich sehen, wie sich die Vorgänge auf Dunkelverarbeitung und Prüffall verteilen und wie viele Lesefehler der Bildabgleich gefunden oder übersehen hat, damit ich verstehe, wie viel Arbeit wegfällt und wie gut die Kontrolle ist.
 
 ### Prüfoberfläche
 
 40. Als Sachbearbeiter möchte ich eine Liste aller offenen Prüffälle mit ihrem Grund sehen, sortiert nach Eingang, damit ich weiß, was zu tun ist.
 41. Als Sachbearbeiter möchte ich das Original links und die ausgelesenen Felder rechts sehen, damit ich direkt vergleichen kann.
-42. Als Sachbearbeiter möchte ich, dass unsichere Felder gelb und Regelverstöße rot markiert sind, damit ich gezielt nur diese prüfe.
+42. Als Sachbearbeiter möchte ich, dass im Bild nicht bestätigte Felder gelb (mit dem Wert, den das Prüfmodell dort abgeschrieben hat) und Regelverstöße rot markiert sind, damit ich gezielt nur diese prüfe.
 43. Als Sachbearbeiter möchte ich, dass beim Fokus auf ein Feld seine Fundstelle im Original hervorgehoben wird (soweit bekannt), damit ich nicht suchen muss.
 44. Als Sachbearbeiter möchte ich bei reinen XML-E-Rechnungen eine lesbare Darstellung statt eines PDFs sehen, damit ich auch diese prüfen kann.
 45. Als Sachbearbeiter möchte ich einen Prüffall unverändert freigeben können, damit korrekt ausgelesene, aber regelauffällige Rechnungen schnell gebucht werden.
@@ -102,17 +102,15 @@ Eine lokal laufende Anwendung nimmt Eingangsrechnungen als PDF, Scan oder E-Rech
 55. Als Entwickler möchte ich, dass der Kern das Zielsystem nur über einen Adapter anspricht, damit später ein echtes ERP angebunden werden kann.
 56. Als Entwickler möchte ich, dass der ERP-Mock Lieferanten und Bestellungen bereitstellt, die der Testdatengenerator erzeugt, damit Rechnungen und Stammdaten zusammenpassen.
 
-### Lernschleife
+### Korrekturen
 
 57. Als Entwickler möchte ich, dass jede Korrektur zusammen mit dem Dokument und den ursprünglich ausgelesenen Werten gespeichert wird, damit Fehler nachvollziehbar bleiben.
 58. Als Entwickler möchte ich, dass Korrekturen als Ground Truth in ein Korrektur-Testset eingehen, damit die Evaluation mit echten Fehlerfällen wächst.
-59. Als Sachbearbeiter möchte ich, dass bei der nächsten Rechnung desselben Lieferanten bis zu zwei korrigierte Beispiele als Few-Shot mitgegeben werden, damit derselbe Fehler nicht wieder passiert.
-60. Als Entscheider möchte ich sehen, wie sich die Genauigkeit für einen Lieferanten vor und nach seinen ersten Korrekturen verändert, damit der Lerneffekt belegt ist.
 
 ### Messung und Dashboard
 
 61. Als Entwickler möchte ich reproduzierbare synthetische Rechnungen samt Ground Truth erzeugen (gleicher Seed, gleiche Dokumente), damit Messungen vergleichbar sind.
-62. Als Entwickler möchte ich einen Evaluationslauf über einen Datensatz starten und pro Lauf Konfiguration, Modell, Pipeline und alle Ergebnisse gespeichert bekommen, damit Läufe vergleichbar sind.
+62. Als Entwickler möchte ich einen Evaluationslauf über einen Datensatz starten und pro Lauf Konfiguration, Auslesemodell, Prüfmodell und alle Ergebnisse gespeichert bekommen, damit Läufe vergleichbar sind.
 63. Als Entscheider möchte ich Precision und Recall pro Feld sehen, damit ich weiß, welche Felder zuverlässig sind.
 64. Als Entscheider möchte ich die Automatisierungsquote sehen, damit ich den Entlastungseffekt kenne.
 65. Als Entscheider möchte ich die Fehlerquote nachher sehen (gebuchte Vorgänge mit mindestens einem falschen Feld, und pro Feld), verglichen mit der manuellen Tippfehlerquote, damit ich die Qualität einschätzen kann.
@@ -120,7 +118,7 @@ Eine lokal laufende Anwendung nimmt Eingangsrechnungen als PDF, Scan oder E-Rech
 67. Als Entscheider möchte ich, dass jeder Vorher-Wert seine Quelle nennt und US-Werte als „US-Benchmark“ gekennzeichnet sind, damit ich den Zahlen trauen kann.
 68. Als Entscheider möchte ich Spannen für die Annahmen (Stundensatz, Prüfminuten, Liegezeit) sehen, damit ich die Rechnung auf meine Firma übertragen kann.
 69. Als Entscheider möchte ich eine hochgerechnete Cloud-API-Kostenspalte sehen, damit ich lokale und Cloud-Modelle wirtschaftlich vergleichen kann.
-70. Als Entscheider möchte ich den Pipeline-Vergleich (OCR+LLM gegen Vision, digital gegen Scan, kleines gegen großes Modell) sehen, damit ich verstehe, welcher Ansatz wann besser ist.
+70. Als Entscheider möchte ich die Ergebnisse getrennt nach digitalen PDFs und Scans sehen, damit ich verstehe, wo der Ansatz an seine Grenzen kommt.
 71. Als Entwickler möchte ich, dass die ZUGFeRD-Realitätscheck-Dateien wie normale PDFs ausgelesen und gegen ihr eingebettetes XML gemessen werden, damit die Ergebnisse nicht nur auf synthetischen Layouts beruhen.
 
 ### Betrieb und Nachvollziehbarkeit
@@ -128,15 +126,15 @@ Eine lokal laufende Anwendung nimmt Eingangsrechnungen als PDF, Scan oder E-Rech
 72. Als Entwickler möchte ich das ganze System mit einem Befehl lokal starten (Aspire AppHost), damit die Demo ohne Handarbeit läuft.
 73. Als Entwickler möchte ich im Aspire-Dashboard Logs und Traces über .NET-Kern und Python-Dienst hinweg sehen, damit ich Fehler schnell finde.
 74. Als Entwickler möchte ich im Hangfire-Dashboard fehlgeschlagene Schritte sehen und erneut anstoßen können, damit kein Vorgang stecken bleibt.
-75. Als Sachbearbeiter möchte ich zu jedem Vorgang die Historie aller Schritte sehen (Eingang, Auslesen, Eskalation, Regeln, Prüfung, Buchung), damit jede Entscheidung nachvollziehbar ist.
+75. Als Sachbearbeiter möchte ich zu jedem Vorgang die Historie aller Schritte sehen (Eingang, Auslesen, Bildabgleich, Regeln, Prüfung, Buchung), damit jede Entscheidung nachvollziehbar ist.
 76. Als Entwickler möchte ich, dass Modell-Tags per Digest und alle Bibliotheksversionen gepinnt sind, damit Messungen reproduzierbar bleiben.
 
 ## Implementation Decisions
 
 ### Architektur (siehe [ADR 0001](adr/0001-dotnet-kern-python-extraktionsdienst.md))
 
-- **.NET-Kern** (Mindestversion .NET 10, SDK 11 vorhanden) übernimmt Ablauf und Zustand: Eingang, Vorgangssteuerung, Fast-Path, Prüfregeln, Stammdatenabgleich, Routing, Lernschleife, Prüfoberfläche und Dashboard (Blazor), Messung.
-- **Python-Extraktionsdienst** (FastAPI) ist zustandslos. Er nimmt ein Dokument und optionale Beispiele an und liefert Dokumenttyp, Felder, Positionen und Confidence-Signale zurück. Er kennt weder Regeln noch Stammdaten noch Routing.
+- **.NET-Kern** (Mindestversion .NET 10, SDK 11 vorhanden) übernimmt Ablauf und Zustand: Eingang, Vorgangssteuerung, Fast-Path, Prüfregeln, Stammdatenabgleich, Bildabgleich-Entscheidung, Routing, Korrekturen, Prüfoberfläche und Dashboard (Blazor), Messung.
+- **Python-Extraktionsdienst** (FastAPI) ist zustandslos. Er liest ein Dokument aus (Dokumenttyp, Felder, Positionen) und sucht vorgegebene Werte im Seitenbild (Bildabgleich). Er kennt weder Regeln noch Stammdaten noch Routing und entscheidet nicht, ob ein Wert bestätigt ist.
 - **ERP-Mock** ist ein eigener .NET-Dienst mit eigener Datenbank.
 - **Testdatengenerator** ist ein eigenes Python-Werkzeug und nicht Teil des Extraktionsdienstes.
 - **Lokaler Betrieb über .NET Aspire** (MIT, `Aspire.Hosting.Python`). Der AppHost startet Kern, ERP-Mock, Python-Dienst (`AddUvicornApp` + `WithUv`) und den SQL-Server-Container. **Ollama läuft nativ unter Windows** und wird per URL konfiguriert. Das ist der einfachste GPU-Weg.
@@ -146,7 +144,7 @@ Eine lokal laufende Anwendung nimmt Eingangsrechnungen als PDF, Scan oder E-Rech
 ### Vorgangssteuerung
 
 - Es gibt **einen eigenen Zustandsautomaten** pro Vorgang, persistiert im Kern. **Hangfire** (LGPL, SQL-Server-Storage) führt die Hintergrundschritte aus und übernimmt die Wiederholungen. Temporal, MassTransit und Elsa wurden verworfen, siehe [ADR 0002](adr/0002-hangfire-statt-workflow-engine.md).
-- Zustände: `Eingegangen → Ausgelesen → (Gebucht | Prüffall)`, `Prüffall → (Freigegeben → Gebucht | Abgelehnt)`, dazu `Fehlgeschlagen` für technisch gescheiterte Schritte. Die Eskalation ist ein Schritt innerhalb von `Ausgelesen` und kein eigener Zustand.
+- Zustände: `Eingegangen → Ausgelesen → (Gebucht | Prüffall)`, `Prüffall → (Freigegeben → Gebucht | Abgelehnt)`, dazu `Fehlgeschlagen` für technisch gescheiterte Schritte. Der Bildabgleich ist ein Schritt innerhalb von `Ausgelesen` und kein eigener Zustand.
 - Der Warteschritt für den Menschen ist der Zustand `Prüffall`. Die Prüfoberfläche schaltet ihn weiter.
 - Jeder Schritt schreibt ein **Vorgangsereignis** (Zeitpunkt, Art, Daten). Daraus entstehen Audit-Trail und Durchlaufzeiten.
 - Wird dieselbe Datei erneut eingereicht (gleicher Hash), legt das System keinen neuen Vorgang an, sondern verweist auf den bestehenden.
@@ -183,29 +181,23 @@ Eine lokal laufende Anwendung nimmt Eingangsrechnungen als PDF, Scan oder E-Rech
   - IBAN
   - Fälligkeitsdatum
 - **Positionen:** Beschreibung, Menge, Einheit, Einzelpreis netto, Steuersatz, Positionsbetrag netto.
-- **Kritische Felder:** Lieferant, USt-IdNr., Rechnungsnummer, Rechnungsdatum, Beträge, IBAN, Bestellnummer.
+- **Kritische Felder:** Lieferantenname, USt-IdNr., Rechnungsnummer, Rechnungsdatum, Bruttobetrag, Netto- und Steuerbetrag je Steuersatz, IBAN, Bestellnummer.
 - Skonto wird nicht erfasst.
 - Dasselbe Schema gilt für den Fast-Path, für die LLM-Extraktion, für die Ground Truth des Generators und für die Korrekturen. Es wird einmal als JSON-Schema definiert. Pydantic-Modelle (Python) und C#-Typen (.NET) werden daraus abgeleitet oder gegen das JSON-Schema getestet.
 
 ### Python-Extraktionsdienst
 
-- Ein Endpunkt zum Auslesen. Die Anfrage enthält:
-  - Dokument
-  - Pipeline (`ocr` | `vision`)
-  - Modellname
-  - optional bis zu 2 Few-Shot-Beispiele (Dokumenttext oder -bild plus korrigierte Felder)
-
-  Die Antwort enthält:
-  - Dokumenttyp
-  - Felder und Positionen, jeweils mit Wert, Modell-Wahrscheinlichkeit und, nur im OCR-Pfad, Koordinaten auf der Seite
-- Ein Endpunkt für Seitenbilder: dasselbe Rendering wie im Vision-Pfad, damit die Prüfoberfläche die Koordinaten über dem Original einzeichnen kann. Zustandslos, ohne Fachlogik.
-  - die tatsächlich genutzte Pipeline und das Modell
-  - Laufzeit, Ausgabetokens, Eingabetokens und GPU-Sekunden
-- **Wer welches Modell wann aufruft, entscheidet der Kern.** Bei einer Eskalation ruft er den Dienst ein zweites Mal mit dem großen Modell auf.
-- **OCR-Pfad:** Docling (MIT, Version gepinnt) mit `do_table_structure` und TableFormer `ACCURATE`, OCR-Engine Tesseract CLI mit `deu` aus `tessdata_best`, Layout-Modell auf CUDA. Digitale PDFs nutzen automatisch die Textschicht, Scans und Bildbereiche gehen in die OCR. Ans Modell geht Docling-Markdown, die Koordinaten kommen aus dem DoclingDocument-JSON.
-- **Vision-Pfad:** Die Seite wird mit 150–200 dpi als Bild gerendert und mit demselben Prompt und demselben Schema ans Modell geschickt.
-- **Modellaufruf:** Ollama über die OpenAI-kompatible API, damit ein Wechsel zu llama.cpp `llama-server` nur eine Konfigurationsänderung ist. Jeder Request setzt Schema-Zwang (`format` bzw. `response_format`), `reasoning_effort: "none"` (Ollama ignoriert `think: false` über `/v1`, siehe [Spike](spike-logprobs.md)), `temperature: 0` und `logprobs: true`.
-- **Modelle:** Messung und Betrieb mit `qwen3.5:4b → qwen3.6:27b`, Entwicklung mit `qwen3.5:2b → qwen3.5:9b`. Optional als zweite Familie `gemma4:e4b → gemma4:26b`. Alle Tags sind per Digest gepinnt: `qwen3.5:4b` `d8b0f5e9760c…`, `qwen3.6:27b` `bcbdbd4bcf86…` (volle Digests im [Spike](spike-logprobs.md)).
+- **`POST /auslesen`:** Die Anfrage enthält Dokument und Modellname. Die Antwort enthält:
+  - Dokumenttyp, Felder und Positionen nach dem Rechnungsschema
+  - je Feld die Modell-Wahrscheinlichkeit (nur gespeichert und angezeigt, nicht zur Entscheidung genutzt) und die Fundstelle im Docling-Text
+  - Modell, Laufzeit, Ausgabetokens, Eingabetokens und GPU-Sekunden
+- **`POST /abgleichen`:** Die Anfrage enthält Dokument, Prüfmodell und die Liste der zu suchenden Werte (JSON-Pointer und ausgelesener Wert). Der Dienst erzeugt zu jedem Wert die Schreibweisen, in denen er gedruckt sein kann (z. B. `1.234,56`, `23.12.2026`), lässt das Prüfmodell den Wert im Seitenbild suchen und an der gefundenen Stelle abschreiben, was dort steht. Die Antwort enthält je Wert `gefunden`, den abgeschriebenen Text und die Fundstelle (Seite, Rechteck), dazu Modell, Laufzeit und GPU-Sekunden. **Ob ein Feld damit bestätigt ist, entscheidet der Kern.** Wie das Prüfmodell genau angesprochen wird (Prompt, Grounding-Format, ein Aufruf je Feld oder je Seite), legt der Spike zum Prüfmodell fest.
+- Ein Endpunkt für Seitenbilder: dasselbe Rendering wie im Bildabgleich, damit die Prüfoberfläche Fundstellen über dem Original einzeichnen kann. Zustandslos, ohne Fachlogik.
+- **Wer welches Modell wann aufruft, entscheidet der Kern.** Pro Vorgang ruft er `/auslesen` und danach `/abgleichen` auf.
+- **Text aus dem Dokument:** Docling (MIT, Version gepinnt) mit `do_table_structure` und TableFormer `ACCURATE`, OCR-Engine Tesseract CLI mit `deu` aus `tessdata_best`, Layout-Modell auf CUDA. Digitale PDFs nutzen die Textschicht, Scans und Bildbereiche gehen in die OCR. Ans Auslesemodell geht Docling-Markdown, die Fundstellen kommen aus dem DoclingDocument-JSON. Einen Vision-Pfad, bei dem das Auslesemodell das Bild bekommt, gibt es nicht.
+- **Seitenbilder** für den Bildabgleich werden mit 150–200 dpi gerendert.
+- **Modellaufruf:** Ollama über die OpenAI-kompatible API, damit ein Wechsel zu llama.cpp `llama-server` nur eine Konfigurationsänderung ist. Das Auslesen setzt Schema-Zwang (`format` bzw. `response_format`), `reasoning_effort: "none"` (Ollama ignoriert `think: false` über `/v1`, siehe [Spike](spike-logprobs.md)), `temperature: 0` und `logprobs: true`. Der Bildabgleich läuft ebenfalls mit `temperature: 0`.
+- **Modelle:** Auslesen mit `qwen3.6:27b` (`Extraktion:Modell`), Bildabgleich mit DeepSeek-OCR (`Extraktion:Pruefmodell`, ~3B, passt neben 27b in 24 GB). Alle Tags sind per Digest gepinnt: `qwen3.6:27b` `bcbdbd4bcf86…` (volle Digests im [Spike](spike-logprobs.md)), DeepSeek-OCR nach dem Spike zum Prüfmodell. Für die Entwicklung kann ein kleineres Auslesemodell eingestellt werden.
 - Die Modell-Wahrscheinlichkeit pro Feld ist die kleinste Token-Wahrscheinlichkeit innerhalb des Feldwerts.
 - Der Dienst exportiert OpenTelemetry, damit Traces im Aspire-Dashboard durchgängig sind.
 
@@ -226,30 +218,26 @@ Jede Regel hat eine Kennung, eine Art (**auslesebedingt** oder **fachlich**), di
 | Bestellabgleich (2-Way-Match): Die Bestellung existiert und gehört zum Lieferanten, Betragsabweichung höchstens 2 % oder 5 € (der kleinere Wert zählt) | fachlich |
 | Keine Bestellnummer vorhanden | fachlich |
 | Dublette: Lieferant plus Rechnungsnummer ist bereits gebucht | fachlich |
+| Bildabgleich: ein vorhandenes kritisches Feld ist im Bild nicht bestätigt (siehe unten) | auslesebedingt |
 
 - Mahnungen und Dokumente vom Typ Sonstiges werden immer zum Prüffall. Bei Mahnungen steht dabei, ob die gemahnte Rechnung schon gebucht ist.
 - Das System lehnt nie selbst ab.
 - Die Stammdaten werden über den ERP-Adapter gelesen.
 
-### Confidence und Routing
+### Bildabgleich und Routing
 
-1. Das kleine Modell liest aus.
-2. Die Feld-Confidence ergibt sich aus der Modell-Wahrscheinlichkeit. Schlägt die Formatprüfung fehl, wird sie auf 0 gesetzt. Ist das Feld von einer verletzten Regel betroffen, wird es markiert.
-3. Die Vorgangs-Confidence ist der kleinste Wert unter den kritischen Feldern.
-4. Liegt sie über dem Schwellwert und gibt es keinen Verstoß, folgt die Dunkelverarbeitung und danach die Buchung.
-5. Gibt es einen fachlichen Verstoß, wird der Vorgang sofort ein Prüffall.
-6. Liegt die Confidence unter dem Schwellwert oder gibt es einen auslesebedingten Verstoß, folgt eine Eskalation an das große Modell. Danach laufen Schritt 2 bis 5 erneut, nur ist Schritt 6 dann ausgeschlossen: Bleibt der Vorgang unsicher, wird er ein Prüffall.
+Siehe [ADR 0003](adr/0003-bildabgleich-statt-confidence-schwellwert.md).
 
-- Fast-Path-Vorgänge haben Confidence 1, unterliegen aber denselben Regeln. Einzige Ausnahme: Eine E-Rechnung ohne Positionen (nur Summen je Steuersatz, Rechnungsdatum bis 31.12.2027) wird ohne die Positionsregeln geprüft.
-- **Schwellwerte** werden pro Modell auf dem Kalibrierungsteil bestimmt. Ziel: höchstens 1 % falsche Felder in der Dunkelverarbeitung, unter dieser Bedingung eine möglichst hohe Automatisierungsquote. Die Schwellwerte stehen in der Konfiguration, und jeder Evaluationslauf speichert sie mit.
-- **Fallback-Kette** für das Signal aus dem Modell, abhängig vom Ergebnis des Logprobs-Spikes. **Gewählt ist Stufe 1** ([Spike](spike-logprobs.md)): Die Logprobs trennen zufällige Lesefehler; selbstsichere systematische Fehler (z. B. falsche Jahreszahl) fangen die auslesebedingten Regeln, nicht das Modellsignal.
-  1. Ollama-Logprobs (Rohverteilung vor der Schema-Maske)
-  2. llama.cpp-Logprobs (Rohverteilung vor dem Sampler, dokumentiert)
-  3. Übereinstimmung von kleinem und großem Modell. Dann laufen alle Dokumente durch beide Modelle.
+1. Docling macht das Dokument zu Text, das Auslesemodell liest daraus die Rechnung aus (Ereignis „Ausgelesen“).
+2. Mahnungen und Dokumente vom Typ Sonstiges werden sofort Prüffall, ohne Bildabgleich.
+3. Die Prüfregeln laufen. Gibt es einen Verstoß, wird der Vorgang sofort Prüffall, ohne Bildabgleich: Gebucht würde er ohnehin nicht, und der Abgleich kostet Sekunden auf der GPU.
+4. **Bildabgleich:** Der Kern schickt die Werte aller vorhandenen kritischen Felder an `/abgleichen`. Ein Feld ist **bestätigt**, wenn das Prüfmodell den Wert gefunden hat und der abgeschriebene Text eine der Schreibweisen des Werts als zusammenhängende Zeichenfolge an Wortgrenzen enthält (vereinheitlicht wie im Evaluationsvergleich: ohne Leerraum, ohne Unterschied in Groß- und Kleinschreibung). Das Ergebnis je Feld steht im Ereignis „Abgeglichen“: Wert, abgeschriebener Text, Fundstelle, bestätigt ja/nein.
+5. Sind alle vorhandenen kritischen Felder bestätigt, folgt die Dunkelverarbeitung und danach die Buchung. Sonst wird der Vorgang Prüffall; unbestätigte Felder erscheinen als auslesebedingter Verstoß `nicht_im_bild_bestaetigt` mit dem abgeschriebenen Text.
 
-### Pipeline-Wahl im Betrieb
-
-- Die Pipeline wird über die Einstellung `ocr` | `vision` | `auto` gewählt. Bei `auto` nimmt ein Dokument mit Textschicht den OCR-Pfad, ein Dokument ohne Textschicht den Vision-Pfad. Voreinstellung ist `auto`. Ob es dabei bleibt, entscheidet der Pipeline-Vergleich.
+- Leere kritische Felder werden nicht abgeglichen; fehlende Pflichtangaben fangen die Prüfregeln.
+- Nach einer Korrektur in der Prüfoberfläche laufen die Prüfregeln erneut, der Bildabgleich nicht: Der Sachbearbeiter hat das Original gesehen.
+- Es gibt **keine Eskalation, keine Schwellwerte und keine Kalibrierung**. Die Modell-Wahrscheinlichkeiten werden gespeichert und angezeigt, entscheiden aber nichts.
+- Fast-Path-Vorgänge haben keinen Bildabgleich: Das XML ist maßgeblich. Sie unterliegen denselben Prüfregeln. Einzige Ausnahme: Eine E-Rechnung ohne Positionen (nur Summen je Steuersatz, Rechnungsdatum bis 31.12.2027) wird ohne die Positionsregeln geprüft. Bei ZUGFeRD MINIMUM und BASIC WL kommen nur die Positionen aus dem Auslesen; abgeglichen werden nur kritische Felder, die nicht aus dem XML stammen.
 
 ### ERP-Mock und Adapter
 
@@ -263,9 +251,9 @@ Jede Regel hat eine Kennung, eine Art (**auslesebedingt** oder **fachlich**), di
 
 - **Liste** der offenen Prüffälle mit Grund und Eingangszeit, die ältesten zuerst.
 - **Detailansicht:** links das Original (PDF oder Bild, bei reinen XML-Rechnungen die gemappte Darstellung), rechts das Formular mit Kopfdaten und Positionstabelle.
-  - Unsichere Felder sind gelb, Regelverstöße rot mit Meldungstext.
+  - Im Bild nicht bestätigte Felder sind gelb, mit dem Text, den das Prüfmodell an der Stelle abgeschrieben hat; Regelverstöße rot mit Meldungstext.
   - Betrugsverdacht erscheint als auffälliger Warnbanner.
-  - Fokus auf ein Feld hebt seine Fundstelle im Original hervor, wenn Koordinaten vorhanden sind (nur OCR-Pfad).
+  - Fokus auf ein Feld hebt seine Fundstelle im Original hervor, wenn sie bekannt ist (aus dem Docling-Text oder aus dem Bildabgleich).
 - **Aktionen:**
   - **Freigeben**
   - **Korrigieren und freigeben:** Die Regeln laufen vor der Freigabe erneut.
@@ -274,12 +262,11 @@ Jede Regel hat eine Kennung, eine Art (**auslesebedingt** oder **fachlich**), di
 - Kein Login, keine Rollen: ein einzelner Sachbearbeiter.
 - Zu jedem Vorgang gibt es eine Ansicht der Vorgangsereignisse (Audit-Trail).
 
-### Lernschleife
+### Korrekturen
 
-- Jede Korrektur wird gespeichert: Vorgang, Lieferant, ursprünglich ausgelesene Werte, korrigierte Werte, Pipeline und Modell.
+- Jede Korrektur wird gespeichert: Vorgang, Lieferant, ursprünglich ausgelesene Werte, korrigierte Werte und Modell.
 - Korrigierte Vorgänge bilden das **Korrektur-Testset**. Die korrigierten Werte gelten dort als Ground Truth.
-- **Few-Shot:** Vor jeder Extraktion sucht der Kern bis zu 2 Korrekturen desselben Lieferanten aus, die jüngsten zuerst, und schickt sie mit. Den Lieferanten bestimmt er nach dem ersten Auslesen, das ohne Beispiele läuft. Gibt es Korrekturen dieses Lieferanten, liest dasselbe Modell mit den Beispielen erneut aus, und dieses Ergebnis gilt (Ereignis `ErstesAuslesen` hält das erste fest). Eine Eskalation bekommt dieselben Beispiele. Beispiele kommen nur aus demselben Kontext: Produktion oder derselbe Evaluationslauf.
-- **Messung des Effekts:** Precision und Recall pro Lieferant, verglichen zwischen den Rechnungen vor und nach seiner ersten Korrektur. Reproduzierbar mit `testdaten --lerneffekt N` (Lieferanten mit der Vorlage `schwierig`: ungewohnte Bezeichnungen, Störnummern, Nettobetrag als größte Zahl) und dem Skript `lerneffekt`: Phase 1 als Lauf ohne Eskalation mit Schwellwert 1, alle Prüffälle auf die Ground Truth korrigieren, Phase 2 in denselben Lauf nachreichen.
+- Korrekturen werden nicht als Beispiele an ein Modell gegeben (keine Few-Shot-Lernschleife, siehe ADR 0003).
 
 ### Testdatengenerator
 
@@ -287,14 +274,14 @@ Jede Regel hat eine Kennung, eine Art (**auslesebedingt** oder **fachlich**), di
   - Faker (`de_DE`, `de_AT`) für Firmen, Adressen und IBANs
   - Jinja2-HTML-Vorlagen, per Playwright/Chromium zu PDF gerendert
   - Augraphy für Scan-Verfremdungen (Rauschen, Schräglage, Kopierer-Artefakte)
-- **8 Layout-Vorlagen** (DE und AT, unterschiedliche Kopfbereiche und Tabellenstile), dazu die Vorlage `schwierig` nur für den Lerneffekt-Datensatz.
+- **8 Layout-Vorlagen** (DE und AT, unterschiedliche Kopfbereiche und Tabellenstile).
 - **Deterministisch:** Derselbe Seed liefert dieselben Dokumente.
 - **Stammdaten:** 40 Lieferanten und 200 Bestellungen, passend zu den Rechnungen erzeugt und als Seed für den ERP-Mock exportiert.
 - **Datensatz:**
 
 | Merkmal | Wert |
 |---|---|
-| Umfang | 600 Dokumente: 200 Kalibrierungsteil, 400 Testteil |
+| Umfang | 600 Dokumente: 200 Kalibrierungsteil (zum Entwickeln, etwa Prompt und Vergleichsregeln des Bildabgleichs), 400 Testteil (nur zum Messen) |
 | Form | 60 % digitale PDFs, 40 % Scans (je zur Hälfte leicht und stark verfremdet) |
 | Dokumenttyp | 80 % Rechnung, 8 % Gutschrift, 7 % Mahnung, 5 % Sonstiges |
 | Eingebaute Fehlerfälle | ca. 20 % |
@@ -307,17 +294,19 @@ Jede Regel hat eine Kennung, eine Art (**auslesebedingt** oder **fachlich**), di
 
 ### Messung und Dashboard
 
-- **Evaluationslauf:** Er speichert Konfiguration (Pipeline, Modelle, Schwellwerte, Versionen), das Ergebnis pro Dokument und die Kennzahlen. Läufe lassen sich miteinander vergleichen.
-  - Start per `POST /api/laeufe` (Ordner relativ zu `Evaluation:Datenpfad`, Filter `teil`, `form`, Stichprobe `jedes`, Overrides für Pipeline, Modelle und Schwellwerte, `ohneEskalation`, `korrekturen` für das Korrektur-Testset) oder über die Seite `/laeufe`. Jede Datei braucht ihre Ground Truth (`<id>.json`) daneben.
+- **Evaluationslauf:** Er speichert Konfiguration (Auslesemodell, Prüfmodell, Versionen), das Ergebnis pro Dokument und die Kennzahlen. Läufe lassen sich miteinander vergleichen.
+  - Start per `POST /api/laeufe` (Ordner relativ zu `Evaluation:Datenpfad`, Filter `teil`, `form`, Stichprobe `jedes`, Overrides für `modell` und `pruefmodell`, `fastPath`, `korrekturen` für das Korrektur-Testset) oder über die Seite `/laeufe`. Jede Datei braucht ihre Ground Truth (`<id>.json`) daneben.
   - Jeder Lauf ist ein eigener **Mandant** im ERP-Mock (Header `Mandant`): Dubletten- und Buchungsprüfung sehen nur die Buchungen des Laufs, so laufen Läufe unabhängig voneinander und von der Produktion. Der Stichtag der Ground Truth ersetzt das Tagesdatum in den Datumsregeln.
-  - Läufe erscheinen nicht in der Prüfoberfläche; `POST /api/laeufe/{id}/kalibrierung` berechnet auf einem abgeschlossenen Lauf ohne Eskalation den Schwellwert (höchste Automatisierungsquote bei höchstens 1 % falschen Feldern in der Dunkelverarbeitung, bei Gleichstand der höhere Wert).
+  - Läufe erscheinen nicht in der Prüfoberfläche.
 - **Vereinheitlichung vor dem Vergleich:** Beträge als Dezimalzahl, Datum im ISO-Format, IBAN ohne Leerzeichen, Texte ohne Unterschied in Groß- und Kleinschreibung und Leerzeichen, Steuerzeilen nach Steuersatz geordnet, ein Leistungsdatum ohne Ende als eintägiger Zeitraum. Danach muss der Wert exakt übereinstimmen.
 - **Kennzahlen:**
   - **Precision pro Feld:** richtig ausgelesene Felder geteilt durch alle ausgelesenen Felder.
   - **Recall pro Feld:** richtig ausgelesene Felder geteilt durch die Felder, die laut Ground Truth vorhanden sind.
   - **Positionen** werden nach ihrer Reihenfolge zugeordnet und getrennt ausgewiesen.
   - **Automatisierungsquote:** Anteil der Vorgänge in Dunkelverarbeitung.
-  - **Fehlerquote nachher:** Anteil der gebuchten Vorgänge mit mindestens einem falschen Feld, zusätzlich pro Feld. Vergleichswert ist die manuelle Tippfehlerquote von 1 % pro Feld.
+  - **Fehlerquote nachher:** Anteil der gebuchten Vorgänge mit mindestens einem falschen Feld, zusätzlich pro Feld und als Anteil falscher Felder in der Dunkelverarbeitung. **Ziel: höchstens 1 % falsche Felder in der Dunkelverarbeitung**, wie bei manueller Erfassung.
+  - **Bildabgleich:** je kritischem Feld, gegen die Ground Truth: *erkannt* (falsch ausgelesen, nicht bestätigt), *übersehen* (falsch ausgelesen, bestätigt), *Fehlalarm* (richtig ausgelesen, nicht bestätigt). Daraus Erkennungsrate = erkannt / (erkannt + übersehen) und Fehlalarmquote = Fehlalarm / alle richtig ausgelesenen Felder. Gezählt werden nur Vorgänge, die den Bildabgleich durchlaufen haben, also ohne Regelverstoß; Lesefehler in Vorgängen mit Verstoß werden getrennt als „von den Prüfregeln abgefangen“ ausgewiesen.
+  - Alle Kennzahlen zusätzlich getrennt nach Dokumentform (digital, Scan leicht, Scan stark) aus der Ground Truth.
 - **Durchlaufzeit nachher:**
   - Dunkelverarbeitung: gemessen vom Eingang bis zur Buchung.
   - Prüffall: **1 Arbeitstag Liegezeit** (Annahme) plus die gemessene Bearbeitungszeit.
@@ -326,13 +315,13 @@ Jede Regel hat eine Kennung, eine Art (**auslesebedingt** oder **fachlich**), di
   - **Rechenkosten:** GPU-Sekunden × 450 W × 0,30 €/kWh.
   - **Cloud-Vergleich:** gezählte Ein- und Ausgabetokens × Listenpreis eines Cloud-Modells, nur hochgerechnet, nie aufgerufen.
 - **Ausgangslage:** feste Werte aus Studien (siehe Further Notes), jeweils mit Quellenangabe.
-- **Pipeline-Vergleich:** Jede Kombination aus Pipeline (OCR+LLM oder Vision), Dokumentform (digital oder Scan) und Modell (klein oder groß) läuft über den Testteil, der ZUGFeRD-Realitätscheck nur digital. Ausgewiesen werden Feld-Precision und -Recall, Laufzeit und Automatisierungsquote. Damit die GPU nicht stundenlang belegt ist, laufen Einzelmodell-Läufe (`ohneEskalation`) auf Stichproben (`jedes`, rund 80 Dokumente je Lauf); die Dokumentform ergibt sich aus der Ground Truth.
+- **Messung:** Damit die GPU nicht stundenlang belegt ist, laufen Läufe auf Stichproben (`jedes`, rund 80 Dokumente je Lauf). Gemessen wird auf dem Testteil, der ZUGFeRD-Realitätscheck mit `fastPath: false` (wie normale PDFs gelesen, gegen das eingebettete XML verglichen).
 - **Dashboard (Blazor, für das Demo-Publikum):**
   - Vorher-Nachher-Kacheln
   - Precision und Recall pro Feld
-  - Verteilung auf Dunkelverarbeitung, Eskalation und Prüffall
-  - Pipeline-Vergleich
-  - Lerneffekt pro Lieferant
+  - Verteilung auf Dunkelverarbeitung und Prüffall
+  - Bildabgleich: erkannte, übersehene und fälschlich gemeldete Lesefehler
+  - Ergebnisse nach Dokumentform (digital, Scan)
   - Anteil Fast-Path
   - Spannen für die Annahmen
   - US-Werte als „US-Benchmark“ gekennzeichnet
@@ -342,31 +331,32 @@ Jede Regel hat eine Kennung, eine Art (**auslesebedingt** oder **fachlich**), di
 1. **Spike Logprobs:** Liefert Ollama mit Schema-Zwang, Bild und `think: false` Logprobs, die richtige und falsche Feldwerte unterscheiden? Ein, zwei Testrechnungen mit `qwen3.5:4b`, sonst dasselbe mit llama.cpp. Gleichzeitig Laufzeit, VRAM und Bildtokens pro A4-Seite messen. Das Ergebnis legt die Fallback-Stufe fest.
 2. Rechnungsschema (JSON-Schema), Testdatengenerator mit Stammdaten.
 3. ERP-Mock mit Adapter-Schnittstelle.
-4. Python-Extraktionsdienst (beide Pipelines).
+4. Python-Extraktionsdienst.
 5. Kern: Eingang, Vorgangssteuerung, Prüfregeln, Stammdatenabgleich, Routing, Buchung, Aspire-AppHost.
 6. E-Rechnungs-Fast-Path.
 7. Prüfoberfläche.
 8. Lernschleife.
-9. Evaluationslauf, Kalibrierung der Schwellwerte, Dashboard, Pipeline-Vergleich.
+9. Evaluationslauf, Dashboard.
+10. Umbau auf Bildabgleich (ADR 0003): Spike Prüfmodell, ein Auslese-Weg, `/abgleichen`, Routing im Kern, Prüfoberfläche und Kennzahlen, Messung.
 
 ## Testing Decisions
 
 - **Ein guter Test prüft äußeres Verhalten an einer Teststelle**, nicht die Implementierung. Er reicht ein Dokument ein und prüft, wo der Vorgang landet und was gebucht wurde. Ob eine bestimmte Regelklasse aufgerufen wurde, prüft er nicht. Interne Umbauten dürfen keine Tests brechen.
 - **Teststelle 1: Vorgangs-Schnittstelle des .NET-Kerns.** Ein Dokument geht rein, am Ende steht der Zustand (`Gebucht`, `Prüffall` mit Gründen, `Abgelehnt`) und die Buchung im ERP-Mock. Der Python-Dienst wird durch eine **Attrappe an seiner HTTP-Schnittstelle** ersetzt, die vorgegebene Extraktionsergebnisse liefert. Echte Bestandteile sind SQL Server (Container), ERP-Mock, Regeln, Routing und Fast-Path. Diese Tests decken ab:
   - jede Prüfregel in beide Richtungen
-  - Routing: Dunkelverarbeitung, Eskalation, Prüffall, fachlich gegen auslesebedingt
+  - Routing: Dunkelverarbeitung nur bei vollständig bestätigtem Bildabgleich, Prüffall bei unbestätigtem Feld, fachlich gegen auslesebedingt
   - Mahnung und Sonstiges
   - Dublette per Hash und fachliche Dublette
   - Idempotenz bei wiederholter Buchung und 409-Konflikt
   - Wiederholung nach simulierten ERP-Fehlern
   - Freigeben, Korrigieren und Ablehnen über dieselbe Schnittstelle, die die Prüfoberfläche nutzt
-  - Few-Shot-Auswahl, sichtbar in den Anfragen an die Attrappe
+  - welche Werte an den Bildabgleich gehen, sichtbar in den Anfragen an die Attrappe
   - Fast-Path mit Dateien aus KoSIT-Testsuite und ZUGFeRD/corpus, auch mit ungültigen Dateien
 - **Teststelle 2: HTTP-Schnittstelle des Python-Extraktionsdienstes.** Das Modell wird durch eine **Attrappe der OpenAI-kompatiblen API** ersetzt. Docling läuft echt auf einigen wenigen festen Generator-Dokumenten. Geprüft werden:
   - die Form der Antwort gegen das JSON-Schema
-  - beide Pipelines
-  - Koordinaten im OCR-Pfad
-  - Weitergabe der Few-Shot-Beispiele
+  - Auslesen aus Docling-Text für digitale PDFs und Scans
+  - Fundstellen
+  - Bildabgleich: Schreibweisen der Werte, Antwort je Wert, Auswertung der Antwort des Prüfmodells (Attrappe)
   - Berechnung der Feld-Wahrscheinlichkeit aus den Logprobs
   - Fehlerverhalten
 - **Modellqualität wird nicht in Tests gemessen**, sondern im **Evaluationslauf** gegen die Ground Truth. Das ist eine Messung, kein Bestanden/Nicht-bestanden-Test.
@@ -451,7 +441,8 @@ Vorbehalte:
 
 - Laut arXiv 2509.04469 schneidet der Vision-Pfad bei Scans 28–40 Punkte besser ab. Bei sauberen PDFs und kleinen Modellen gewinnt dagegen der Docling-Pfad deutlich: Gemma 3 4B erreicht 84,6 % über Docling und 45,7 % nativ.
 - Laut arXiv 2608.18289 erreicht die beste OCR+LLM-Pipeline mit offenen Modellen das Niveau der besten Vision-Modelle.
-- Das stützt die Voreinstellung `auto`.
+- **Risiko für Scans:** Laut der ersten Studie verliert ein Docling-Pfad auf Scans deutlich gegen Vision. Seit ADR 0003 liest das Auslesemodell auch Scans über Docling-OCR; ob das reicht, zeigt die Messung getrennt nach Dokumentform.
+- Das stützte die frühere Voreinstellung `auto`. Seit ADR 0003 liest das Auslesemodell immer Docling-Text; das Bild prüft ein zweites Modell.
 
 ### Verworfene Alternativen
 
@@ -465,7 +456,9 @@ Vorbehalte:
 ### Offene Risiken
 
 - ~~Ob Ollama Logprobs vor oder nach der Schema-Maske liefert~~: geklärt, vor der Maske ([Spike](spike-logprobs.md)).
-- Geschwindigkeiten und VRAM-Bedarf sind geschätzt, nicht gemessen. Gemessen pro einseitiger Rechnung im Vision-Pfad: kleines Modell 7 s, großes 12 s, Ladezeit beim Wechsel 6 bzw. 10 s ([Spike](spike-logprobs.md)). Docling: geschätzt einige Seiten pro Sekunde. Beim Paar `4b → 27b` passen nicht beide Modelle gleichzeitig in 24 GB. Ladezeiten werden deshalb in der Messung getrennt ausgewiesen, oder Eskalationen werden gesammelt abgearbeitet.
+- Gemessen: `qwen3.6:27b` liest eine Rechnung in rund 11 s. Laufzeit und Grafikspeicher von DeepSeek-OCR neben 27b sind noch nicht gemessen (Spike zum Prüfmodell).
+- **DeepSeek-OCR in Ollama:** Ob Grounding (Wert suchen, Rechteck zurück) über Ollama so funktioniert wie im Original beschrieben, ist ungeprüft. Ausweichen ließe sich auf GutenOCR oder Florence-2 im Python-Dienst (transformers).
+- **Zustimmung des Prüfmodells:** Bekommt es den Wert vorgegeben, kann es eine ähnlich aussehende Stelle „finden“. Abgefangen durch das Abschreiben und den Vergleich im Kern; wie oft es trotzdem durchgeht, misst der Evaluationslauf (übersehene Fehler).
 - Die Modell-Benchmarks stammen von den Herstellern, Belege für deutsche Rechnungen gibt es nicht. Genau das misst der Evaluationslauf.
 - Tesseract kann auf Scans ohne Vorverarbeitung schwanken. RapidOCR ist eine GPU-Alternative, die Erkennung deutscher Umlaute ist ungetestet.
 - Docling und Aspire ändern sich schnell. Versionen pinnen.

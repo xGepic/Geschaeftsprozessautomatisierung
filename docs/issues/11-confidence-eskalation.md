@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 (Spike: Logprobs), 06 (Fachliche Prüfregeln und Stammdatenabgleich), 07 (Auslesebedingte Prüfregeln)
 
-**Status:** done
+**Status:** ersetzt durch 25 (Bildabgleich statt Confidence und Eskalation, ADR 0003)
 
 - [x] Die Feld-Confidence ist die Modell-Wahrscheinlichkeit. Scheitert die Formatprüfung, wird sie auf 0 gesetzt. Felder, die von einer verletzten Regel betroffen sind, werden markiert.
 - [x] Die Vorgangs-Confidence ist der kleinste Wert unter den kritischen Feldern

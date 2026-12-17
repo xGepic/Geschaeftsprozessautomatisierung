@@ -17,7 +17,7 @@ Eine Eingangsrechnung, die ihre Daten maschinenlesbar in einem strukturierten Fo
 _Avoid_: PDF-Rechnung, digitale Rechnung
 
 **Fast-Path**:
-Der Weg einer E-Rechnung durch den Kern: ohne Modell direkt aus dem XML gelesen, mit Confidence 1 und denselben Prüfregeln.
+Der Weg einer E-Rechnung durch den Kern: ohne Modell direkt aus dem XML gelesen, ohne Bildabgleich, mit denselben Prüfregeln.
 _Avoid_: Schnellweg, XML-Import
 
 **Formatfehler**:
@@ -35,7 +35,7 @@ Ein Vorgang, der ohne menschliches Eingreifen bis zur Buchung durchläuft.
 _Avoid_: Autopilot, Straight-Through
 
 **Prüffall**:
-Ein Vorgang, der wegen Unsicherheit oder verletzter Regeln einem Sachbearbeiter zur Prüfung vorgelegt wird.
+Ein Vorgang, der wegen eines unbestätigten kritischen Feldes oder verletzter Regeln einem Sachbearbeiter zur Prüfung vorgelegt wird.
 _Avoid_: Ausnahme, Fehlerfall, Klärfall
 
 **Eingebauter Fehlerfall**:
@@ -59,11 +59,11 @@ Der Vergleich einer Eingangsrechnung mit der referenzierten Bestellung nach Lief
 _Avoid_: PO-Matching, 3-Way-Match
 
 **Kritisches Feld**:
-Ein Feld, dessen Fehler eine falsche Buchung oder Zahlung verursacht: Lieferant, USt-IdNr., Rechnungsnummer, Rechnungsdatum, Beträge, IBAN, Bestellnummer.
+Ein Feld, dessen Fehler eine falsche Buchung oder Zahlung verursacht: Lieferantenname, USt-IdNr., Rechnungsnummer, Rechnungsdatum, Bruttobetrag, Netto- und Steuerbetrag je Steuersatz, IBAN, Bestellnummer.
 _Avoid_: Pflichtfeld (das ist die gesetzliche Pflichtangabe)
 
 **Fundstelle**:
-Die Stelle auf dem Original, an der ein ausgelesenes Feld steht: Seite und Rechteck. Nur im OCR-Pfad bekannt.
+Die Stelle auf dem Original, an der ein ausgelesenes Feld steht: Seite und Rechteck. Bekannt aus dem Docling-Text oder aus dem Bildabgleich.
 _Avoid_: Bounding Box, Koordinaten (als Begriff)
 
 **Auslesebedingter Verstoß**:
@@ -74,12 +74,16 @@ _Avoid_: Extraktionsfehler
 Eine Regelverletzung, die auch bei korrektem Auslesen besteht (unbekannter Lieferant, Bestellabweichung, Dublette, abweichende IBAN).
 _Avoid_: Geschäftsfehler
 
-**Eskalation**:
-Das erneute Auslesen eines Vorgangs mit dem größeren Modell wegen Unsicherheit oder eines auslesebedingten Verstoßes.
-_Avoid_: Retry, Fallback
+**Bildabgleich**:
+Die Kontrolle des Ausgelesenen am Original: Das Prüfmodell sucht den Wert jedes kritischen Feldes im Seitenbild und schreibt ab, was dort steht; der Kern vergleicht nach festen Regeln. Ein Feld ist dann **bestätigt** oder nicht.
+_Avoid_: Validierung, Verifikation, Confidence
+
+**Prüfmodell**:
+Das kleine Dokumentmodell, das im Bildabgleich Werte im Seitenbild sucht und abschreibt. Es entscheidet nicht, ob ein Feld bestätigt ist.
+_Avoid_: Decision-Modell, Validator
 
 **Korrektur**:
-Die vom Sachbearbeiter berichtigte Belegung der Felder eines Prüffalls; sie wird zu Ground Truth und Beispiel.
+Die vom Sachbearbeiter berichtigte Belegung der Felder eines Prüffalls; sie wird zu Ground Truth im Korrektur-Testset.
 _Avoid_: Feedback, Label
 
 ## Messung

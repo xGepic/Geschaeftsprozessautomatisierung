@@ -4,7 +4,7 @@
 
 **Blocked by:** 03 (Durchstich: Upload bis Buchung)
 
-**Status:** done
+**Status:** done; Vision-Pfad und Pipeline-Wahl entfernt mit 23 (ADR 0003), der OCR-Pfad ist der einzige Weg
 
 - [x] Docling (Version festgelegt) mit Tabellenstruktur in TableFormer `ACCURATE` und Tesseract CLI `deu` aus `tessdata_best`. Das Layout-Modell läuft auf CUDA.
 - [x] Bei digitalen PDFs wird die Textschicht genutzt, nur Scans und Bildbereiche gehen in die OCR

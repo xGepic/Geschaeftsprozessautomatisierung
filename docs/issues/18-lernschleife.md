@@ -4,7 +4,7 @@
 
 **Blocked by:** 13 (Prüfoberfläche: Korrigieren und Markieren)
 
-**Status:** done
+**Status:** done; Few-Shot entfernt mit 23 (ADR 0003), Speichern der Korrekturen und Korrektur-Testset bleiben
 
 - [x] Jede Korrektur ist mit Vorgang, Lieferant, ursprünglichen und korrigierten Werten, Pipeline und Modell abfragbar
 - [x] Korrigierte Vorgänge lassen sich als Korrektur-Testset in einem Evaluationslauf verwenden. Die korrigierten Werte gelten dort als Ground Truth.

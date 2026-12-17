@@ -4,7 +4,7 @@
 
 **Blocked by:** 05 (Scans, Datensatz und ZUGFeRD-Realitätscheck), 10 (OCR-Pfad und Pipeline-Wahl), 19 (Dashboard: Vorher-Nachher)
 
-**Status:** in-progress (Code und Dashboard-Abschnitt fertig, Messläufe stehen aus)
+**Status:** ersetzt durch 27 (es gibt nur noch einen Weg, ADR 0003)
 
 - [ ] Läufe über den Testteil für jede Kombination aus Pipeline (`ocr` oder `vision`), Dokumentform (digital oder Scan) und Modell (klein oder groß)
 - [ ] Der ZUGFeRD-Realitätscheck läuft über beide Pipelines und beide Modelle. Das eingebettete XML wird dabei ignoriert, die Dateien werden wie normale PDFs ausgelesen.
