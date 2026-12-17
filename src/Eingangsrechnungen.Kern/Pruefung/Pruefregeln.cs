@@ -53,8 +53,8 @@ public sealed class FachlichePruefung(IZielsystem zielsystem)
 {
     private static readonly CultureInfo Deutsch = CultureInfo.GetCultureInfo("de-DE");
 
-    /// <param name="idempotenzKey">Key der Buchung dieses Vorgangs; die eigene Buchung ist keine Dublette.</param>
-    public async Task<List<Verstoss>> PruefenAsync(JsonObject rechnung, string idempotenzKey, string? mandant, CancellationToken ct)
+    /// <param name="kontext">Idempotenz-Key (die eigene Buchung ist keine Dublette) und Mandant der Buchungsabfrage.</param>
+    public async Task<List<Verstoss>> PruefenAsync(JsonObject rechnung, Pruefkontext kontext, CancellationToken ct)
     {
         var kopf = rechnung["kopfdaten"];
         var name = Text(kopf?["lieferant"]?["name"]);
@@ -78,20 +78,20 @@ public sealed class FachlichePruefung(IZielsystem zielsystem)
                  && Bestellabgleich(bestellnummer, netto, lieferant, await zielsystem.BestellungenAsync(ct)) is { } meldung)
             verstoesse.Add(Regeln.Bestellabweichung.Verletzt(meldung));
         // Das Zielsystem vergleicht den Lieferantennamen wie Gleich (ohne Leerraum und Groß-/Kleinschreibung).
-        if (Text(kopf?["rechnungsnummer"]) is { } nummer && await zielsystem.IstGebuchtAsync(name!, nummer, idempotenzKey, mandant, ct))
+        if (Text(kopf?["rechnungsnummer"]) is { } nummer && await zielsystem.IstGebuchtAsync(name!, nummer, kontext.IdempotenzKey, kontext.Mandant, ct))
             verstoesse.Add(Regeln.Dublette.Verletzt(
                 $"Die Rechnungsnummer {nummer} von {lieferant.Name} ist im Zielsystem bereits gebucht."));
         return verstoesse;
     }
 
     /// <summary>Eine Mahnung wird nie gebucht; der Grund sagt, ob die gemahnte Rechnung (Lieferant plus Rechnungsnummer) schon gebucht ist.</summary>
-    public async Task<Verstoss> MahnungPruefenAsync(JsonObject mahnung, string? mandant, CancellationToken ct)
+    public async Task<Verstoss> MahnungPruefenAsync(JsonObject mahnung, Pruefkontext kontext, CancellationToken ct)
     {
         var kopf = mahnung["kopfdaten"];
         if (Text(kopf?["lieferant"]?["name"]) is not { } name || Text(kopf?["rechnungsnummer"]) is not { } nummer)
             return Regeln.Mahnung.Verletzt(
                 "Mahnung: Ob die gemahnte Rechnung gebucht ist, lässt sich nicht feststellen, weil Lieferant oder Rechnungsnummer fehlen.");
-        return await zielsystem.IstGebuchtAsync(name, nummer, idempotenzKey: null, mandant, ct)
+        return await zielsystem.IstGebuchtAsync(name, nummer, idempotenzKey: null, kontext.Mandant, ct)
             ? Regeln.Mahnung.Verletzt($"Mahnung zur Rechnung {nummer} von {name}: Die gemahnte Rechnung ist bereits gebucht. Zahlungsstand klären, nicht erneut buchen.")
             : Regeln.Mahnung.Verletzt($"Mahnung zur Rechnung {nummer} von {name}: Die gemahnte Rechnung ist nicht gebucht. Klären, ob sie eingegangen ist.");
     }

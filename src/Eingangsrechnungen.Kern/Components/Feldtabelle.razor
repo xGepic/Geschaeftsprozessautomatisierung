@@ -1,4 +1,3 @@
-@using System.Globalization
 @using Eingangsrechnungen.Kern.Evaluation
 
 @* Precision und Recall je Feld; mit Vergleich zwei Spaltenpaare (Lauf A und B). *@
@@ -39,8 +38,7 @@
 
 @code {
     [Parameter, EditorRequired] public string Titel { get; set; } = "";
-    [Parameter, EditorRequired] public IReadOnlyDictionary<string, Feldwert> Felder { get; set; } = new Dictionary<string, Feldwert>();
-    [Parameter] public IReadOnlyDictionary<string, Feldwert>? Vergleich { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyDictionary<string, Feldbilanz> Felder { get; set; } = new Dictionary<string, Feldbilanz>();
+    [Parameter] public IReadOnlyDictionary<string, Feldbilanz>? Vergleich { get; set; }
 
-    private static string Prozent(double? anteil) => anteil is { } a ? (a * 100).ToString("0.#", CultureInfo.GetCultureInfo("de-DE")) + " %" : "–";
 }

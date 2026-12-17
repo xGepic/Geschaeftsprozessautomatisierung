@@ -1,5 +1,4 @@
 @page "/dashboard"
-@using System.Globalization
 @using Eingangsrechnungen.Kern.Evaluation
 @using Eingangsrechnungen.Kern.Vorgaenge
 @inject Laeufe LaeufeDienst
@@ -34,7 +33,7 @@
 @{ var k = lauf.Kennzahlen; }
 @if (!k.Abgeschlossen)
 {
-    <p role="status">Der Lauf ist noch nicht abgeschlossen: @k.Verteilung["offen"] von @k.Dokumente Dokumenten offen.</p>
+    <p role="status">Der Lauf ist noch nicht abgeschlossen: @k.Verteilung.Offen von @k.Dokumente Dokumenten offen.</p>
 }
 
 <section aria-labelledby="kacheln-titel">
@@ -42,7 +41,7 @@
     <div class="kacheln">
         <article class="kachel">
             <h3>Durchlaufzeit</h3>
-            <p class="vorher">Vorher <strong>8 Tage</strong> <span class="spanne">(3–11 Tage)</span> <span class="marke">US-Benchmark</span></p>
+            <p class="vorher">Vorher <strong>@Zahl(VorherNachher.DurchlaufzeitVorherTage.Wert) Tage</strong> <span class="spanne">(@Bereich(VorherNachher.DurchlaufzeitVorherTage) Tage)</span> <span class="marke">US-Benchmark</span></p>
             <p class="nachher">Nachher
                 @if (nachher.DurchlaufzeitTage is { } d)
                 {
@@ -53,11 +52,11 @@
                     <strong>–</strong> <span class="spanne">(Prüfminuten noch nicht gemessen)</span>
                 }
             </p>
-            <p class="hinweis">Dunkelverarbeitung gemessen (Ø @Sekunden(k.Messung.DurchlaufzeitDunkelS)); Prüffälle: Annahme 1 Arbeitstag Liegezeit (0,5–3) plus gemessene Bearbeitungszeit.</p>
+            <p class="hinweis">Dunkelverarbeitung gemessen (Ø @Sekunden(k.Messung.DurchlaufzeitDunkelS)); Prüffälle: Annahme @Zahl(VorherNachher.LiegezeitTage.Wert) Arbeitstag Liegezeit (@Bereich(VorherNachher.LiegezeitTage)) plus gemessene Bearbeitungszeit.</p>
         </article>
         <article class="kachel">
             <h3>Kosten pro Vorgang</h3>
-            <p class="vorher">Vorher <strong>7,50 €</strong> <span class="spanne">(4,50–15 €)</span></p>
+            <p class="vorher">Vorher <strong>@Euro(VorherNachher.PersonalkostenVorher.Wert)</strong> <span class="spanne">(@EuroSpanne(VorherNachher.PersonalkostenVorher.Von!.Value, VorherNachher.PersonalkostenVorher.Bis!.Value))</span></p>
             <p class="nachher">Nachher
                 @if (nachher.Personalkosten is { } p)
                 {
@@ -70,16 +69,16 @@
             </p>
             <dl class="hinweis">
                 <dt>Personal</dt>
-                <dd>@(nachher.Personalkosten is { } pk ? $"{Euro(pk.Wert)} ({EuroSpanne(pk.Von!.Value, pk.Bis!.Value)})" : "–"): @Prozent(nachher.Prueffallanteil) Prüffälle × Prüfminuten × 45 €/h (40–60 €/h)</dd>
+                <dd>@(nachher.Personalkosten is { } pk ? $"{Euro(pk.Wert)} ({EuroSpanne(pk.Von!.Value, pk.Bis!.Value)})" : "–"): @Prozent(nachher.Prueffallanteil) Prüffälle × Prüfminuten × @Zahl(VorherNachher.Stundensatz.Wert) €/h (@Bereich(VorherNachher.Stundensatz) €/h)</dd>
                 <dt>Rechenkosten lokal</dt>
-                <dd>@Klein(nachher.Rechenkosten, "€"): GPU-Sekunden × 450 W × 0,30 €/kWh</dd>
+                <dd>@Klein(nachher.Rechenkosten, "€"): GPU-Sekunden × @Zahl(VorherNachher.GpuWatt) W × @VorherNachher.StromEuroJeKwh.ToString("0.00", Deutsch) €/kWh</dd>
                 <dt>Cloud-Vergleich</dt>
                 <dd>@Klein(nachher.CloudUsd, "$"): dieselben Tokens über @VorherNachher.CloudModell (@VorherNachher.CloudPreisStand), hochgerechnet, nie aufgerufen</dd>
             </dl>
         </article>
         <article class="kachel">
             <h3>Fehlerquote</h3>
-            <p class="vorher">Vorher <strong>1 %</strong> der Felder <span class="spanne">(0,5–2 %)</span></p>
+            <p class="vorher">Vorher <strong>@Prozent(VorherNachher.FehlerquoteVorher.Wert)</strong> der Felder <span class="spanne">(@Prozent(VorherNachher.FehlerquoteVorher.Von)–@Prozent(VorherNachher.FehlerquoteVorher.Bis))</span></p>
             <p class="nachher">Nachher <strong>@Prozent(k.Fehlerquote.Felder)</strong> der Felder in der Dunkelverarbeitung</p>
             <p class="hinweis">@Prozent(k.Fehlerquote.Vorgaenge) der @k.Fehlerquote.Gebucht dunkel gebuchten Vorgänge haben mindestens ein falsches Feld.</p>
             @if (k.Fehlerquote.ProFeld.Where(f => f.Value > 0).ToList() is { Count: > 0 } falsch)
@@ -99,7 +98,7 @@
 <section aria-labelledby="annahmen-titel">
     <h2 id="annahmen-titel">Annahmen und Spannen</h2>
     <ul>
-        <li>Stundensatz 45 €/h, Spanne 40–60 €/h.</li>
+        <li>Stundensatz @Zahl(VorherNachher.Stundensatz.Wert) €/h, Spanne @Bereich(VorherNachher.Stundensatz) €/h.</li>
         <li>Prüfminuten:
             @if (nachher.Pruefminuten is { } m)
             {
@@ -111,7 +110,7 @@
             }
             Grundlage sind rund 30 Prüffälle, die der Entwickler selbst bearbeitet hat, nicht der Arbeitsalltag einer Buchhaltung.
         </li>
-        <li>Liegezeit eines Prüffalls 1 Arbeitstag (Annahme), Spanne 0,5–3 Tage.</li>
+        <li>Liegezeit eines Prüffalls @Zahl(VorherNachher.LiegezeitTage.Wert) Arbeitstag (Annahme), Spanne @Bereich(VorherNachher.LiegezeitTage) Tage.</li>
     </ul>
 </section>
 
@@ -120,9 +119,9 @@
     <table>
         <thead><tr><th scope="col">Weg</th><th scope="col">Vorgänge</th><th scope="col">Anteil</th></tr></thead>
         <tbody>
-            @foreach (var (name, schluessel) in Wege)
+            @foreach (var (name, anzahl) in Wege)
             {
-                <tr><td>@name</td><td>@k.Verteilung[schluessel]</td><td>@Prozent(k.Dokumente == 0 ? null : (double)k.Verteilung[schluessel] / k.Dokumente)</td></tr>
+                <tr><td>@name</td><td>@anzahl(k.Verteilung)</td><td>@Prozent(k.Dokumente == 0 ? null : (double)anzahl(k.Verteilung) / k.Dokumente)</td></tr>
             }
         </tbody>
     </table>
@@ -209,11 +208,10 @@
 @code {
     [SupplyParameterFromQuery(Name = "lauf")] public Guid? LaufId { get; set; }
 
-    private static readonly CultureInfo Deutsch = CultureInfo.GetCultureInfo("de-DE");
-    private static readonly (string, string)[] Wege =
+    private static readonly (string, Func<Verteilung, int>)[] Wege =
     [
-        ("Dunkelverarbeitung", "dunkelverarbeitung"), ("Dunkelverarbeitung nach Eskalation", "nachEskalation"),
-        ("Prüffall", "prueffall"), ("Fehlgeschlagen", "fehlgeschlagen"), ("Noch offen", "offen"),
+        ("Dunkelverarbeitung", v => v.Dunkelverarbeitung), ("Dunkelverarbeitung nach Eskalation", v => v.NachEskalation),
+        ("Prüffall", v => v.Prueffall), ("Fehlgeschlagen", v => v.Fehlgeschlagen), ("Noch offen", v => v.Offen),
     ];
 
     private List<Evaluationslauf> _laeufe = [];
@@ -228,6 +226,7 @@
     {
         _laeufe = await LaeufeDienst.ListeAsync(CancellationToken.None);
         var geladen = new List<(Evaluationslauf Lauf, Kennzahlen Kennzahlen, List<Dokumentergebnis> Dokumente)>();
+        // shortcut: lädt jeden Lauf mit allen Vorgängen und Ereignissen; bei vielen großen Läufen Kennzahlen beim Abschluss speichern.
         foreach (var l in _laeufe)
             if (await LaeufeDienst.LadenAsync(l.Id, CancellationToken.None) is { } g) geladen.Add(g);
         // Standard: der jüngste abgeschlossene Lauf mit Eskalation, also wie im Betrieb.
@@ -242,7 +241,7 @@
                         && g.Lauf.Quelle != Evaluationslauf.KorrekturTestset)
             .SelectMany(g => g.Dokumente.GroupBy(d => Form(d.Form)).Select(f => new Vergleichszeile(
                 g.Lauf.Einstellungen().Pipeline, g.Lauf.Einstellungen().KleinesModell, f.Key,
-                f.Aggregate(Feldbilanz.Leer, (a, d) => a.Plus(d.Felder)), f.Average(d => d.LaufzeitS), (double)f.Count(d => d.Dunkel) / f.Count())))
+                Feldbilanz.Summe(f.Select(d => d.Felder)), f.Average(d => d.LaufzeitS), (double)f.Count(d => d.Dunkel) / f.Count())))
             .OrderBy(z => z.Form).ThenBy(z => z.Pipeline).ThenBy(z => z.Modell)];
         _lerneffekte = [.. geladen.Where(g => g.Kennzahlen.Lerneffekt.Lieferanten.Count > 0).Select(g => (g.Lauf.Bezeichnung, g.Kennzahlen.Lerneffekt))];
     }
@@ -257,7 +256,6 @@
     private static RenderFragment Bilanzzellen(Feldbilanz b) =>
         @<text><td>@b.Dokumente</td><td>@Prozent(b.Precision)</td><td>@Prozent(b.Recall)</td></text>;
 
-    private static string Prozent(double? anteil) => anteil is { } a ? (a * 100).ToString("0.#", Deutsch) + " %" : "–";
     private static string Euro(double wert) => wert.ToString("N2", Deutsch) + " €";
     private static string EuroSpanne(double von, double bis) => von.ToString("N2", Deutsch) + "–" + bis.ToString("N2", Deutsch) + " €";
     private static string Klein(double wert, string einheit) => wert.ToString("N4", Deutsch) + " " + einheit;

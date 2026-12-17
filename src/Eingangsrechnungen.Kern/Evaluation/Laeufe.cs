@@ -34,7 +34,7 @@ public sealed class Laeufe(KernDb db, VorgangService vorgaenge, Originale origin
     {
         var ergebnis = new List<(Vorgang, bool)>();
         foreach (var datei in Dateien(ordner))
-            ergebnis.Add(await vorgaenge.EinreichenAsync(Path.GetFileName(datei), Inhaltstypen[Path.GetExtension(datei)], await File.ReadAllBytesAsync(datei, ct), ct));
+            ergebnis.Add(await vorgaenge.EinreichenAsync(Path.GetFileName(datei), Inhaltstypen[Path.GetExtension(datei)], await File.ReadAllBytesAsync(datei, ct), null, ct));
         return ergebnis;
     }
 
@@ -62,14 +62,13 @@ public sealed class Laeufe(KernDb db, VorgangService vorgaenge, Originale origin
             Stichtag = (string?)dokumente[0].Wahrheit["stichtag"] is { } stichtag ? DateOnly.Parse(stichtag, System.Globalization.CultureInfo.InvariantCulture) : null,
             FastPath = anfrage.FastPath,
         };
-        if (!Einstellungen.Pipelines.Contains(einstellungen.Pipeline))
-            throw new ArgumentException($"Pipeline muss auto, ocr oder vision sein, nicht „{einstellungen.Pipeline}“.");
+        if (einstellungen.Pipelinefehler is { } fehler) throw new ArgumentException(fehler);
         foreach (var modell in new[] { einstellungen.KleinesModell, einstellungen.GrossesModell }.OfType<string>())
             if (!einstellungen.Schwellwerte.ContainsKey(modell)) throw new ArgumentException($"Für das Modell {modell} fehlt ein Schwellwert.");
 
         var lauf = new Evaluationslauf
         {
-            Bezeichnung = anfrage.Bezeichnung ?? $"{einstellungen.Pipeline}, {einstellungen.KleinesModell} → {einstellungen.GrossesModell ?? "keine Eskalation"}",
+            Bezeichnung = anfrage.Bezeichnung ?? einstellungen.Beschreibung,
             Quelle = anfrage.Korrekturen ? Evaluationslauf.KorrekturTestset : anfrage.Ordner!,
             Teil = anfrage.Teil, Form = anfrage.Form,
             KernVersion = typeof(Laeufe).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unbekannt",
@@ -98,7 +97,7 @@ public sealed class Laeufe(KernDb db, VorgangService vorgaenge, Originale origin
     {
         foreach (var (id, name, inhaltstyp, inhalt, wahrheit) in dokumente)
         {
-            var (vorgang, _) = await vorgaenge.EinreichenAsync(name, inhaltstyp, await inhalt(), ct, lauf.Id);
+            var (vorgang, _) = await vorgaenge.EinreichenAsync(name, inhaltstyp, await inhalt(), lauf.Id, ct);
             lauf.Dokumente.Add(new Laufdokument { VorgangId = vorgang.Id, DokumentId = id, GroundTruth = wahrheit.ToJsonString() });
         }
         await db.SaveChangesAsync(ct);

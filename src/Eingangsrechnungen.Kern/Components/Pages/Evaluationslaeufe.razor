@@ -1,6 +1,5 @@
 @page "/laeufe"
 @rendermode InteractiveServer
-@using System.Globalization
 @using Eingangsrechnungen.Kern.Evaluation
 @inject IServiceScopeFactory Scopes
 
@@ -63,7 +62,7 @@
                         <td>@lauf.GestartetAm.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
                         <td>@lauf.Bezeichnung</td>
                         <td>@lauf.Quelle @lauf.Teil @lauf.Form</td>
-                        <td>@k.Dokumente @(k.Abgeschlossen ? "" : $"({k.Verteilung["offen"]} offen)")</td>
+                        <td>@k.Dokumente @(k.Abgeschlossen ? "" : $"({k.Verteilung.Offen} offen)")</td>
                         <td>@Prozent(k.Automatisierungsquote)</td>
                         <td>@Prozent(k.Fehlerquote.Felder)</td>
                         <td>@Kalibriert(lauf)</td>
@@ -108,7 +107,6 @@
 }
 
 @code {
-    private static readonly CultureInfo Deutsch = CultureInfo.GetCultureInfo("de-DE");
     private List<(Evaluationslauf Lauf, Kennzahlen Kennzahlen)> _laeufe = [];
     private Formular _anfrage = new();
     private string? _ordner, _meldung;
@@ -125,12 +123,12 @@
 
     private static readonly (string, Func<Evaluationslauf, Kennzahlen, string>)[] Zeilen =
     [
-        ("Konfiguration", (l, _) => $"{Wert(l.Einstellungen().Pipeline)}, {l.Einstellungen().KleinesModell} → {l.Einstellungen().GrossesModell ?? "keine Eskalation"}"),
+        ("Konfiguration", (l, _) => l.Einstellungen().Beschreibung),
         ("Dokumente", (_, k) => k.Dokumente.ToString(Deutsch)),
         ("Automatisierungsquote", (_, k) => Prozent(k.Automatisierungsquote)),
         ("Eskalationsquote", (_, k) => Prozent(k.Eskalationsquote)),
         ("Fast-Path", (_, k) => Prozent(k.FastPathAnteil)),
-        ("Prüffälle", (_, k) => k.Verteilung["prueffall"].ToString(Deutsch)),
+        ("Prüffälle", (_, k) => k.Verteilung.Prueffall.ToString(Deutsch)),
         ("Fehlerquote nachher: Vorgänge", (_, k) => Prozent(k.Fehlerquote.Vorgaenge)),
         ("Fehlerquote nachher: Felder", (_, k) => Prozent(k.Fehlerquote.Felder)),
         ("Ergebnis wie erwartet", (_, k) => Prozent(k.ErgebnisRichtig)),
@@ -149,6 +147,7 @@
         await using var scope = Scopes.CreateAsyncScope();
         var laeufe = scope.ServiceProvider.GetRequiredService<Laeufe>();
         _laeufe = [];
+        // shortcut: lädt jeden Lauf mit allen Vorgängen und Ereignissen; bei vielen großen Läufen Kennzahlen beim Abschluss speichern.
         foreach (var lauf in await laeufe.ListeAsync(CancellationToken.None))
             if (await laeufe.LadenAsync(lauf.Id, CancellationToken.None) is { } geladen)
                 _laeufe.Add((geladen.Lauf, geladen.Kennzahlen));
@@ -211,5 +210,4 @@
         lauf.Kalibrierung is { } k && System.Text.Json.Nodes.JsonNode.Parse(k)?["schwellwert"] is { } s ? ((double)s).ToString("0.0000", Deutsch) : "";
 
     private static string? Wert(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
-    private static string Prozent(double? anteil) => anteil is { } a ? (a * 100).ToString("0.#", Deutsch) + " %" : "–";
 }

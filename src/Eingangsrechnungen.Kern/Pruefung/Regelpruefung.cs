@@ -9,10 +9,10 @@ public sealed class Regelpruefung(AuslesebedingtePruefung auslesebedingt, Fachli
     public async Task<List<Verstoss>> PruefenAsync(JsonObject rechnung, Pruefkontext kontext, CancellationToken ct) =>
         (string?)rechnung["dokumenttyp"] switch
         {
-            "Mahnung" => [await fachlich.MahnungPruefenAsync(rechnung, kontext.Mandant, ct)],
+            "Mahnung" => [await fachlich.MahnungPruefenAsync(rechnung, kontext, ct)],
             "Sonstiges" => [Regeln.KeinRechnungsdokument.Verletzt("Sonstiges: kein Rechnungsdokument (z. B. Lieferschein oder Werbung). Aussortieren.")],
             _ => [.. auslesebedingt.Pruefen(rechnung, kontext.FastPath, kontext.Stichtag),
-                  .. await fachlich.PruefenAsync(rechnung, kontext.IdempotenzKey, kontext.Mandant, ct)],
+                  .. await fachlich.PruefenAsync(rechnung, kontext, ct)],
         };
 }
 

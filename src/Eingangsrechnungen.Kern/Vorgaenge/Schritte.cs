@@ -139,8 +139,7 @@ public sealed class Schritte(
     private async Task<string> ExtrahierenAsync(Vorgang vorgang, Einstellungen einstellungen, string modell, IReadOnlyList<Beispiel> beispiele, CancellationToken ct)
     {
         var pipeline = einstellungen.Pipeline;
-        if (!Einstellungen.Pipelines.Contains(pipeline))
-            throw new InvalidOperationException($"Extraktion:Pipeline muss auto, ocr oder vision sein, nicht „{pipeline}“.");
+        if (einstellungen.Pipelinefehler is { } fehler) throw new InvalidOperationException($"Extraktion: {fehler}");
         var original = await originale.LesenAsync(vorgang.Hash, ct);
         var antwort = await extraktion.AuslesenAsync(original, vorgang.Dateiname, vorgang.Inhaltstyp, pipeline, modell, beispiele, ct);
         // ZUGFeRD MINIMUM und BASIC WL: Die Kopfdaten gelten aus dem XML, auch nach einer Eskalation.

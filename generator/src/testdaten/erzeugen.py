@@ -33,6 +33,17 @@ class Datensatz:
     dokumente: list[dict]
 
 
+@dataclass
+class _Grundlage:
+    zufall: random.Random
+    fakers: dict[str, Faker]
+    empfaenger: dict[str, dict]
+    bekannt: list[dict]
+    unbekannt: list[dict]
+    bestellungen: list[dict]
+    stammdaten: dict
+
+
 def _geld(wert: Decimal) -> float:
     return float(runden(wert))
 
@@ -88,7 +99,7 @@ def _verteilung(anzahl: int, anteile: dict[str, int], zufall: random.Random) -> 
     return liste
 
 
-def _grundlage(seed: int):
+def _grundlage(seed: int) -> _Grundlage:
     """Zufallsquelle, Firmen und Stammdaten; derselbe Seed liefert dieselben Stammdaten wie im Hauptdatensatz."""
     zufall = random.Random(seed)
     fakers = {"DE": Faker("de_DE"), "AT": Faker("de_AT")}
@@ -116,8 +127,7 @@ def _grundlage(seed: int):
         "bestellungen": [{"nummer": b["nummer"], "lieferantId": b["lieferant"]["id"], "betrag": _geld(b["betrag"])}
                          for b in bestellungen],
     }
-
-    return zufall, fakers, empfaenger, bekannt, unbekannt, bestellungen, stammdaten
+    return _Grundlage(zufall, fakers, empfaenger, bekannt, unbekannt, bestellungen, stammdaten)
 
 
 def erzeuge(seed: int, anzahl: int, stichtag: date, kalibrierung: int = 0) -> Datensatz:
@@ -128,7 +138,9 @@ def erzeuge(seed: int, anzahl: int, stichtag: date, kalibrierung: int = 0) -> Da
     """
     if not 0 <= kalibrierung <= anzahl:
         raise ValueError(f"Kalibrierungsteil ({kalibrierung}) muss zwischen 0 und der Anzahl ({anzahl}) liegen")
-    zufall, fakers, empfaenger, bekannt, unbekannt, bestellungen, stammdaten = _grundlage(seed)
+    g = _grundlage(seed)
+    zufall, fakers, empfaenger, bekannt, unbekannt, bestellungen, stammdaten = (
+        g.zufall, g.fakers, g.empfaenger, g.bekannt, g.unbekannt, g.bestellungen, g.stammdaten)
     plan = []
     for teil, n in (("kalibrierung", kalibrierung), ("test", anzahl - kalibrierung)):
         plan += [(teil, typ, form) for typ, form in zip(_verteilung(n, TYPEN, zufall), _verteilung(n, FORMEN, zufall))]
@@ -184,7 +196,8 @@ def erzeuge_lerneffekt(seed: int, stichtag: date, lieferanten: int = 4, je_phase
     """Lerneffekt-Datensatz (Ticket 21): fehlerfreie digitale Rechnungen von `lieferanten` Lieferanten mit absichtlich
     schwierigem Layout, je Lieferant `je_phase` in Phase 1 und danach `je_phase` in Phase 2. Stammdaten wie in
     `erzeuge` mit demselben Seed. Liefert den Datensatz und die Anzahl der Phase-1-Dokumente (die ersten)."""
-    zufall, fakers, empfaenger, _, _, bestellungen, stammdaten = _grundlage(seed)
+    g = _grundlage(seed)
+    zufall, fakers, empfaenger, bestellungen, stammdaten = g.zufall, g.fakers, g.empfaenger, g.bestellungen, g.stammdaten
     zufall.seed(f"lerneffekt-{seed}")  # eigener Strom: unabhängig davon, wie viele Zufallszahlen die Grundlage zieht
     je_lieferant: dict[str, list[dict]] = {}
     for b in bestellungen:

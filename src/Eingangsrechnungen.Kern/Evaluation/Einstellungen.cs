@@ -16,6 +16,12 @@ public sealed record Einstellungen(
 {
     public static readonly string[] Pipelines = ["auto", "ocr", "vision"];
 
+    /// <summary>Meldung, wenn die Pipeline keine der bekannten ist; sonst null.</summary>
+    public string? Pipelinefehler => Pipelines.Contains(Pipeline) ? null : $"Pipeline muss auto, ocr oder vision sein, nicht „{Pipeline}“.";
+
+    /// <summary>Kurzform für Listen und die Standardbezeichnung eines Laufs: Pipeline, kleines → großes Modell.</summary>
+    public string Beschreibung => $"{Pipeline}, {KleinesModell} → {GrossesModell ?? "keine Eskalation"}";
+
     public static Einstellungen Aus(IConfiguration config) => new(
         config["Extraktion:Pipeline"] ?? "auto",
         Pflicht(config, "Extraktion:KleinesModell"),

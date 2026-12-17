@@ -104,7 +104,7 @@
                     using var puffer = new MemoryStream();
                     await datei.OpenReadStream(MaxGroesse, _ende.Token).CopyToAsync(puffer, _ende.Token);
                     var (_, schonDa) = await scope.ServiceProvider.GetRequiredService<VorgangService>()
-                        .EinreichenAsync(datei.Name, datei.ContentType, puffer.ToArray(), _ende.Token);
+                        .EinreichenAsync(datei.Name, datei.ContentType, puffer.ToArray(), null, _ende.Token);
                     if (schonDa) bestehend++; else neu++;
                 }
                 catch (IOException ex)

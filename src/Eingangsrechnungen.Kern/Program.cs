@@ -99,7 +99,7 @@ api.MapPost("/", async (IFormFileCollection dokumente, VorgangService vorgaenge,
     {
         using var puffer = new MemoryStream();
         await datei.CopyToAsync(puffer, ct);
-        var (vorgang, bestehend) = await vorgaenge.EinreichenAsync(datei.FileName, datei.ContentType, puffer.ToArray(), ct);
+        var (vorgang, bestehend) = await vorgaenge.EinreichenAsync(datei.FileName, datei.ContentType, puffer.ToArray(), null, ct);
         ergebnisse.Add(new { vorgang.Id, vorgang.Zustand, Bestehend = bestehend });
     }
     return ergebnisse;
