@@ -15,7 +15,8 @@ public sealed class Vorgang
         [Zustand.Ausgelesen] = [Zustand.Gebucht, Zustand.Prüffall, Zustand.Fehlgeschlagen],
         [Zustand.Prüffall] = [Zustand.Freigegeben, Zustand.Abgelehnt],
         [Zustand.Freigegeben] = [Zustand.Gebucht, Zustand.Prüffall, Zustand.Fehlgeschlagen],
-        // shortcut: Fehlgeschlagen wird noch nie gesetzt und ist eine Sackgasse; Ticket 09 ergänzt Setzen und Neustart.
+        // Ein Neustart (Hangfire-Dashboard) kehrt in den Zustand vor dem Fehler zurück.
+        [Zustand.Fehlgeschlagen] = [Zustand.Eingegangen, Zustand.Ausgelesen, Zustand.Freigegeben],
     };
 
     public Guid Id { get; private set; } = Guid.CreateVersion7();
@@ -28,6 +29,7 @@ public sealed class Vorgang
     public string? Buchungsnummer { get; private set; }
     public string? Pruefgruende { get; private set; }  // Verstöße als JSON-Array, gesetzt mit dem Wechsel in den Prüffall
     public bool Betrugsverdacht { get; private set; }
+    public Zustand? ZustandVorFehler { get; private set; }  // gesetzt, solange der Vorgang Fehlgeschlagen ist
     public List<Vorgangsereignis> Ereignisse { get; private set; } = [];
 
     public static Vorgang Eingehen(string hash, string dateiname, string inhaltstyp)
@@ -67,6 +69,23 @@ public sealed class Vorgang
         Wechsle(Zustand.Prüffall, new JsonObject { ["gruende"] = gruende.DeepClone(), ["betrugsverdacht"] = betrugsverdacht });
         Pruefgruende = gruende.ToJsonString();
         Betrugsverdacht = betrugsverdacht;
+    }
+
+    public bool KannFehlschlagen => Erlaubt.GetValueOrDefault(Zustand, []).Contains(Zustand.Fehlgeschlagen);
+
+    /// <summary>Ein Hintergrundschritt ist auch nach allen Wiederholungen gescheitert.</summary>
+    public void Fehlgeschlagen(string schritt, string fehler)
+    {
+        var vorher = Zustand;
+        Wechsle(Zustand.Fehlgeschlagen, new JsonObject { ["von"] = vorher.ToString(), ["schritt"] = schritt, ["fehler"] = fehler });
+        ZustandVorFehler = vorher;
+    }
+
+    /// <summary>Nimmt einen fehlgeschlagenen Vorgang im Zustand vor dem Fehler wieder auf.</summary>
+    public void Wiederaufnehmen()
+    {
+        Wechsle(ZustandVorFehler!.Value, new JsonObject { ["wiederaufgenommen"] = true });
+        ZustandVorFehler = null;
     }
 
     private void Wechsle(Zustand ziel, JsonObject daten)

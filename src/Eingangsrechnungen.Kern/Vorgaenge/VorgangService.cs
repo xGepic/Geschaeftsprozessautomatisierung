@@ -30,7 +30,7 @@ public sealed class VorgangService(KernDb db, IBackgroundJobClient jobs, Origina
         }
         // shortcut: Speichern und Einplanen sind nicht atomar; stürzt der Kern dazwischen ab, bleibt der Vorgang
         // in Eingegangen stehen. Upgrade: beim Start Eingegangene ohne Job neu einplanen oder Outbox.
-        jobs.Enqueue<Schritte>(s => s.AuslesenAsync(vorgang.Id, CancellationToken.None));
+        jobs.Enqueue<Schritte>(s => s.AuslesenAsync(vorgang.Id, null, CancellationToken.None));
         return (vorgang, false);
     }
 

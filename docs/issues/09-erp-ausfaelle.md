@@ -4,8 +4,8 @@
 
 **Blocked by:** 03 (Durchstich: Upload bis Buchung)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Fehlerquote (5xx) und Verzögerung des ERP-Mocks sind einstellbar, auch der Fall „gebucht, aber Antwort verloren“
-- [ ] Hangfire wiederholt den Buchungsschritt. Bleibt er dauerhaft erfolglos, geht der Vorgang in `Fehlgeschlagen` und lässt sich im Hangfire-Dashboard erneut anstoßen.
-- [ ] Ein Integrationstest an Teststelle 1 zeigt: Auch bei erzwungenen Fehlern und verlorenen Antworten entsteht pro Vorgang genau eine Buchung
+- [x] Fehlerquote (5xx) und Verzögerung des ERP-Mocks sind einstellbar, auch der Fall „gebucht, aber Antwort verloren“
+- [x] Hangfire wiederholt den Buchungsschritt. Bleibt er dauerhaft erfolglos, geht der Vorgang in `Fehlgeschlagen` und lässt sich im Hangfire-Dashboard erneut anstoßen.
+- [x] Ein Integrationstest an Teststelle 1 zeigt: Auch bei erzwungenen Fehlern und verlorenen Antworten entsteht pro Vorgang genau eine Buchung

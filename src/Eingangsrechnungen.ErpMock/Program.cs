@@ -27,8 +27,24 @@ await using (var scope = app.Services.CreateAsyncScope())
 
 app.MapDefaultEndpoints();
 
-app.MapGet("/lieferanten", (ErpDb db) => db.Lieferanten.AsNoTracking().ToListAsync());
-app.MapGet("/bestellungen", (ErpDb db) => db.Bestellungen.AsNoTracking().ToListAsync());
+// Die Endpunkte, die der Kern aufruft, lassen sich per Einstellung stören; der Stammdatenimport nicht.
+var stoerbar = app.MapGroup("").AddEndpointFilter(async (aufruf, weiter) =>
+{
+    var config = aufruf.HttpContext.RequestServices.GetRequiredService<IConfiguration>();
+    if (config.GetValue("Stoerung:VerzoegerungMs", 0) is var ms and > 0)
+        await Task.Delay(ms, aufruf.HttpContext.RequestAborted);
+    if (Random.Shared.NextDouble() < config.GetValue("Stoerung:Fehlerquote", 0.0))
+        return Results.Problem("Simulierter Ausfall des Zielsystems.", statusCode: 503);
+    var ergebnis = await weiter(aufruf);
+    // Die Buchung ist gespeichert, aber der Aufrufer erfährt es nicht.
+    if (HttpMethods.IsPost(aufruf.HttpContext.Request.Method)
+        && Random.Shared.NextDouble() < config.GetValue("Stoerung:AntwortVerloren", 0.0))
+        return Results.Problem("Simulierter Verbindungsabbruch nach der Verarbeitung.", statusCode: 503);
+    return ergebnis;
+});
+
+stoerbar.MapGet("/lieferanten", (ErpDb db) => db.Lieferanten.AsNoTracking().ToListAsync());
+stoerbar.MapGet("/bestellungen", (ErpDb db) => db.Bestellungen.AsNoTracking().ToListAsync());
 app.MapPut("/stammdaten", async (Stammdaten stammdaten, ErpDb db, CancellationToken ct) =>
 {
     var fehler = stammdaten.Fehler().ToArray();
@@ -36,7 +52,7 @@ app.MapPut("/stammdaten", async (Stammdaten stammdaten, ErpDb db, CancellationTo
     await db.StammdatenErsetzenAsync(stammdaten, ct);
     return Results.NoContent();
 });
-app.MapGet("/buchungen", async (string? lieferant, string? rechnungsnummer, ErpDb db) =>
+stoerbar.MapGet("/buchungen", async (string? lieferant, string? rechnungsnummer, ErpDb db) =>
 {
     var abfrage = db.Buchungen.AsNoTracking();
     if (Buchung.Schluessel(lieferant) is { } schluessel) abfrage = abfrage.Where(b => b.LieferantSchluessel == schluessel);
@@ -44,7 +60,7 @@ app.MapGet("/buchungen", async (string? lieferant, string? rechnungsnummer, ErpD
     return (await abfrage.OrderBy(b => b.Id).ToListAsync()).Select(Darstellung);
 });
 
-app.MapPost("/buchungen", async ([FromHeader(Name = "Idempotency-Key")] string? key, JsonObject rechnung, ErpDb db) =>
+stoerbar.MapPost("/buchungen", async ([FromHeader(Name = "Idempotency-Key")] string? key, JsonObject rechnung, ErpDb db) =>
 {
     if (string.IsNullOrWhiteSpace(key))
         return Results.Problem("Header Idempotency-Key fehlt.", statusCode: 400);

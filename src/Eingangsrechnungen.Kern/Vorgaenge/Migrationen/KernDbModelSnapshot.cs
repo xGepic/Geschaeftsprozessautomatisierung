@@ -61,6 +61,10 @@ namespace Eingangsrechnungen.Kern.Vorgaenge.Migrationen
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<string>("ZustandVorFehler")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Hash")

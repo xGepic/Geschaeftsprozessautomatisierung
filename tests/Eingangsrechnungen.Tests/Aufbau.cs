@@ -2,6 +2,8 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Eingangsrechnungen.ErpMock;
 using Eingangsrechnungen.Kern.Vorgaenge;
+using Hangfire;
+using Microsoft.Extensions.Configuration;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -38,6 +40,10 @@ public sealed class Aufbau(SqlServer sql) : IAsyncLifetime
             b.UseSetting("services:extraktion:http:0", "http://extraktion");
             b.UseSetting("services:erp:http:0", "http://erp");
             b.UseSetting("Pruefung:Stichtag", Stichtag);  // Bezugsdatum für „Datum plausibel“, fest statt heute
+            // Kurze Wiederholungen: ein Fehlschlag wird nach einer Wiederholung zu Fehlgeschlagen.
+            // Hangfire hält die Retry-Einstellung prozessweit, daher für alle Tests gleich.
+            b.UseSetting("Hangfire:Wiederholungen", "1");
+            b.UseSetting("Hangfire:WartezeitSekunden", "1");
             b.ConfigureTestServices(s =>
             {
                 s.AddHttpClient<Kern.Extraktion.Extraktionsdienst>().ConfigurePrimaryHttpMessageHandler(() => Extraktion);
@@ -100,6 +106,37 @@ public sealed class Aufbau(SqlServer sql) : IAsyncLifetime
             if (zustaende.Contains((string)vorgang["zustand"]!)) return vorgang;
             if (DateTime.UtcNow > frist) throw new TimeoutException($"Vorgang {id} bleibt in {vorgang["zustand"]}.");
             await Task.Delay(200);
+        }
+    }
+
+    /// <summary>Ändert eine Einstellung des laufenden ERP-Mocks, z. B. Stoerung:Fehlerquote.</summary>
+    public void ErpEinstellen(string schluessel, string wert) => _erp.Services.GetRequiredService<IConfiguration>()[schluessel] = wert;
+
+    /// <summary>Stößt alle fehlgeschlagenen Hangfire-Jobs erneut an, wie „Requeue“ im Dashboard. Wartet, bis es welche gibt:
+    /// Der Vorgang wird Fehlgeschlagen, kurz bevor Hangfire den Job als fehlgeschlagen verbucht.</summary>
+    public async Task FehlgeschlageneJobsNeuStartenAsync()
+    {
+        var hangfire = _kern.Services.GetRequiredService<JobStorage>().GetMonitoringApi();
+        await WarteBisAsync(() => hangfire.FailedCount() > 0, "Kein fehlgeschlagener Hangfire-Job.");
+        var client = _kern.Services.GetRequiredService<IBackgroundJobClient>();
+        foreach (var (jobId, _) in hangfire.FailedJobs(0, 100))
+            client.Requeue(jobId);
+    }
+
+    /// <summary>Wartet, bis Hangfire einen gescheiterten Job zur Wiederholung eingeplant hat.</summary>
+    public Task WarteAufGeplanteWiederholungAsync()
+    {
+        var hangfire = _kern.Services.GetRequiredService<JobStorage>().GetMonitoringApi();
+        return WarteBisAsync(() => hangfire.ScheduledCount() > 0, "Keine eingeplante Hangfire-Wiederholung.");
+    }
+
+    private static async Task WarteBisAsync(Func<bool> bedingung, string fehlermeldung)
+    {
+        var frist = DateTime.UtcNow.AddSeconds(30);
+        while (!bedingung())
+        {
+            if (DateTime.UtcNow > frist) throw new TimeoutException(fehlermeldung);
+            await Task.Delay(100);
         }
     }
 

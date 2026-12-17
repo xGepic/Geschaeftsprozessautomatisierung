@@ -8,8 +8,9 @@ public interface IZielsystem
     Task<IReadOnlyList<Lieferant>> LieferantenAsync(CancellationToken ct);
     Task<IReadOnlyList<Bestellung>> BestellungenAsync(CancellationToken ct);
 
-    /// <summary>Ist eine Eingangsrechnung dieses Lieferanten mit dieser Rechnungsnummer schon gebucht?</summary>
-    Task<bool> IstGebuchtAsync(string lieferant, string rechnungsnummer, CancellationToken ct);
+    /// <summary>Ist eine Eingangsrechnung dieses Lieferanten mit dieser Rechnungsnummer schon gebucht?
+    /// Eine Buchung unter <paramref name="idempotenzKey"/> zählt nicht: Das ist die eigene, deren Antwort verloren ging.</summary>
+    Task<bool> IstGebuchtAsync(string lieferant, string rechnungsnummer, string? idempotenzKey, CancellationToken ct);
 
     /// <summary>Bucht idempotent: Derselbe Key liefert dieselbe Buchung. Ist die Rechnung schon unter einem anderen Key gebucht, ist die Buchungsnummer null.</summary>
     Task<Buchungsergebnis> BuchenAsync(string idempotenzKey, JsonObject rechnung, CancellationToken ct);

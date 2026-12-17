@@ -36,6 +36,13 @@ Für die erzeugten Testdaten muss der Kern den Stichtag des Datensatzes nutzen: 
 Mahnungen und Sonstiges werden nie gebucht, sondern Prüffall (`mahnung` mit Hinweis, ob die gemahnte Rechnung
 gebucht ist, bzw. `kein_rechnungsdokument`).
 
+**ERP-Ausfälle vorführen:** Der ERP-Mock stört auf Wunsch die Aufrufe des Kerns (nicht den Stammdatenimport):
+`Stoerung__Fehlerquote` (Anteil 0–1 mit 503 vor der Verarbeitung), `Stoerung__AntwortVerloren` (Anteil 0–1: gebucht,
+aber 503 zurück) und `Stoerung__VerzoegerungMs` (ab 10 000 ms bricht der Kern jeden Aufruf ab). Hangfire wiederholt gescheiterte Schritte (`Hangfire__Wiederholungen`,
+Standard 10, mit wachsenden Abständen; `Hangfire__WartezeitSekunden` setzt einen festen Abstand). Scheitert auch der
+letzte Versuch, wird der Vorgang `Fehlgeschlagen`; „Requeue“ im Hangfire-Dashboard (Failed Jobs) nimmt ihn
+wieder auf (mit genau einem Versuch, Hangfire zählt die Wiederholungen weiter). Dank Idempotenz-Key (Vorgangs-ID) entsteht trotzdem genau eine Buchung je Vorgang.
+
 ## Tests
 
 ```sh

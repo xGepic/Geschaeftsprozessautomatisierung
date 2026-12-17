@@ -12,13 +12,31 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
 builder.AddSqlServerDbContext<KernDb>("kerndb");
 
-builder.Services.AddHangfire((sp, hangfire) => hangfire
-    .UseRecommendedSerializerSettings()
-    .UseSqlServerStorage(sp.GetRequiredService<IConfiguration>().GetConnectionString("hangfiredb")));
-builder.Services.AddHangfireServer(o => o.Queues = ["default"]);
+// Wiederholungen gescheiterter Schritte; ohne Wartezeit gelten Hangfires wachsende Abstände (Sekunden bis Stunden).
+var wartezeit = builder.Configuration.GetValue<int?>("Hangfire:WartezeitSekunden");
+builder.Services.AddHangfire((sp, hangfire) =>
+{
+    hangfire
+        .UseRecommendedSerializerSettings()
+        .UseSqlServerStorage(sp.GetRequiredService<IConfiguration>().GetConnectionString("hangfiredb"));
+    // shortcut: Hangfire hält Filter prozessweit (GlobalJobFilters), nicht je Host; ausbauen, sobald Queues eigene Wiederholungsregeln brauchen.
+    // Erst hier anlegen: Der Filter holt sich im Konstruktor einen Logger des gerade laufenden Hosts.
+    var wiederholung = new AutomaticRetryAttribute { Attempts = Schritte.Wiederholungen(builder.Configuration) };
+    if (wartezeit is { } sekunden) wiederholung.DelaysInSeconds = [sekunden];
+    GlobalJobFilters.Filters.Remove(typeof(AutomaticRetryAttribute));
+    hangfire.UseFilter(wiederholung);
+});
+// Fällige Wiederholungen holt Hangfire alle 15 s ab; bei kurzer Wartezeit entsprechend öfter.
+var abfrage = TimeSpan.FromSeconds(Math.Min(wartezeit ?? 15, 15));
+builder.Services.AddHangfireServer(o =>
+{
+    o.Queues = ["default"];
+    o.SchedulePollingInterval = abfrage;
+});
 // Eine GPU: Der Extraktionsdienst bekommt höchstens so viele Aufrufe gleichzeitig wie hier Worker laufen.
 builder.Services.AddHangfireServer(o =>
 {
+    o.SchedulePollingInterval = abfrage;
     o.ServerName = $"{Environment.MachineName}:extraktion";
     o.Queues = [Schritte.ExtraktionsQueue];
     o.WorkerCount = builder.Configuration.GetValue("Extraktion:Parallelitaet", 1);
@@ -39,8 +57,10 @@ builder.Services.AddHttpClient<Extraktionsdienst>(http =>
         o.CircuitBreaker.SamplingDuration = TimeSpan.FromMinutes(10);
         o.Retry.MaxRetryAttempts = 1;  // weitere Wiederholungen übernimmt Hangfire
     });
+builder.Services.AddHttpClient<IZielsystem, ErpMockAdapter>(http => http.BaseAddress = new("https+http://erp"))
+    .RemoveAllResilienceHandlers()
+    .AddStandardResilienceHandler(o => o.Retry.MaxRetryAttempts = 1);  // weitere Wiederholungen übernimmt Hangfire
 #pragma warning restore EXTEXP0001
-builder.Services.AddHttpClient<IZielsystem, ErpMockAdapter>(http => http.BaseAddress = new("https+http://erp"));
 builder.Services.AddSingleton<Originale>();
 builder.Services.AddScoped<VorgangService>();
 builder.Services.AddScoped<Schritte>();
