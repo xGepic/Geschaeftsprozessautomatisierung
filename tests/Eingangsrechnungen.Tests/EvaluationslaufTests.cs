@@ -32,7 +32,7 @@ public sealed class EvaluationslaufTests(SqlServer sql) : IAsyncLifetime
 
         Assert.Equal("Probe", (string)lauf["bezeichnung"]!);
         Assert.Equal("auto", (string)lauf["konfiguration"]!["pipeline"]!);
-        Assert.Equal(0.9, (double)lauf["konfiguration"]!["schwellwerte"]!["qwen3.5:4b"]!);
+        Assert.Equal(0.609, (double)lauf["konfiguration"]!["schwellwerte"]!["qwen3.5:4b"]!);  // aus appsettings.json (Ticket 17)
         Assert.Equal(Aufbau.Stichtag, (string)lauf["konfiguration"]!["stichtag"]!);
         var k = lauf["kennzahlen"]!;
         Assert.Equal(2, (int)k["dokumente"]!);
@@ -55,6 +55,24 @@ public sealed class EvaluationslaufTests(SqlServer sql) : IAsyncLifetime
         Assert.Equal("2.159.1", (string)k["versionen"]!["docling"]!);
         var dokument = lauf["dokumente"]!.AsArray().Single(d => (string)d!["dokument"]! == "doc-0002")!;
         Assert.Equal(["/kopfdaten/rechnungsdatum"], dokument["falscheFelder"]!.AsArray().Select(f => (string)f!));
+    }
+
+    [Fact]
+    public async Task Steuerzeilen_in_anderer_Reihenfolge_und_ein_Leistungsdatum_ohne_Ende_sind_richtig_ausgelesen()
+    {
+        _system.Extraktion.Rechnungsnummer = Aufbau.Text;
+        _system.Extraktion.Aendern = r =>
+        {
+            r["kopfdaten"]!["steuern"] = JsonNode.Parse("""[{ "steuersatz": 7, "nettobetrag": 10.0, "steuerbetrag": 0.7 }, { "steuersatz": 19, "nettobetrag": 100.0, "steuerbetrag": 19.0 }]""");
+            r["kopfdaten"]!["leistungszeitraum"]!["bis"] = null;  // gedruckt ist nur „Leistungsdatum“
+        };
+        var wahr = Aufbau.GroundTruth("doc-0001", "RE-1");
+        wahr["rechnung"]!["kopfdaten"]!["steuern"] = JsonNode.Parse("""[{ "steuersatz": 19, "nettobetrag": 100.0, "steuerbetrag": 19.0 }, { "steuersatz": 7, "nettobetrag": 10.0, "steuerbetrag": 0.7 }]""");
+        var ordner = _system.Datensatz("reihenfolge", ("doc-0001", "RE-1", wahr));
+
+        var lauf = await _system.LaufAsync(new { ordner });
+
+        Assert.Empty(lauf["dokumente"]![0]!["falscheFelder"]!.AsArray());
     }
 
     [Fact]

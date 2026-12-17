@@ -155,9 +155,21 @@ public sealed partial record Kennzahlen(
 
     private static double Zahl(JsonObject daten, string name) => (double?)daten[name] ?? 0;
 
-    /// <summary>JSON-Pointer → vereinheitlichter Wert jedes Blattfelds; null für fehlende Werte.</summary>
-    public static Dictionary<string, string?> Einheitlich(JsonNode? rechnung) =>
-        rechnung is null ? [] : Rechnungsschema.Blaetter(rechnung).ToDictionary(b => b.Key, b => Wert(b.Value));
+    /// <summary>JSON-Pointer → vereinheitlichter Wert jedes Blattfelds; null für fehlende Werte. Steuerzeilen nach Steuersatz
+    /// geordnet (die Reihenfolge ist kein Lesefehler), ein Leistungsdatum ohne Ende gilt als eintägiger Zeitraum.</summary>
+    public static Dictionary<string, string?> Einheitlich(JsonNode? rechnung)
+    {
+        if (rechnung is null) return [];
+        rechnung = rechnung.DeepClone();
+        if (rechnung["kopfdaten"] is JsonObject kopf)
+        {
+            if (kopf["steuern"] is JsonArray steuern)
+                kopf["steuern"] = new JsonArray([.. steuern.Select(s => s?.DeepClone()).OrderBy(s => Wert(s?["steuersatz"]) is { } satz ? decimal.Parse(satz, CultureInfo.InvariantCulture) : decimal.MaxValue)]);
+            if (kopf["leistungszeitraum"] is JsonObject zeitraum && Wert(zeitraum["bis"]) is null)
+                zeitraum["bis"] = zeitraum["von"]?.DeepClone();
+        }
+        return Rechnungsschema.Blaetter(rechnung).ToDictionary(b => b.Key, b => Wert(b.Value));
+    }
 
     private static readonly string[] Datumsformate = ["yyyy-MM-dd", "dd.MM.yyyy", "d.M.yyyy", "dd.MM.yy", "d.M.yy"];
 

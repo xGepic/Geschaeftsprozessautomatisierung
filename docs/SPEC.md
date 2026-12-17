@@ -311,7 +311,7 @@ Jede Regel hat eine Kennung, eine Art (**auslesebedingt** oder **fachlich**), di
   - Start per `POST /api/laeufe` (Ordner relativ zu `Evaluation:Datenpfad`, Filter `teil`, `form`, Stichprobe `jedes`, Overrides für Pipeline, Modelle und Schwellwerte, `ohneEskalation`, `korrekturen` für das Korrektur-Testset) oder über die Seite `/laeufe`. Jede Datei braucht ihre Ground Truth (`<id>.json`) daneben.
   - Jeder Lauf ist ein eigener **Mandant** im ERP-Mock (Header `Mandant`): Dubletten- und Buchungsprüfung sehen nur die Buchungen des Laufs, so laufen Läufe unabhängig voneinander und von der Produktion. Der Stichtag der Ground Truth ersetzt das Tagesdatum in den Datumsregeln.
   - Läufe erscheinen nicht in der Prüfoberfläche; `POST /api/laeufe/{id}/kalibrierung` berechnet auf einem abgeschlossenen Lauf ohne Eskalation den Schwellwert (höchste Automatisierungsquote bei höchstens 1 % falschen Feldern in der Dunkelverarbeitung, bei Gleichstand der höhere Wert).
-- **Vereinheitlichung vor dem Vergleich:** Beträge als Dezimalzahl, Datum im ISO-Format, IBAN ohne Leerzeichen, Texte ohne Unterschied in Groß- und Kleinschreibung und Leerzeichen. Danach muss der Wert exakt übereinstimmen.
+- **Vereinheitlichung vor dem Vergleich:** Beträge als Dezimalzahl, Datum im ISO-Format, IBAN ohne Leerzeichen, Texte ohne Unterschied in Groß- und Kleinschreibung und Leerzeichen, Steuerzeilen nach Steuersatz geordnet, ein Leistungsdatum ohne Ende als eintägiger Zeitraum. Danach muss der Wert exakt übereinstimmen.
 - **Kennzahlen:**
   - **Precision pro Feld:** richtig ausgelesene Felder geteilt durch alle ausgelesenen Felder.
   - **Recall pro Feld:** richtig ausgelesene Felder geteilt durch die Felder, die laut Ground Truth vorhanden sind.
