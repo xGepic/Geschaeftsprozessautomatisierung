@@ -6,7 +6,7 @@ Automatisierte Verarbeitung eingehender Lieferantenrechnungen: erfassen, auslese
 
 **Eingangsrechnung**:
 Ein Dokument, mit dem ein Lieferant eine Zahlung für erbrachte Leistungen oder gelieferte Waren fordert.
-_Avoid_: Rechnung (ohne Zusatz), Beleg
+_Avoid_: Rechnung (ohne Zusatz), Beleg. Ausnahme: das **Rechnungsschema** und sein Typ `Rechnung` im Code.
 
 **Dokumenttyp**:
 Die fachliche Art eines eingegangenen Dokuments, z. B. Rechnung, Gutschrift oder Mahnung.

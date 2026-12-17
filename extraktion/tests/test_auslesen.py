@@ -1,10 +1,12 @@
+import base64
+import io
+import json
 import math
 
 import httpx
-import pytest
-import json
-
 import jsonschema
+import pytest
+from PIL import Image
 
 from conftest import SCHEMA, auslesen, modell_antwort, pdf
 
@@ -145,14 +147,40 @@ def test_modellantwort_ausserhalb_des_schemas_ergibt_502(dienst, inhalt):
     assert auslesen(client).status_code == 502
 
 
-def test_bild_wird_unveraendert_als_seite_weitergegeben(dienst, beispiel):
+def test_scan_wird_wie_ein_pdf_auf_a4_mit_150_dpi_verkleinert(dienst, beispiel):
     client, mit_antwort = dienst
     attrappe = mit_antwort(modell_antwort(json.dumps(beispiel)))
+    scan = io.BytesIO()
+    Image.new("RGB", (2480, 3508), "white").save(scan, format="JPEG")  # A4 mit 300 dpi
 
-    r = auslesen(client, b"JPEGDATEN", "scan.jpg", "image/jpeg")
+    r = auslesen(client, scan.getvalue(), "scan.jpg", "image/jpeg")
 
-    assert r.status_code == 200
-    assert _bild_urls(attrappe) == ["data:image/jpeg;base64,SlBFR0RBVEVO"]
+    assert r.status_code == 200, r.text
+    (url,) = _bild_urls(attrappe)
+    assert url.startswith("data:image/png;base64,")
+    assert Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1]))).size == (1240, 1754)
+
+
+def test_ladezeit_wird_getrennt_von_den_gpu_sekunden_ausgewiesen(dienst, beispiel):
+    client, mit_antwort = dienst
+    attrappe = mit_antwort(modell_antwort(json.dumps(beispiel)), ladedauer=0.3)
+
+    body = auslesen(client, modell="qwen3.6:27b").json()
+
+    assert attrappe.ladeanfragen == [{"model": "qwen3.6:27b"}]
+    assert body["ladezeit_s"] >= 0.3
+    assert body["gpu_sekunden"] < 0.3
+    assert body["laufzeit_s"] >= body["ladezeit_s"] + body["gpu_sekunden"]
+
+
+def test_ohne_ollama_vorladen_etwa_bei_llama_server_ist_die_ladezeit_null(dienst, beispiel):
+    client, mit_antwort = dienst
+    mit_antwort(modell_antwort(json.dumps(beispiel)), laden=httpx.Response(404))
+
+    r = auslesen(client)
+
+    assert r.status_code == 200, r.text
+    assert r.json()["ladezeit_s"] == 0
 
 
 def _bild_urls(attrappe):
@@ -161,7 +189,7 @@ def _bild_urls(attrappe):
 
 @pytest.mark.parametrize(
     "dokument, mime, status",
-    [(b"<xml/>", "application/xml", 415), (b"%PDF-kaputt", "application/pdf", 422)],
+    [(b"<xml/>", "application/xml", 415), (b"%PDF-kaputt", "application/pdf", 422), (b"kein bild", "image/jpeg", 422)],
 )
 def test_unbrauchbare_dokumente_erreichen_das_modell_nicht(dienst, beispiel, dokument, mime, status):
     client, mit_antwort = dienst

@@ -15,13 +15,16 @@ if os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT"):  # von Aspire gesetzt; muss vor dem
 import httpx
 import pypdfium2
 from fastapi import Depends, FastAPI, Form, HTTPException, UploadFile
+from PIL import Image
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError, model_validator
 
 from extraktion.rechnung import SCHEMA, Rechnung
 from extraktion.wahrscheinlichkeit import feldwahrscheinlichkeiten
 
 MODELL_API_URL = os.getenv("MODELL_API_URL", "http://localhost:11434/v1")
+OLLAMA_URL = MODELL_API_URL.removesuffix("/v1")
 DPI = 150
+A4_LANGE_SEITE_PX = round(297 / 25.4 * DPI)
 
 SYSTEM_PROMPT = (
     "Du liest Eingangsrechnungen aus. Bestimme den Dokumenttyp und übernimm Kopfdaten und Positionen "
@@ -63,6 +66,7 @@ class Antwort(BaseModel):
     pipeline: Literal["ocr", "vision"]
     modell: str
     laufzeit_s: float
+    ladezeit_s: float  # Laden des Modells in den VRAM, in gpu_sekunden nicht enthalten
     eingabetokens: int
     ausgabetokens: int
     gpu_sekunden: float
@@ -74,23 +78,30 @@ async def modell_client():
         yield client
 
 
+def _png_url(bild: Image.Image) -> str:
+    puffer = io.BytesIO()
+    bild.save(puffer, format="PNG")
+    return f"data:image/png;base64,{base64.b64encode(puffer.getvalue()).decode()}"
+
+
 def seitenbilder(dokument: bytes, mime: str) -> list[str]:
-    """Data-URLs je Seite: PDFs werden mit DPI gerendert, Bilder unverändert weitergegeben."""
+    """Data-URLs je Seite: PDFs werden mit DPI gerendert, Bilder auf dieselbe Auflösung verkleinert."""
     if mime.startswith("image/"):
-        return [f"data:{mime};base64,{base64.b64encode(dokument).decode()}"]
+        try:
+            # shortcut: nur das erste Bild einer mehrseitigen TIFF, bei Bedarf alle Frames durchlaufen.
+            bild = Image.open(io.BytesIO(dokument)).convert("RGB")
+        except (OSError, Image.DecompressionBombError) as fehler:
+            raise HTTPException(422, f"Bild nicht lesbar: {fehler}")
+        bild.thumbnail((A4_LANGE_SEITE_PX, A4_LANGE_SEITE_PX))  # verkleinert nur, vergrößert nie
+        return [_png_url(bild)]
     if mime != "application/pdf":
         raise HTTPException(415, f"Dokumentformat {mime} wird nicht unterstützt (PDF oder Bild).")
     try:
         pdf = pypdfium2.PdfDocument(dokument)
     except pypdfium2.PdfiumError as fehler:
         raise HTTPException(422, f"PDF nicht lesbar: {fehler}")
-    urls = []
-    for seite in pdf:
-        puffer = io.BytesIO()
-        bild = seite.render(scale=DPI / 72)  # pyright: ignore[reportArgumentType]  (pypdfium2 annotiert int, nimmt float)
-        bild.to_pil().save(puffer, format="PNG")
-        urls.append(f"data:image/png;base64,{base64.b64encode(puffer.getvalue()).decode()}")
-    return urls
+    # pypdfium2 annotiert scale als int, nimmt aber float
+    return [_png_url(seite.render(scale=DPI / 72).to_pil()) for seite in pdf]  # pyright: ignore[reportArgumentType]
 
 
 @app.post("/auslesen", response_model=Antwort)
@@ -117,8 +128,12 @@ async def auslesen(
             nachrichten.append(_nutzernachricht("Lies dieses Dokument aus.", [_bild(b.dokument_bild)]))
         nachrichten.append({"role": "assistant", "content": b.felder.model_dump_json()})
     nachrichten.append(_nutzernachricht("Lies dieses Dokument aus.", [_bild(url) for url in bilder]))
-    modell_start = time.perf_counter()
     try:
+        # Ollama lädt das Modell vorab, damit gpu_sekunden die Ladezeit nicht enthält; llama-server kennt das nicht (404).
+        lade_start = time.perf_counter()
+        laden = await client.post(f"{OLLAMA_URL}/api/generate", json={"model": modell})
+        ladezeit_s = time.perf_counter() - lade_start if laden.is_success else 0.0
+        modell_start = time.perf_counter()
         r = await client.post(
             "/chat/completions",
             json={
@@ -132,7 +147,6 @@ async def auslesen(
         )
     except httpx.HTTPError as fehler:
         raise HTTPException(502, f"Modell-API-Aufruf fehlgeschlagen: {fehler!r}")
-    # shortcut: GPU-Zeit = Dauer des Modellaufrufs inkl. Ladezeit; die OpenAI-API liefert keine Eval-Dauer, bei Bedarf nativ abfragen.
     gpu_sekunden = time.perf_counter() - modell_start
     if r.is_error:
         raise HTTPException(502, f"Modell-API antwortet {r.status_code}: {r.text}")
@@ -149,6 +163,7 @@ async def auslesen(
         pipeline=pipeline,
         modell=daten.get("model", modell),
         laufzeit_s=time.perf_counter() - start,
+        ladezeit_s=ladezeit_s,
         eingabetokens=daten["usage"]["prompt_tokens"],
         ausgabetokens=daten["usage"]["completion_tokens"],
         gpu_sekunden=gpu_sekunden,

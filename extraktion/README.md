@@ -18,4 +18,6 @@ optional `beispiele` als JSON-Liste mit höchstens 2 Einträgen `{dokument_text 
 
 `wahrscheinlichkeiten` bildet JSON-Pointer der Felder (z. B. `/kopfdaten/iban`) auf die kleinste
 Token-Wahrscheinlichkeit im Wert ab. Liefert die Modell-API keine Logprobs, bleibt die Abbildung leer.
-`gpu_sekunden` ist die Dauer des Modellaufrufs, einschließlich einer etwaigen Ladezeit des Modells.
+Vor jedem Aufruf lädt der Dienst das Modell über Ollamas `/api/generate` vor. `ladezeit_s` ist die Dauer dieses Vorladens
+(0 bei llama.cpp, das den Endpunkt nicht kennt), `gpu_sekunden` die Dauer des eigentlichen Modellaufrufs ohne Ladezeit.
+Bilder (Scans) werden wie PDFs auf A4 mit 150 dpi verkleinert, also auf höchstens 1754 px an der langen Seite.

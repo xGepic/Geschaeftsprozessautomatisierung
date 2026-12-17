@@ -2,6 +2,7 @@ import io
 import json
 import math
 import re
+import time
 from pathlib import Path
 
 import httpx
@@ -46,11 +47,18 @@ def modell_antwort(inhalt: str, logprob=lambda token: math.log(0.99), mit_logpro
 class ModellAttrappe:
     """Attrappe der OpenAI-kompatiblen Modell-API; merkt sich die Anfragen."""
 
-    def __init__(self, antwort):
+    def __init__(self, antwort, laden: httpx.Response, ladedauer: float):
         self.antwort = antwort  # dict, httpx.Response oder Exception
+        self.laden = laden  # Antwort auf Ollamas Vorladen über /api/generate
+        self.ladedauer = ladedauer
         self.anfragen: list[dict] = []
+        self.ladeanfragen: list[dict] = []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/generate":
+            self.ladeanfragen.append(json.loads(request.content))
+            time.sleep(self.ladedauer)
+            return self.laden
         self.anfragen.append(json.loads(request.content))
         assert request.url.path.endswith("/chat/completions")
         if isinstance(self.antwort, Exception):
@@ -65,8 +73,8 @@ def dienst():
     """Liefert (TestClient, Setzer der Modellantwort)."""
     attrappen = []
 
-    def mit_antwort(antwort) -> ModellAttrappe:
-        attrappe = ModellAttrappe(antwort)
+    def mit_antwort(antwort, laden=httpx.Response(200, json={"done": True, "done_reason": "load"}), ladedauer=0.0):
+        attrappe = ModellAttrappe(antwort, laden, ladedauer)
         attrappen.append(attrappe)
         app.dependency_overrides[modell_client] = lambda: httpx.AsyncClient(
             transport=httpx.MockTransport(attrappe), base_url="http://modell/v1"
