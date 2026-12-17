@@ -48,6 +48,8 @@ app.MapPost("/buchungen", async ([FromHeader(Name = "Idempotency-Key")] string? 
 {
     if (string.IsNullOrWhiteSpace(key))
         return Results.Problem("Header Idempotency-Key fehlt.", statusCode: 400);
+    if (Text(rechnung["dokumenttyp"]) is not { } dokumenttyp || !Buchung.BuchbareDokumenttypen.Contains(dokumenttyp))
+        return Results.Problem($"Dokumenttyp „{Text(rechnung["dokumenttyp"])}“ ist nicht buchbar, nur {string.Join(" oder ", Buchung.BuchbareDokumenttypen)}.", statusCode: 400);
     var kopf = rechnung["kopfdaten"];
     var lieferant = Text(kopf?["lieferant"]?["name"]);
     var nummer = Text(kopf?["rechnungsnummer"]);
@@ -63,7 +65,7 @@ app.MapPost("/buchungen", async ([FromHeader(Name = "Idempotency-Key")] string? 
     }
 
     if (await Bestehende() is { } ergebnis) return ergebnis;
-    var buchung = Buchung.Neu(key, lieferant, nummer,
+    var buchung = Buchung.Neu(key, dokumenttyp, lieferant, nummer,
         kopf?["bruttobetrag"] is JsonValue b && b.TryGetValue<decimal>(out var betrag) ? betrag : null, rechnung.ToJsonString());
     db.Buchungen.Add(buchung);
     try
@@ -85,5 +87,5 @@ static string? Text(JsonNode? knoten) => knoten is JsonValue wert && wert.TryGet
 
 static object Darstellung(Buchung b) => new
 {
-    b.Buchungsnummer, b.IdempotenzKey, b.Lieferant, b.Rechnungsnummer, b.Bruttobetrag, b.GebuchtAm,
+    b.Buchungsnummer, b.IdempotenzKey, b.Dokumenttyp, b.Lieferant, b.Rechnungsnummer, b.Bruttobetrag, b.GebuchtAm,
 };

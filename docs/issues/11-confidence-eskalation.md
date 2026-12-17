@@ -13,4 +13,5 @@
 - [ ] Die Schwellwerte stehen pro Modell in der Konfiguration
 - [ ] Die Fallback-Stufe aus Ticket 01 ist umgesetzt. Ist es die Übereinstimmung beider Modelle, laufen alle Dokumente durch beide.
 - [ ] Fast-Path-Vorgänge bekommen Confidence 1
+- [ ] Bei einer Mahnung ist der Hinweis „gemahnte Rechnung gebucht/nicht gebucht“ nur so gut wie die ausgelesene Rechnungsnummer. Ist die Confidence von Lieferant oder Rechnungsnummer unsicher, wird vor dem Hinweis eskaliert.
 - [ ] Integrationstests an Teststelle 1 decken Dunkelverarbeitung, Eskalation mit Erfolg, Eskalation ohne Erfolg und fachlichen Verstoß ohne Eskalation ab

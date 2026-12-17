@@ -52,6 +52,11 @@ namespace Eingangsrechnungen.ErpMock.Migrationen
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<string>("Dokumenttyp")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<DateTimeOffset>("GebuchtAm")
                         .HasColumnType("datetimeoffset");
 

@@ -67,7 +67,8 @@ def _pflichtangaben_vollstaendig(rechnung: dict, land: str) -> bool:
 
 
 def verstoesse(rechnung: dict, land: str, stammdaten: dict, gebucht: set[tuple[str, str]]) -> list[str]:
-    """Erwartete Regelverstöße einer Rechnung oder Gutschrift; Mahnung und Sonstiges haben keine."""
+    """Erwartete Regelverstöße einer Rechnung oder Gutschrift; Mahnung und Sonstiges haben keine.
+    Der Kern meldet für sie die Prüfgründe mahnung bzw. kein_rechnungsdokument; das sind keine Regelverstöße."""
     if rechnung["dokumenttyp"] not in BUCHBAR:
         return []
     k = rechnung["kopfdaten"]

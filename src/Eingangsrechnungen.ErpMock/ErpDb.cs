@@ -14,6 +14,7 @@ public sealed class ErpDb(DbContextOptions<ErpDb> options) : DbContext(options)
         model.Entity<Bestellung>().Property(b => b.Betrag).HasPrecision(18, 2);
         model.Entity<Buchung>().Property(b => b.Bruttobetrag).HasPrecision(18, 2);
         model.Entity<Buchung>().HasIndex(b => b.IdempotenzKey).IsUnique();
+        model.Entity<Buchung>().Property(b => b.Dokumenttyp).HasMaxLength(20);
         // Dubletten auch auf Zielsystemseite abfangen (SPEC: Lieferant plus Rechnungsnummer), unabhängig von der Schreibweise
         model.Entity<Buchung>().Property(b => b.LieferantSchluessel).HasMaxLength(200);
         model.Entity<Buchung>().HasIndex(b => new { b.LieferantSchluessel, b.Rechnungsnummer }).IsUnique();
@@ -77,15 +78,19 @@ public sealed class Buchung
     public string? Lieferant { get; init; }
     public string? LieferantSchluessel { get; private init; }
     public string? Rechnungsnummer { get; init; }
+    /// <summary>Rechnung oder Gutschrift; Mahnung und Sonstiges sind nicht buchbar.</summary>
+    public required string Dokumenttyp { get; init; }
     public decimal? Bruttobetrag { get; init; }
     public required string Rechnung { get; init; }  // Rechnung nach schema/rechnung.schema.json
     public DateTimeOffset GebuchtAm { get; init; } = DateTimeOffset.UtcNow;
     public string Buchungsnummer => $"BU-{Id:D6}";
 
-    public static Buchung Neu(string idempotenzKey, string? lieferant, string? rechnungsnummer, decimal? bruttobetrag, string rechnung) =>
+    public static readonly string[] BuchbareDokumenttypen = ["Rechnung", "Gutschrift"];
+
+    public static Buchung Neu(string idempotenzKey, string dokumenttyp, string? lieferant, string? rechnungsnummer, decimal? bruttobetrag, string rechnung) =>
         new()
         {
-            IdempotenzKey = idempotenzKey, Lieferant = lieferant, LieferantSchluessel = Schluessel(lieferant),
+            IdempotenzKey = idempotenzKey, Dokumenttyp = dokumenttyp, Lieferant = lieferant, LieferantSchluessel = Schluessel(lieferant),
             Rechnungsnummer = rechnungsnummer, Bruttobetrag = bruttobetrag, Rechnung = rechnung,
         };
 

@@ -11,6 +11,7 @@
 - [ ] Regelverstöße sind rot am betroffenen Feld markiert, mit Meldungstext
 - [ ] Bei Betrugsverdacht erscheint ein auffälliger Warnbanner
 - [ ] „Freigeben“ führt zur Buchung, „Ablehnen“ verlangt eine Begründung
+- [ ] Mahnung und Sonstiges lassen sich nicht freigeben, nur ablehnen bzw. erledigen. Der ERP-Mock lehnt ihre Buchung ab (400), ein freigegebener Vorgang bliebe sonst hängen.
 - [ ] Freigeben und Ablehnen laufen über die Vorgangs-Schnittstelle und sind an Teststelle 1 getestet
 - [ ] Eine Ansicht zeigt den Audit-Trail eines Vorgangs mit allen Ereignissen
 - [ ] Kein Login

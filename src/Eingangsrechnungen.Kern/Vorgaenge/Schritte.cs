@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Eingangsrechnungen.Kern.Extraktion;
 using Eingangsrechnungen.Kern.Pruefung;
 using Eingangsrechnungen.Kern.Zielsystem;
@@ -39,9 +40,8 @@ public sealed class Schritte(
 
         // Freigegebene hat ein Sachbearbeiter schon geprüft; nur frisch ausgelesene laufen durch die Regeln.
         // shortcut: Auslesebedingte Verstöße werden sofort Prüffall; Ticket 11 eskaliert sie erst an das große Modell.
-        if (vorgang.Zustand == Zustand.Ausgelesen
-            && auslesebedingt.Pruefen(vorgang.Rechnung()).Concat(await fachlich.PruefenAsync(vorgang.Rechnung(), ct)).ToList()
-                is { Count: > 0 } verstoesse)
+        // shortcut: Eine freigegebene Mahnung oder Sonstiges lehnt das Zielsystem ab (400, Job schlägt fehl); Ticket 12 verbietet ihre Freigabe.
+        if (vorgang.Zustand == Zustand.Ausgelesen && await PruefenAsync(vorgang.Rechnung(), ct) is { Count: > 0 } verstoesse)
         {
             vorgang.ZurPruefung(verstoesse);
             await db.SaveChangesAsync(ct);
@@ -56,4 +56,13 @@ public sealed class Schritte(
                 "Im Zielsystem ist diese Eingangsrechnung (Lieferant und Rechnungsnummer) bereits gebucht.")]);
         await db.SaveChangesAsync(ct);
     }
+
+    /// <summary>Rechnung und Gutschrift laufen durch alle Regeln; Mahnung und Sonstiges werden nie gebucht.</summary>
+    private async Task<List<Verstoss>> PruefenAsync(JsonObject rechnung, CancellationToken ct) =>
+        (string?)rechnung["dokumenttyp"] switch
+        {
+            "Mahnung" => [await fachlich.MahnungPruefenAsync(rechnung, ct)],
+            "Sonstiges" => [Regeln.KeinRechnungsdokument.Verletzt("Sonstiges: kein Rechnungsdokument (z. B. Lieferschein oder Werbung). Aussortieren.")],
+            _ => [.. auslesebedingt.Pruefen(rechnung), .. await fachlich.PruefenAsync(rechnung, ct)],
+        };
 }

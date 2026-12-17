@@ -53,6 +53,21 @@ public sealed class ErpMockTests(SqlServer sql) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.BadRequest, (await BuchenAsync(null, "RE-7")).StatusCode);
     }
 
+    [Theory]
+    [InlineData("Mahnung")]
+    [InlineData("Sonstiges")]
+    [InlineData(null)]
+    public async Task Nur_Rechnung_und_Gutschrift_sind_buchbar(string? dokumenttyp)
+    {
+        var rechnung = ExtraktionsAttrappe.Rechnung("RE-7");
+        rechnung["dokumenttyp"] = dokumenttyp;
+        var anfrage = new HttpRequestMessage(HttpMethod.Post, "/buchungen") { Content = JsonContent.Create(rechnung) };
+        anfrage.Headers.Add("Idempotency-Key", "vorgang-1");
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await _system.Erp.SendAsync(anfrage)).StatusCode);
+        Assert.Empty((await _system.Erp.GetFromJsonAsync<JsonArray>("/buchungen"))!);
+    }
+
     [Fact]
     public async Task Gleichzeitige_Wiederholungen_buchen_genau_einmal()
     {

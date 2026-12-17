@@ -32,6 +32,10 @@ Ohne Stammdaten ist jeder Lieferant unbekannt und jeder Vorgang ein Prüffall.
 Für die erzeugten Testdaten muss der Kern den Stichtag des Datensatzes nutzen: `Pruefung__Stichtag=2026-12-15`
 (Einstellung `Pruefung:Stichtag`), sonst veralten die Rechnungsdaten.
 
+**Dokumenttypen:** Rechnungen und Gutschriften werden geprüft und gebucht; der ERP-Mock speichert den Dokumenttyp.
+Mahnungen und Sonstiges werden nie gebucht, sondern Prüffall (`mahnung` mit Hinweis, ob die gemahnte Rechnung
+gebucht ist, bzw. `kein_rechnungsdokument`).
+
 ## Tests
 
 ```sh

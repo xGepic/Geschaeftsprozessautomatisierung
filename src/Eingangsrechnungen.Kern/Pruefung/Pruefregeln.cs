@@ -34,6 +34,10 @@ public static class Regeln
     public static readonly Regel BestellnummerFehlt = new("bestellnummer_fehlt", Regel.Fachlich, ["/kopfdaten/bestellnummer"]);
     public static readonly Regel Bestellabweichung = new("bestellabweichung", Regel.Fachlich, ["/kopfdaten/bestellnummer", "/kopfdaten/steuern"]);
     public static readonly Regel Dublette = new("dublette", Regel.Fachlich, ["/kopfdaten/lieferant/name", "/kopfdaten/rechnungsnummer"]);
+
+    // Nicht buchbare Dokumenttypen: immer Prüffall ohne Eskalation, daher fachlich. Die Ground Truth führt sie nicht als Verstöße.
+    public static readonly Regel Mahnung = new("mahnung", Regel.Fachlich, ["/dokumenttyp", "/kopfdaten/lieferant/name", "/kopfdaten/rechnungsnummer"]);
+    public static readonly Regel KeinRechnungsdokument = new("kein_rechnungsdokument", Regel.Fachlich, ["/dokumenttyp"]);
 }
 
 /// <summary>Fachliche Prüfregeln: Abgleich der ausgelesenen Rechnung mit den Stammdaten des Zielsystems.</summary>
@@ -69,6 +73,18 @@ public sealed class FachlichePruefung(IZielsystem zielsystem)
             verstoesse.Add(Regeln.Dublette.Verletzt(
                 $"Die Rechnungsnummer {nummer} von {lieferant.Name} ist im Zielsystem bereits gebucht."));
         return verstoesse;
+    }
+
+    /// <summary>Eine Mahnung wird nie gebucht; der Grund sagt, ob die gemahnte Rechnung (Lieferant plus Rechnungsnummer) schon gebucht ist.</summary>
+    public async Task<Verstoss> MahnungPruefenAsync(JsonObject mahnung, CancellationToken ct)
+    {
+        var kopf = mahnung["kopfdaten"];
+        if (Text(kopf?["lieferant"]?["name"]) is not { } name || Text(kopf?["rechnungsnummer"]) is not { } nummer)
+            return Regeln.Mahnung.Verletzt(
+                "Mahnung: Ob die gemahnte Rechnung gebucht ist, lässt sich nicht feststellen, weil Lieferant oder Rechnungsnummer fehlen.");
+        return await zielsystem.IstGebuchtAsync(name, nummer, ct)
+            ? Regeln.Mahnung.Verletzt($"Mahnung zur Rechnung {nummer} von {name}: Die gemahnte Rechnung ist bereits gebucht. Zahlungsstand klären, nicht erneut buchen.")
+            : Regeln.Mahnung.Verletzt($"Mahnung zur Rechnung {nummer} von {name}: Die gemahnte Rechnung ist nicht gebucht. Klären, ob sie eingegangen ist.");
     }
 
     /// <summary>2-Way-Match: Die Bestellung existiert, gehört zum Lieferanten, und der Nettobetrag weicht höchstens 2 % oder 5 € ab (der kleinere Wert zählt).</summary>
