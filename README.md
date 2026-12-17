@@ -32,10 +32,11 @@ oder auslesebedingtem Verstoß liest `Extraktion:GrossesModell` ein zweites Mal 
 dieselbe Prüfung ohne weitere Eskalation. Jede Entscheidung steht mit Confidence, Schwellwert und unsicheren Feldern im
 Ereignis „Geprüft“. Schwellwerte je Modell stehen in `Extraktion:Schwellwerte`, vorläufig 0,9 bis zur
 Kalibrierung (Ticket 17).
-**Fast-Path:** XRechnung (UBL, CII) und ZUGFeRD/Factur-X-PDFs liest der Kern ohne Python-Dienst direkt aus dem XML (Pipeline
-`fastpath`, Confidence 1, keine Eskalation, dieselben Regeln). Geprüft wird gegen die XSD von CII D16B und UBL 2.1
+**Fast-Path:** XRechnung (UBL, CII), ZUGFeRD/Factur-X-PDFs und ebInterface 6.0/6.1 liest der Kern ohne Python-Dienst direkt aus dem XML (Pipeline
+`fastpath`, Confidence 1, keine Eskalation, dieselben Regeln). Geprüft wird gegen die XSD von CII D16B, UBL 2.1 und ebInterface
 (`src/Eingangsrechnungen.Kern/ERechnung/xsd`). Ungültiges XML, Schemaverstöße und unbekannte Profile werden Prüffall
-(`e_rechnung_ungueltig`). ZUGFeRD MINIMUM und BASIC WL laufen vorerst über den normalen Auslesepfad (Ticket 15).
+(`e_rechnung_ungueltig`). Bei ZUGFeRD MINIMUM und BASIC WL gelten die Kopfdaten (BASIC WL: auch die Steuerzeilen) aus dem XML, die Positionen liest der
+Extraktionsdienst. Reine XML-Rechnungen zeigt die Prüfoberfläche statt des Originals als lesbare Felder.
 Originaldokumente liegen unter `daten/originale/`, benannt nach ihrem SHA-256-Hash.
 
 **Stammdaten:** Der ERP-Mock importiert beim Start `daten/testdaten/stammdaten.json` (vorher `cd generator && uv run testdaten`),

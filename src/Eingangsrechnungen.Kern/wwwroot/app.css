@@ -68,5 +68,8 @@ th, td { padding: 0.25rem 0.75rem; text-align: left; border-bottom: 1px solid #c
 .felder caption { text-align: left; font-weight: 600; }
 .aktionen { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 1rem 0; }
 .aktionen textarea { flex: 1 1 20rem; }
+.xml-ansicht { border: 1px solid #ccc; padding: 0.5rem 1rem; }
+.xml-ansicht dl { display: grid; grid-template-columns: 11rem 1fr; gap: 0.15rem 0.5rem; }
+.xml-ansicht dd { margin: 0; }
 .audit pre { margin: 0; white-space: pre-wrap; font-size: 0.85em; }
 @media (max-width: 60rem) { .pruefung { grid-template-columns: 1fr; } }

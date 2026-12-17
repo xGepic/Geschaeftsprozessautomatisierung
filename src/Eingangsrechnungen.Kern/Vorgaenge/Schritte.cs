@@ -105,8 +105,11 @@ public sealed class Schritte(
         var pipeline = config["Extraktion:Pipeline"];
         if (pipeline is not ("auto" or "ocr" or "vision"))
             throw new InvalidOperationException($"Extraktion:Pipeline muss auto, ocr oder vision sein, nicht „{pipeline}“.");
-        return await extraktion.AuslesenAsync(await originale.LesenAsync(vorgang.Hash, ct),
-            vorgang.Dateiname, vorgang.Inhaltstyp, pipeline, modell, ct);
+        var original = await originale.LesenAsync(vorgang.Hash, ct);
+        var antwort = await extraktion.AuslesenAsync(original, vorgang.Dateiname, vorgang.Inhaltstyp, pipeline, modell, ct);
+        // ZUGFeRD MINIMUM und BASIC WL: Die Kopfdaten gelten aus dem XML, auch nach einer Eskalation.
+        // shortcut: liest das Original ein zweites Mal (nach FastPath), merkbar erst bei großen PDFs in Menge; dann das Lesen-Ergebnis am Vorgang merken.
+        return ERechnungen.Lesen(original) is { Teilprofil: true } teilprofil ? ERechnungen.MitKopfdaten(antwort, teilprofil) : antwort;
     }
 
     private string Einstellung(string schluessel) =>

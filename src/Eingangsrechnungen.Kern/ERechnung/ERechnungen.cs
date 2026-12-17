@@ -9,8 +9,8 @@ using UglyToad.PdfPig;
 namespace Eingangsrechnungen.Kern.ERechnung;
 
 /// <summary>Eine erkannte E-Rechnung, ohne Modell aus dem XML gelesen.</summary>
-/// <param name="Format">CII, UBL oder unbekannt.</param>
-/// <param name="Profil">CustomizationID (UBL) bzw. GuidelineSpecifiedDocumentContextParameter/ID (CII).</param>
+/// <param name="Format">CII, UBL, ebInterface oder unbekannt.</param>
+/// <param name="Profil">CustomizationID (UBL), GuidelineSpecifiedDocumentContextParameter/ID (CII) bzw. Namespace (ebInterface).</param>
 /// <param name="Teilprofil">MINIMUM oder BASIC WL in einem PDF: keine vollständige E-Rechnung, die Positionen fehlen.</param>
 /// <param name="Rechnung">Nach schema/rechnung.schema.json gemappt; bei nicht lesbarem XML ohne Werte.</param>
 /// <param name="Fehler">Formatfehler (XSD, unbekanntes Profil, nicht lesbares XML); jeder macht den Vorgang zum Prüffall.</param>
@@ -30,7 +30,7 @@ public sealed record ERechnung(string Format, string? Profil, bool Teilprofil, J
     }.ToJsonString();
 }
 
-/// <summary>E-Rechnungs-Fast-Path: erkennt XRechnung (UBL, CII) und ZUGFeRD/Factur-X und liest sie aus dem XML (SPEC: E-Rechnungs-Fast-Path).</summary>
+/// <summary>E-Rechnungs-Fast-Path: erkennt XRechnung (UBL, CII), ZUGFeRD/Factur-X und ebInterface 6.x und liest sie aus dem XML (SPEC: E-Rechnungs-Fast-Path).</summary>
 public static class ERechnungen
 {
     private static readonly string[] EingebetteteNamen = ["factur-x.xml", "zugferd-invoice.xml", "xrechnung.xml"];  // ZUGFeRD-invoice.xml: Vergleich ohne Groß-/Kleinschreibung
@@ -59,11 +59,45 @@ public static class ERechnungen
     }
 
     /// <summary>Wie <see cref="Lesen"/>, als Antwort im Format des Extraktionsdienstes; null, wenn der normale Auslesepfad gilt.</summary>
+    /// <remarks>MINIMUM und BASIC WL im PDF gehen über den Auslesepfad; dort ergänzt <see cref="MitKopfdaten"/> die Kopfdaten aus dem XML.</remarks>
     public static string? FastPath(byte[] inhalt)
     {
         var uhr = Stopwatch.StartNew();
-        // shortcut: MINIMUM und BASIC WL im PDF laufen vorerst ganz über den Auslesepfad; Ticket 15 übernimmt deren Kopfdaten aus dem XML.
         return Lesen(inhalt) is { Teilprofil: false } eRechnung ? eRechnung.Antwort(uhr.Elapsed) : null;
+    }
+
+    /// <summary>Teilprofil MINIMUM oder BASIC WL: Kopfdaten und Steuerzeilen aus dem XML, die Positionen aus dem Auslesepfad (SPEC: Profile MINIMUM und BASIC WL).</summary>
+    /// <param name="antwort">Antwort des Extraktionsdienstes zum selben PDF.</param>
+    /// <returns>Die Antwort mit den Werten des XML (Wahrscheinlichkeit 1) dort, wo das XML einen Wert hat.</returns>
+    public static string MitKopfdaten(string antwort, ERechnung teilprofil)
+    {
+        var ergebnis = JsonNode.Parse(antwort)!.AsObject();
+        var rechnung = ergebnis["rechnung"]!.AsObject();
+        var wahrscheinlichkeiten = ergebnis["wahrscheinlichkeiten"] as JsonObject ?? [];
+        var xml = teilprofil.Rechnung;
+        rechnung["dokumenttyp"] = xml["dokumenttyp"]!.DeepClone();
+        wahrscheinlichkeiten["/dokumenttyp"] = 1.0;
+        // MINIMUM hat keine Steuerzeilen; BASIC WL hat sie, dann ersetzen sie die ausgelesenen ganz.
+        if (xml["kopfdaten"]!["steuern"] is JsonArray { Count: > 0 } steuern)
+        {
+            foreach (var zeiger in wahrscheinlichkeiten.Select(w => w.Key).Where(z => z.StartsWith("/kopfdaten/steuern/")).ToList())
+                wahrscheinlichkeiten.Remove(zeiger);
+            if (rechnung["kopfdaten"] is JsonObject kopf) kopf["steuern"] = steuern.DeepClone();
+        }
+        foreach (var (zeiger, wert) in Rechnungsschema.Blaetter(xml["kopfdaten"], "/kopfdaten").Where(b => b.Value is not null))
+        {
+            var teile = zeiger.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            // Fehlt ein Elternobjekt in der Antwort, bleibt der ausgelesene Stand; die Schemaprüfung meldet ihn.
+            if (teile[..^1].Aggregate((JsonNode?)rechnung, (k, t) => k is JsonArray a ? a.ElementAtOrDefault(int.Parse(t)) : k?[t]) is not JsonObject eltern)
+                continue;
+            eltern[teile[^1]] = wert!.DeepClone();
+            wahrscheinlichkeiten[zeiger] = 1.0;
+        }
+        ergebnis["wahrscheinlichkeiten"] = wahrscheinlichkeiten;
+        ergebnis["format"] = teilprofil.Format;
+        ergebnis["profil"] = teilprofil.Profil;
+        ergebnis["xml_fehler"] = new JsonArray([.. teilprofil.Fehler.Select(f => JsonValue.Create(f))]);
+        return ergebnis.ToJsonString();
     }
 
     private static bool SiehtNachXmlAus(byte[] inhalt)
@@ -104,28 +138,45 @@ public static class ERechnungen
         }
 
         var wurzel = dokument.Root!;
-        var cii = wurzel.Name == XName.Get("CrossIndustryInvoice", Abbildung.CiiNs);
-        if (!cii && wurzel.Name.NamespaceName is not (Abbildung.UblRechnungNs or Abbildung.UblGutschriftNs))
-            // Auch ZUGFeRD 1.0 (CrossIndustryDocument): eine unbekannte Version.
-            return new("unbekannt", null, false, Abbildung.Leer(), [$"Unbekanntes XML-Format (Wurzelelement {wurzel.Name}); erkannt werden XRechnung, ZUGFeRD 2.x und Factur-X."]);
-        var (format, profil, rechnung) = cii
-            ? ("CII", Abbildung.CiiProfil(wurzel), Abbildung.Cii(wurzel))
-            : ("UBL", Abbildung.UblProfil(wurzel), Abbildung.Ubl(wurzel));
-
-        var teilprofil = profil is not null && Teilprofile.Any(p => profil.StartsWith(p, StringComparison.Ordinal));
+        var ns = wurzel.Name.NamespaceName;
         var fehler = new List<string>();
-        if (teilprofil && !ausPdf)
-            fehler.Add($"Das Profil {profil} (MINIMUM oder BASIC WL) ist keine vollständige E-Rechnung, und es gibt kein PDF dazu.");
-        else if (!teilprofil && profil != En16931 && !Vollprofile.Any(p => profil?.StartsWith(p, StringComparison.Ordinal) == true))
-            fehler.Add($"Unbekanntes Profil oder unbekannte Version: {profil ?? "(keine Kennung)"}.");
+        var teilprofil = false;
+        string format, profil;
+        JsonObject rechnung;
+        if (wurzel.Name == XName.Get("CrossIndustryInvoice", Abbildung.CiiNs) || ns is Abbildung.UblRechnungNs or Abbildung.UblGutschriftNs)
+        {
+            var cii = ns == Abbildung.CiiNs;
+            (format, profil, rechnung) = cii
+                ? ("CII", Abbildung.CiiProfil(wurzel) ?? "", Abbildung.Cii(wurzel))
+                : ("UBL", Abbildung.UblProfil(wurzel) ?? "", Abbildung.Ubl(wurzel));
+            teilprofil = Teilprofile.Any(p => profil.StartsWith(p, StringComparison.Ordinal));
+            if (teilprofil && !ausPdf)
+                fehler.Add($"Das Profil {profil} (MINIMUM oder BASIC WL) ist keine vollständige E-Rechnung, und es gibt kein PDF dazu.");
+            else if (!teilprofil && profil != En16931 && !Vollprofile.Any(p => profil.StartsWith(p, StringComparison.Ordinal)))
+                fehler.Add($"Unbekanntes Profil oder unbekannte Version: {(profil.Length > 0 ? profil : "(keine Kennung)")}.");
+        }
+        else if (wurzel.Name.LocalName == "Invoice" && ns.StartsWith(Abbildung.EbInterfaceBasis, StringComparison.Ordinal))
+        {
+            // ebInterface kennt keine Profile; die Version steht im Namespace (6p0, 6p1).
+            (format, profil) = ("ebInterface", ns);
+            if (Abbildung.EbInterfaceVersionen.Contains(ns))
+                rechnung = Abbildung.EbInterface(wurzel);
+            else
+                return new(format, profil, false, Abbildung.Leer(), [$"Unbekannte ebInterface-Version: {ns}; erkannt werden 6.0 und 6.1."]);
+        }
+        else
+            // Auch ZUGFeRD 1.0 (CrossIndustryDocument): eine unbekannte Version.
+            return new("unbekannt", null, false, Abbildung.Leer(),
+                [$"Unbekanntes XML-Format (Wurzelelement {wurzel.Name}); erkannt werden XRechnung, ZUGFeRD 2.x, Factur-X und ebInterface 6.x."]);
+
         dokument.Validate(Schemas.Value, (_, e) =>
         {
             if (fehler.Count < 10) fehler.Add($"XML-Schema, Zeile {e.Exception?.LineNumber}: {e.Message}");
         });
-        return new(format, profil, teilprofil && ausPdf, rechnung, fehler);
+        return new(format, profil is "" ? null : profil, teilprofil && ausPdf, rechnung, fehler);
     }
 
-    /// <summary>XSD von UN/CEFACT CII D16B und OASIS UBL 2.1; liegen im Ausgabeverzeichnis unter ERechnung/xsd.</summary>
+    /// <summary>XSD von UN/CEFACT CII D16B, OASIS UBL 2.1 und ebInterface 6.0/6.1; liegen im Ausgabeverzeichnis unter ERechnung/xsd.</summary>
     private static readonly Lazy<XmlSchemaSet> Schemas = new(() =>
     {
         var basis = Path.Combine(AppContext.BaseDirectory, "ERechnung", "xsd");
@@ -138,6 +189,8 @@ public static class ERechnungen
         schemas.Add(null, Path.Combine(basis, "cii", "CrossIndustryInvoice_100pD16B.xsd"));
         schemas.Add(null, Path.Combine(basis, "ubl", "maindoc", "UBL-Invoice-2.1.xsd"));
         schemas.Add(null, Path.Combine(basis, "ubl", "maindoc", "UBL-CreditNote-2.1.xsd"));
+        schemas.Add(null, Path.Combine(basis, "ebinterface", "ebinterface-6.0.xsd"));
+        schemas.Add(null, Path.Combine(basis, "ebinterface", "ebinterface-6.1.xsd"));
         schemas.Compile();
         return schemas;
     });

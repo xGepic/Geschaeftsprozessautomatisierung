@@ -73,6 +73,10 @@ else
             {
                 <img alt="Original @_vorgang.Dateiname" src="/api/vorgaenge/@Id/original" />
             }
+            else if (_vorgang.IstFastPath)
+            {
+                @XmlAnsicht()
+            }
             else
             {
                 <p>Das Original (@_vorgang.Inhaltstyp) lässt sich nicht anzeigen.</p>
@@ -252,6 +256,34 @@ else
             @if (unsicher)
             {
                 <span id="@(id)-unsicher" class="visuell-versteckt">Unsicher ausgelesen, mit dem Original vergleichen.</span>
+            }
+        </div>
+    };
+
+    /// <summary>Eine reine XML-Rechnung lesbar: die Felder, wie der Fast-Path sie aus dem XML gemappt hat, unverändert durch die Korrektur.</summary>
+    private RenderFragment XmlAnsicht() => __builder =>
+    {
+        <div class="xml-ansicht">
+            <h2>E-Rechnung (XML): ausgelesene Angaben</h2>
+            <dl>
+                @foreach (var (zeiger, name) in Rechnungsfelder.Kopfdaten)
+                {
+                    <dt>@name</dt>
+                    <dd>@Rechnungsfelder.Anzeige(Rechnungsfelder.Wert(_ausgelesen, zeiger))</dd>
+                }
+            </dl>
+            @foreach (var (titel, zeiger, spalten) in new[] { ("Steuern", "/kopfdaten/steuern", Rechnungsfelder.Steuerzeile), ("Positionen", "/positionen", Rechnungsfelder.Position) })
+            {
+                <table>
+                    <caption>@titel</caption>
+                    <thead><tr>@foreach (var s in spalten) { <th scope="col">@s.Name</th> }</tr></thead>
+                    <tbody>
+                        @foreach (var zeile in Rechnungsfelder.Wert(_ausgelesen, zeiger) as JsonArray ?? [])
+                        {
+                            <tr>@foreach (var s in spalten) { <td>@Rechnungsfelder.Anzeige(zeile?[s.Feld])</td> }</tr>
+                        }
+                    </tbody>
+                </table>
             }
         </div>
     };

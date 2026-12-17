@@ -13,6 +13,13 @@ internal static class Abbildung
     public const string CiiNs = "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100";
     public const string UblRechnungNs = "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2";
     public const string UblGutschriftNs = "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2";
+    public const string EbInterfaceBasis = "http://www.ebinterface.at/schema/";
+    // Präfix im XPath je Version; die Felder des Mappings sind in 6.0 und 6.1 gleich.
+    private static readonly Dictionary<string, string> EbInterfacePraefix = new()
+    {
+        [EbInterfaceBasis + "6p0/"] = "eb60", [EbInterfaceBasis + "6p1/"] = "eb61",
+    };
+    public static IEnumerable<string> EbInterfaceVersionen => EbInterfacePraefix.Keys;
 
     private static readonly XmlNamespaceManager Ns = Namensraeume();
 
@@ -26,6 +33,7 @@ internal static class Abbildung
         ns.AddNamespace("cn", UblGutschriftNs);
         ns.AddNamespace("cac", "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2");
         ns.AddNamespace("cbc", "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2");
+        foreach (var (uri, praefix) in EbInterfacePraefix) ns.AddNamespace(praefix, uri);
         return ns;
     }
 
@@ -127,6 +135,55 @@ internal static class Abbildung
             }));
     }
 
+    // ebInterface-Dokumenttypen, die eine Gutschrift sind; alle übrigen (Invoice, FinalSettlement …) gelten als Rechnung.
+    private static readonly string[] EbInterfaceGutschrift = ["CreditMemo", "SelfBilling", "SubsequentCredit"];
+
+    public static JsonObject EbInterface(XElement wurzel)
+    {
+        var e = EbInterfacePraefix[wurzel.Name.NamespaceName];
+        string P(string pfad) => pfad.Replace("eb:", e + ":");
+        var lieferant = Element(wurzel, P("eb:Biller"));
+        var empfaenger = Element(wurzel, P("eb:InvoiceRecipient"));
+        var lieferung = Element(wurzel, P("eb:Delivery"));
+        var von = Text(lieferung, P("eb:Date")) ?? Text(lieferung, P("eb:Period/eb:FromDate"));
+        var bis = Text(lieferung, P("eb:Date")) ?? Text(lieferung, P("eb:Period/eb:ToDate"));
+
+        return Rechnung(
+            // UNTDID-Code wie bei CII und UBL, damit Rechnung() eine Regel für alle Formate hat.
+            dokumenttyp: EbInterfaceGutschrift.Contains(wurzel.Attribute("DocumentType")?.Value) ? "381" : "380",
+            lieferant: EbInterfacePartei(lieferant, P),
+            ustIdnr: EbInterfaceUid(Text(lieferant, P("eb:VATIdentificationNumber"))),
+            steuernummer: null,  // ebInterface führt nur die UID
+            empfaenger: EbInterfacePartei(empfaenger, P),
+            empfaengerUid: EbInterfaceUid(Text(empfaenger, P("eb:VATIdentificationNumber"))),
+            rechnungsnummer: Text(wurzel, P("eb:InvoiceNumber")),
+            rechnungsdatum: Text(wurzel, P("eb:InvoiceDate")),
+            von: von, bis: bis,
+            bestellnummer: Text(empfaenger, P("eb:OrderReference/eb:OrderID")),
+            waehrung: wurzel.Attribute("InvoiceCurrency")?.Value,
+            // Ohne TaxAmount ist die Steuer 0 (befreit oder nicht steuerbar).
+            steuern: Alle(wurzel, P("eb:Tax/eb:TaxItem")).Select(s =>
+                Steuerzeile(Zahl(s, P("eb:TaxPercent")), Zahl(s, P("eb:TaxableAmount")), Zahl(s, P("eb:TaxAmount")) ?? 0)),
+            brutto: Zahl(wurzel, P("eb:TotalGrossAmount")),
+            iban: Kennung(Text(wurzel, P("eb:PaymentMethod/eb:UniversalBankTransaction/eb:BeneficiaryAccount/eb:IBAN"))),
+            faellig: Text(wurzel, P("eb:PaymentConditions/eb:DueDate")),
+            positionen: Alle(wurzel, P("eb:Details/eb:ItemList/eb:ListLineItem")).Select(p =>
+            {
+                var menge = Element(p, P("eb:Quantity"));
+                var preis = Element(p, P("eb:UnitPrice"));
+                return Position(
+                    Text(p, P("eb:Description")), Zahl(menge), menge?.Attribute("Unit")?.Value,
+                    Zahl(preis), decimal.TryParse(preis?.Attribute("BaseQuantity")?.Value, CultureInfo.InvariantCulture, out var basis) ? basis : null,
+                    Zahl(p, P("eb:TaxItem/eb:TaxPercent")), Zahl(p, P("eb:LineItemAmount")));
+            }));
+    }
+
+    private static (string? Name, string? Anschrift) EbInterfacePartei(XElement? partei, Func<string, string> p)
+    {
+        var adresse = Element(partei, p("eb:Address"));
+        return (Text(adresse, p("eb:Name")), Anschrift([Text(adresse, p("eb:Street"))], Text(adresse, p("eb:ZIP")), Text(adresse, p("eb:Town"))));
+    }
+
     private static (string? Name, string? Anschrift) CiiPartei(XElement? partei)
     {
         var adresse = Element(partei, "ram:PostalTradeAddress");
@@ -212,4 +269,7 @@ internal static class Abbildung
 
     /// <summary>USt-IdNr. und IBAN ohne Leerzeichen, wie die Formatregeln sie erwarten.</summary>
     private static string? Kennung(string? wert) => wert?.Replace(" ", "");
+
+    /// <summary>ebInterface verlangt die UID und schreibt "00000000", wenn es keine gibt.</summary>
+    private static string? EbInterfaceUid(string? wert) => Kennung(wert) is "00000000" ? null : Kennung(wert);
 }
