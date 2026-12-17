@@ -105,7 +105,7 @@ public sealed class PruefregelTests(SqlServer sql) : IAsyncLifetime
         var vorgang = await VerarbeitenAsync(r =>
         {
             r["kopfdaten"]!["bestellnummer"] = bestellnummer;
-            SetzeNetto(r, netto);
+            ExtraktionsAttrappe.NettoSetzen(r, netto);
         });
 
         if (gebucht)
@@ -114,23 +114,10 @@ public sealed class PruefregelTests(SqlServer sql) : IAsyncLifetime
             Assert.Equal(["bestellabweichung"], Kennungen(vorgang));
     }
 
-    /// <summary>Setzt den Nettobetrag stimmig: eine Position, Steuer 19 %, Brutto.</summary>
-    private static void SetzeNetto(JsonObject rechnung, decimal netto)
-    {
-        var steuer = Math.Round(netto * 0.19m, 2, MidpointRounding.AwayFromZero);
-        var kopf = rechnung["kopfdaten"]!;
-        kopf["steuern"]![0]!["nettobetrag"] = netto;
-        kopf["steuern"]![0]!["steuerbetrag"] = steuer;
-        kopf["bruttobetrag"] = netto + steuer;
-        rechnung["positionen"]![0]!["menge"] = 1;
-        rechnung["positionen"]![0]!["einzelpreis_netto"] = netto;
-        rechnung["positionen"]![0]!["betrag_netto"] = netto;
-    }
-
     public static TheoryData<string, string, string> Verstoesse => new()
     {
         // Feld (JSON-Pointer), ausgelesener Wert als JSON, erwartete Kennung
-        { "/kopfdaten/ust_idnr", "\"DE999999999\"", "ust_idnr_abweichend" },
+        { "/kopfdaten/ust_idnr", "\"DE100000008\"", "ust_idnr_abweichend" },
         { "/kopfdaten/bestellnummer", "null", "bestellnummer_fehlt" },
     };
 

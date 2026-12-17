@@ -8,7 +8,8 @@ namespace Eingangsrechnungen.Kern.Vorgaenge;
 
 /// <summary>Die Hintergrundschritte eines Vorgangs. Hangfire führt Jobs mindestens einmal aus, daher prüft jeder Schritt den Zustand.</summary>
 public sealed class Schritte(
-    KernDb db, Originale originale, Extraktionsdienst extraktion, IZielsystem zielsystem, FachlichePruefung pruefung,
+    KernDb db, Originale originale, Extraktionsdienst extraktion, IZielsystem zielsystem,
+    AuslesebedingtePruefung auslesebedingt, FachlichePruefung fachlich,
     IBackgroundJobClient jobs, IConfiguration config)
 {
     public const string ExtraktionsQueue = "extraktion";
@@ -37,7 +38,10 @@ public sealed class Schritte(
         if (vorgang.Zustand is not (Zustand.Ausgelesen or Zustand.Freigegeben)) return;
 
         // Freigegebene hat ein Sachbearbeiter schon geprüft; nur frisch ausgelesene laufen durch die Regeln.
-        if (vorgang.Zustand == Zustand.Ausgelesen && await pruefung.PruefenAsync(vorgang.Rechnung(), ct) is { Count: > 0 } verstoesse)
+        // shortcut: Auslesebedingte Verstöße werden sofort Prüffall; Ticket 11 eskaliert sie erst an das große Modell.
+        if (vorgang.Zustand == Zustand.Ausgelesen
+            && auslesebedingt.Pruefen(vorgang.Rechnung()).Concat(await fachlich.PruefenAsync(vorgang.Rechnung(), ct)).ToList()
+                is { Count: > 0 } verstoesse)
         {
             vorgang.ZurPruefung(verstoesse);
             await db.SaveChangesAsync(ct);

@@ -59,7 +59,7 @@ Eine lokal laufende Anwendung nimmt Eingangsrechnungen als PDF, Scan oder E-Rech
 
 22. Als Sachbearbeiter möchte ich, dass geprüft wird, ob die Positionen den Nettobetrag ergeben, Netto plus Steuer den Bruttobetrag und die Steuer dem Steuersatz entspricht, damit Rechenfehler auffallen.
 23. Als Sachbearbeiter möchte ich, dass nur in DE bzw. AT zulässige Steuersätze akzeptiert werden, damit falsche Steuersätze auffallen.
-24. Als Sachbearbeiter möchte ich, dass die gesetzlichen Pflichtangaben (DE § 14 UStG, AT § 11 UStG, inkl. Kleinbetragsregeln und AT-Empfänger-UID ab 10.000 €) geprüft werden, damit kein Vorsteuerabzug gefährdet ist.
+24. Als Sachbearbeiter möchte ich, dass die gesetzlichen Pflichtangaben (DE § 14 UStG, AT § 11 UStG, inkl. Kleinbetragsregeln und AT-Empfänger-UID über 10.000 €) geprüft werden, damit kein Vorsteuerabzug gefährdet ist.
 25. Als Sachbearbeiter möchte ich, dass ein Rechnungsdatum in der Zukunft oder älter als 12 Monate auffällt, damit Tipp- oder Auslesefehler beim Datum erkannt werden.
 26. Als Sachbearbeiter möchte ich, dass der Lieferant gegen die Stammdaten abgeglichen wird, damit Rechnungen unbekannter Lieferanten nicht automatisch gebucht werden.
 27. Als Sachbearbeiter möchte ich, dass USt-IdNr. und IBAN mit den Stammdaten übereinstimmen müssen und eine abweichende IBAN als Betrugsverdacht markiert wird, damit Zahlungsumleitungen auffallen.
@@ -216,7 +216,7 @@ Jede Regel hat eine Kennung, eine Art (**auslesebedingt** oder **fachlich**), di
 |---|---|
 | Positionen ergeben den Nettobetrag, Netto plus Steuer ergibt Brutto, die Steuer entspricht Netto × Steuersatz (Toleranz ±0,02 €) | auslesebedingt |
 | Steuersatz zulässig: DE 19/7/0 %, AT 20/13/10/0 % | auslesebedingt |
-| Gesetzliche Pflichtangaben nach DE § 14 UStG bzw. AT § 11 UStG. Kleinbetragsrechnung: DE bis 250 €, AT bis 400 €, verkürzter Katalog. AT ab 10.000 € brutto mit Empfänger-UID | auslesebedingt |
+| Gesetzliche Pflichtangaben nach DE § 14 UStG bzw. AT § 11 UStG. Kleinbetragsrechnung: DE bis 250 €, AT bis 400 €, verkürzter Katalog. AT über 10.000 € brutto mit Empfänger-UID; im vollen Katalog verlangt AT die UID des Lieferanten, DE USt-IdNr. oder Steuernummer | auslesebedingt |
 | Format: IBAN-Prüfziffer, Aufbau der USt-IdNr., Datum lesbar | auslesebedingt |
 | Datum plausibel: nicht in der Zukunft, nicht älter als 12 Monate | auslesebedingt |
 | Lieferant in den Stammdaten bekannt | fachlich |

@@ -80,7 +80,7 @@ Bekannte Grenzen:
 
 - Die digitalen PDFs sind nicht byteidentisch zwischen Läufen (Chromium schreibt das Erstelldatum hinein); Inhalt
   und Ground Truth sind gleich. Scans sind byteidentisch.
-- `pflichtangabe_fehlt` entfernt nur die USt-IdNr. des Lieferanten; die AT-Regel „ab 10.000 € Empfänger-UID“ wird
+- `pflichtangabe_fehlt` entfernt nur die USt-IdNr. des Lieferanten; die AT-Regel „über 10.000 € Empfänger-UID“ wird
   nie verletzt.
 - Gutschriften übernehmen die Positionen der Bestellung mit positiven Beträgen und laufen wie Rechnungen durch.
 

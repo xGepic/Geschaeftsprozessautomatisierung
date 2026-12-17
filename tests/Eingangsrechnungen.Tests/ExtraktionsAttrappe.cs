@@ -40,13 +40,27 @@ public sealed class ExtraktionsAttrappe : HttpMessageHandler
         };
     }
 
+    /// <summary>Setzt den Nettobetrag stimmig: eine Position zum Steuersatz der ersten Steuerzeile, Steuer und Brutto nachgerechnet.</summary>
+    public static void NettoSetzen(JsonObject rechnung, decimal netto)
+    {
+        var kopf = rechnung["kopfdaten"]!;
+        var zeile = kopf["steuern"]![0]!;
+        var steuer = Math.Round(netto * (decimal)zeile["steuersatz"]! / 100, 2, MidpointRounding.AwayFromZero);
+        zeile["nettobetrag"] = netto;
+        zeile["steuerbetrag"] = steuer;
+        kopf["bruttobetrag"] = netto + steuer;
+        rechnung["positionen"]![0]!["menge"] = 1;
+        rechnung["positionen"]![0]!["einzelpreis_netto"] = netto;
+        rechnung["positionen"]![0]!["betrag_netto"] = netto;
+    }
+
     public static JsonObject Rechnung(string rechnungsnummer) => JsonNode.Parse($$"""
         {
           "dokumenttyp": "Rechnung",
           "kopfdaten": {
             "lieferant": { "name": "Muster Bürobedarf GmbH", "anschrift": "Hauptstraße 1, 10115 Berlin" },
-            "ust_idnr": "DE123456789", "steuernummer": null,
-            "empfaenger": { "name": "Beispiel AG", "anschrift": "Ring 5, 1010 Wien", "uid": "ATU12345678" },
+            "ust_idnr": "DE123456788", "steuernummer": null,
+            "empfaenger": { "name": "Beispiel AG", "anschrift": "Ring 5, 1010 Wien", "uid": "ATU13585627" },
             "rechnungsnummer": "{{rechnungsnummer}}", "rechnungsdatum": "2026-11-30",
             "leistungszeitraum": { "von": "2026-11-28", "bis": "2026-11-28" },
             "bestellnummer": "B-7781", "waehrung": "EUR",

@@ -28,6 +28,10 @@ Originaldokumente liegen unter `daten/originale/`, benannt nach ihrem SHA-256-Ha
 aber nur in eine leere Datenbank. Ersetzen: `curl -X PUT http://localhost:5103/stammdaten -H "Content-Type: application/json" --data-binary @daten/testdaten/stammdaten.json`.
 Ohne Stammdaten ist jeder Lieferant unbekannt und jeder Vorgang ein Prüffall.
 
+**Prüfregeln:** Die Regel „Datum plausibel“ (nicht in der Zukunft, nicht älter als 12 Monate) misst am heutigen Tag.
+Für die erzeugten Testdaten muss der Kern den Stichtag des Datensatzes nutzen: `Pruefung__Stichtag=2026-12-15`
+(Einstellung `Pruefung:Stichtag`), sonst veralten die Rechnungsdaten.
+
 ## Tests
 
 ```sh

@@ -10,7 +10,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 TOLERANZ = Decimal("0.02")
 KLEINBETRAG = {"DE": Decimal(250), "AT": Decimal(400)}
-UID_PFLICHT_AT_AB = Decimal(10000)
+UID_PFLICHT_AT_UEBER = Decimal(10000)
 
 # Eingebauter Fehlerfall → Verstöße, die er (und nur er) auslösen muss
 FEHLERFAELLE: dict[str, list[str]] = {
@@ -59,9 +59,9 @@ def _pflichtangaben_vollstaendig(rechnung: dict, land: str) -> bool:
     brutto = d(k["bruttobetrag"])
     pflicht = [k["lieferant"]["name"], k["lieferant"]["anschrift"], k["rechnungsdatum"], rechnung["positionen"], k["steuern"]]
     if brutto > KLEINBETRAG[land]:
-        pflicht += [k["ust_idnr"] or k["steuernummer"], k["empfaenger"]["name"], k["empfaenger"]["anschrift"],
+        pflicht += [k["ust_idnr"] if land == "AT" else k["ust_idnr"] or k["steuernummer"], k["empfaenger"]["name"], k["empfaenger"]["anschrift"],
                     k["rechnungsnummer"], k["leistungszeitraum"]["von"]]
-    if land == "AT" and brutto >= UID_PFLICHT_AT_AB:
+    if land == "AT" and brutto > UID_PFLICHT_AT_UEBER:
         pflicht.append(k["empfaenger"]["uid"])
     return all(pflicht)
 

@@ -12,6 +12,8 @@ namespace Eingangsrechnungen.Tests;
 /// <summary>Kern und ERP-Mock echt, mit eigenen Datenbanken; der Extraktionsdienst ist eine Attrappe.</summary>
 public sealed class Aufbau(SqlServer sql) : IAsyncLifetime
 {
+    public const string Stichtag = "2026-12-15";
+
     public ExtraktionsAttrappe Extraktion { get; } = new();
     public HttpClient Kern { get; private set; } = null!;
     public HttpClient Erp { get; private set; } = null!;
@@ -35,6 +37,7 @@ public sealed class Aufbau(SqlServer sql) : IAsyncLifetime
             b.UseSetting("Originale:Pfad", _originale);
             b.UseSetting("services:extraktion:http:0", "http://extraktion");
             b.UseSetting("services:erp:http:0", "http://erp");
+            b.UseSetting("Pruefung:Stichtag", Stichtag);  // Bezugsdatum für „Datum plausibel“, fest statt heute
             b.ConfigureTestServices(s =>
             {
                 s.AddHttpClient<Kern.Extraktion.Extraktionsdienst>().ConfigurePrimaryHttpMessageHandler(() => Extraktion);
@@ -50,13 +53,18 @@ public sealed class Aufbau(SqlServer sql) : IAsyncLifetime
     public static readonly JsonObject Stammdaten = JsonNode.Parse("""
         {
           "lieferanten": [
-            { "id": "L001", "name": "Muster Bürobedarf GmbH", "ustIdnr": "DE123456789", "iban": "DE89370400440532013000" },
-            { "id": "L002", "name": "Andere Handels GmbH", "ustIdnr": "DE136695976", "iban": "DE02120300000000202051" }
+            { "id": "L001", "name": "Muster Bürobedarf GmbH", "ustIdnr": "DE123456788", "iban": "DE89370400440532013000" },
+            { "id": "L002", "name": "Andere Handels GmbH", "ustIdnr": "DE136695976", "iban": "DE02120300000000202051" },
+            { "id": "L003", "name": "Alpen Handel GmbH", "ustIdnr": "ATU10000005", "iban": "AT611904300234573201" }
           ],
           "bestellungen": [
             { "nummer": "B-7781", "lieferantId": "L001", "betrag": 100.0 },
             { "nummer": "B-1000", "lieferantId": "L001", "betrag": 1000.0 },
-            { "nummer": "B-9000", "lieferantId": "L002", "betrag": 100.0 }
+            { "nummer": "B-0250", "lieferantId": "L001", "betrag": 210.08 },
+            { "nummer": "B-9000", "lieferantId": "L002", "betrag": 100.0 },
+            { "nummer": "B-2000", "lieferantId": "L003", "betrag": 10000.0 },
+            { "nummer": "B-8333", "lieferantId": "L003", "betrag": 8333.33 },
+            { "nummer": "B-0400", "lieferantId": "L003", "betrag": 333.33 }
           ]
         }
         """)!.AsObject();

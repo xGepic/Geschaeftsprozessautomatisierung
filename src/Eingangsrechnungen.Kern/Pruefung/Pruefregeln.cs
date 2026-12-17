@@ -8,8 +8,11 @@ namespace Eingangsrechnungen.Kern.Pruefung;
 public sealed record Regel(string Kennung, string Art, string[] Felder, bool Betrugsverdacht = false)
 {
     public const string Fachlich = "fachlich";
+    public const string Auslesebedingt = "auslesebedingt";
 
-    public Verstoss Verletzt(string meldung) => new(Kennung, Art, Felder, meldung, Betrugsverdacht);
+    /// <summary>Verstoß mit Meldung; <paramref name="felder"/> grenzt die betroffenen Felder ein, wo der Fall sie genauer kennt.</summary>
+    public Verstoss Verletzt(string meldung, IEnumerable<string>? felder = null) =>
+        new(Kennung, Art, felder?.ToArray() ?? Felder, meldung, Betrugsverdacht);
 }
 
 /// <summary>Ein verletzter Regelfall mit verständlicher Meldung; er macht den Vorgang zum Prüffall.</summary>
@@ -17,6 +20,14 @@ public sealed record Verstoss(string Kennung, string Art, string[] Felder, strin
 
 public static class Regeln
 {
+    public static readonly Regel Summe = new("summe", Regel.Auslesebedingt, ["/positionen", "/kopfdaten/steuern", "/kopfdaten/bruttobetrag"]);
+    public static readonly Regel Steuersatz = new("steuersatz", Regel.Auslesebedingt, ["/kopfdaten/steuern", "/positionen"]);
+    public static readonly Regel Pflichtangaben = new("pflichtangaben", Regel.Auslesebedingt, ["/kopfdaten"]);
+    public static readonly Regel IbanFormat = new("iban_format", Regel.Auslesebedingt, ["/kopfdaten/iban"]);
+    public static readonly Regel UstIdnrFormat = new("ust_idnr_format", Regel.Auslesebedingt, ["/kopfdaten/ust_idnr", "/kopfdaten/empfaenger/uid"]);
+    public static readonly Regel DatumFormat = new("datum_format", Regel.Auslesebedingt, ["/kopfdaten/rechnungsdatum"]);
+    public static readonly Regel DatumPlausibel = new("datum_plausibel", Regel.Auslesebedingt, ["/kopfdaten/rechnungsdatum"]);
+
     public static readonly Regel LieferantUnbekannt = new("lieferant_unbekannt", Regel.Fachlich, ["/kopfdaten/lieferant/name"]);
     public static readonly Regel UstIdnrAbweichend = new("ust_idnr_abweichend", Regel.Fachlich, ["/kopfdaten/ust_idnr"]);
     public static readonly Regel IbanAbweichend = new("iban_abweichend", Regel.Fachlich, ["/kopfdaten/iban"], Betrugsverdacht: true);
@@ -39,11 +50,11 @@ public sealed class FachlichePruefung(IZielsystem zielsystem)
             return [Regeln.LieferantUnbekannt.Verletzt($"Der Lieferant „{name}“ ist in den Stammdaten nicht bekannt.")];
 
         var verstoesse = new List<Verstoss>();
-        // Fehlende USt-IdNr. ist eine Pflichtangabe (auslesebedingt), kein Stammdatenabgleich.
-        if (Text(kopf?["ust_idnr"]) is { } ustIdnr && !Gleich(ustIdnr, lieferant.UstIdnr))
+        // Fehlende oder formal ungültige Werte sind Auslesefehler (auslesebedingt), kein Stammdatenabgleich.
+        if (Text(kopf?["ust_idnr"]) is { } ustIdnr && Formate.UstIdnrGueltig(ustIdnr) && !Gleich(ustIdnr, lieferant.UstIdnr))
             verstoesse.Add(Regeln.UstIdnrAbweichend.Verletzt(
                 $"Die USt-IdNr. {ustIdnr} weicht von der hinterlegten {lieferant.UstIdnr ?? "(keine)"} ab."));
-        if (Text(kopf?["iban"]) is { } iban && !Gleich(iban, lieferant.Iban))
+        if (Text(kopf?["iban"]) is { } iban && Formate.IbanGueltig(iban) && !Gleich(iban, lieferant.Iban))
             verstoesse.Add(Regeln.IbanAbweichend.Verletzt(
                 $"Die IBAN {iban} weicht von der hinterlegten {lieferant.Iban ?? "(keine)"} ab. Verdacht auf Zahlungsumleitung."));
         if (Text(kopf?["bestellnummer"]) is not { } bestellnummer)
@@ -92,8 +103,5 @@ public sealed class FachlichePruefung(IZielsystem zielsystem)
         knoten is JsonValue wert && wert.TryGetValue<string>(out var text) && !string.IsNullOrWhiteSpace(text) ? text : null;
 
     /// <summary>Vergleich ohne Groß-/Kleinschreibung und Leerraum: Ausgelesene Werte tragen oft andere Abstände.</summary>
-    private static bool Gleich(string? a, string? b) =>
-        a is not null && b is not null && string.Equals(Kompakt(a), Kompakt(b), StringComparison.OrdinalIgnoreCase);
-
-    private static string Kompakt(string wert) => string.Concat(wert.Where(z => !char.IsWhiteSpace(z)));
+    private static bool Gleich(string? a, string? b) => a is not null && b is not null && Formate.Kompakt(a) == Formate.Kompakt(b);
 }

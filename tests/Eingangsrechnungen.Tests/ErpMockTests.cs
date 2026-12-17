@@ -88,6 +88,6 @@ public sealed class ErpMockTests(SqlServer sql) : IAsyncLifetime
         var antwort = await _system.Erp.PutAsJsonAsync("/stammdaten", kaputt);
 
         Assert.Equal(HttpStatusCode.BadRequest, antwort.StatusCode);
-        Assert.Equal(2, (await _system.Erp.GetFromJsonAsync<JsonArray>("/lieferanten"))!.Count);
+        Assert.Equal(3, (await _system.Erp.GetFromJsonAsync<JsonArray>("/lieferanten"))!.Count);
     }
 }

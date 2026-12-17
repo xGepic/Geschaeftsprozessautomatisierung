@@ -45,6 +45,7 @@ builder.Services.AddSingleton<Originale>();
 builder.Services.AddScoped<VorgangService>();
 builder.Services.AddScoped<Schritte>();
 builder.Services.AddScoped<FachlichePruefung>();
+builder.Services.AddSingleton<AuslesebedingtePruefung>();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
