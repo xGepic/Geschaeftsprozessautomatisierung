@@ -13,7 +13,7 @@ namespace Eingangsrechnungen.Kern.Vorgaenge;
 /// „Requeue“ im Hangfire-Dashboard nimmt ihn im Zustand vor dem Fehler wieder auf.</remarks>
 public sealed class Schritte(
     KernDb db, Originale originale, Extraktionsdienst extraktion, IZielsystem zielsystem,
-    AuslesebedingtePruefung auslesebedingt, FachlichePruefung fachlich,
+    Regelpruefung regeln,
     IBackgroundJobClient jobs, IConfiguration config)
 {
     public const string ExtraktionsQueue = "extraktion";
@@ -35,9 +35,9 @@ public sealed class Schritte(
             // Gespeicherte Ergebnisse überspringen das Auslesen: Eine Wiederholung leitet nur neu.
             while (vorgang.Zustand == Zustand.Ausgelesen)
             {
-                var verstoesse = await PruefenAsync(vorgang, ct);
+                var verstoesse = await regeln.PruefenAsync(vorgang.Rechnung(), vorgang.Id.ToString(), ct);
                 var modell = vorgang.Modell();  // das der geltenden Antwort, auch wenn sich die Konfiguration seither geändert hat
-                var schwellwert = Schwellwert(modell);
+                var schwellwert = Confidence.Schwellwert(config, modell);
                 var kritisch = RelevanteFelder(vorgang, Confidence.Kritisch(vorgang.Wahrscheinlichkeiten(), verstoesse)).ToDictionary();
                 var unsicher = kritisch.Where(f => f.Value <= schwellwert).ToDictionary();  // Dunkelverarbeitung nur darüber
                 // Ein größeres Modell macht keinen unbekannten Lieferanten bekannt: Fachliche Verstöße werden sofort Prüffall.
@@ -102,12 +102,6 @@ public sealed class Schritte(
     private string Einstellung(string schluessel) =>
         config[schluessel] ?? throw new InvalidOperationException($"{schluessel} ist nicht gesetzt.");
 
-    /// <summary>Schwellwert der Vorgangs-Confidence je Modell (Extraktion:Schwellwerte).</summary>
-    // shortcut: Die Schwellwerte sind Platzhalter (0,9); Ticket 17 bestimmt sie auf dem Kalibrierungsteil.
-    private double Schwellwert(string modell) =>
-        config.GetSection("Extraktion:Schwellwerte").GetChildren().FirstOrDefault(s => s["Modell"] == modell)?.GetValue<double?>("Wert")
-        ?? throw new InvalidOperationException($"Extraktion:Schwellwerte enthält keinen Schwellwert für {modell}.");
-
     /// <summary>Bei der Mahnung zählen nur die Felder ihres Hinweises; Sonstiges wird nie gebucht, Unsicherheit ändert nichts.</summary>
     private static IEnumerable<KeyValuePair<string, double>> RelevanteFelder(Vorgang vorgang, Dictionary<string, double> kritisch) =>
         (string?)vorgang.Rechnung()["dokumenttyp"] switch
@@ -125,17 +119,6 @@ public sealed class Schritte(
 
     private static readonly System.Globalization.CultureInfo Deutsch = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
 
-    /// <summary>Rechnung und Gutschrift laufen durch alle Regeln; Mahnung und Sonstiges werden nie gebucht.</summary>
-    private async Task<List<Verstoss>> PruefenAsync(Vorgang vorgang, CancellationToken ct)
-    {
-        var rechnung = vorgang.Rechnung();
-        return (string?)rechnung["dokumenttyp"] switch
-        {
-            "Mahnung" => [await fachlich.MahnungPruefenAsync(rechnung, ct)],
-            "Sonstiges" => [Regeln.KeinRechnungsdokument.Verletzt("Sonstiges: kein Rechnungsdokument (z. B. Lieferschein oder Werbung). Aussortieren.")],
-            _ => [.. auslesebedingt.Pruefen(rechnung), .. await fachlich.PruefenAsync(rechnung, vorgang.Id.ToString(), ct)],
-        };
-    }
 
     /// <summary>Lädt den Vorgang, nimmt ihn nach einem Neustart wieder auf und setzt ihn Fehlgeschlagen, wenn der letzte Versuch scheitert.</summary>
     private async Task AbgesichertAsync(Guid id, PerformContext? kontext, string schritt, Func<Vorgang, Task> ausfuehren, CancellationToken ct)

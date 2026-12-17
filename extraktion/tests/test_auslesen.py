@@ -199,3 +199,15 @@ def test_unbrauchbare_dokumente_erreichen_das_modell_nicht(dienst, beispiel, dok
 
     assert auslesen(client, dokument, "datei", mime, pipeline=pipeline).status_code == status
     assert attrappe.anfragen == []
+
+
+def test_seitenbilder_fuer_die_pruefoberflaeche(dienst):
+    client, _ = dienst
+
+    r = client.post("/seitenbilder", files={"dokument": ("rechnung.pdf", pdf(seiten=2), "application/pdf")})
+
+    assert r.status_code == 200, r.text
+    bilder = r.json()
+    assert len(bilder) == 2
+    assert all(url.startswith("data:image/png;base64,") for url in bilder)
+    assert client.post("/seitenbilder", files={"dokument": ("x.xml", b"<xml/>", "application/xml")}).status_code == 415

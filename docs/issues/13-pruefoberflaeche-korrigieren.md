@@ -4,12 +4,12 @@
 
 **Blocked by:** 10 (OCR-Pfad und Pipeline-Wahl), 11 (Confidence und Eskalation), 12 (Prüfoberfläche: Liste, Detail, Freigeben, Ablehnen)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Kopfdaten und Positionen lassen sich bearbeiten, Positionen auch hinzufügen und entfernen
-- [ ] „Korrigieren und freigeben“ lässt die Regeln erneut laufen. Bleiben Verstöße, sieht der Sachbearbeiter sie vor der endgültigen Freigabe.
-- [ ] Felder unter dem Schwellwert sind gelb markiert
-- [ ] Bei Fokus auf ein Feld wird seine Fundstelle im Original hervorgehoben, sofern Koordinaten vorliegen
-- [ ] Die Bearbeitungszeit vom Öffnen bis zum Abschluss wird als Vorgangsereignis gespeichert
-- [ ] Die Korrektur, also ursprüngliche und korrigierte Werte, ist am Vorgang gespeichert
-- [ ] Korrigieren mit erneuter Regelprüfung ist an Teststelle 1 getestet
+- [x] Kopfdaten und Positionen lassen sich bearbeiten, Positionen auch hinzufügen und entfernen
+- [x] „Korrigieren und freigeben“ lässt die Regeln erneut laufen. Bleiben Verstöße, sieht der Sachbearbeiter sie vor der endgültigen Freigabe.
+- [x] Felder unter dem Schwellwert sind gelb markiert
+- [x] Bei Fokus auf ein Feld wird seine Fundstelle im Original hervorgehoben, sofern Koordinaten vorliegen
+- [x] Die Bearbeitungszeit vom Öffnen bis zum Abschluss wird als Vorgangsereignis gespeichert
+- [x] Die Korrektur, also ursprüngliche und korrigierte Werte, ist am Vorgang gespeichert
+- [x] Korrigieren mit erneuter Regelprüfung ist an Teststelle 1 getestet

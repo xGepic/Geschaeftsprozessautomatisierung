@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 
 namespace Eingangsrechnungen.Tests;
 
-/// <summary>Attrappe des Python-Extraktionsdienstes an seiner HTTP-Schnittstelle (POST /auslesen).</summary>
+/// <summary>Attrappe des Python-Extraktionsdienstes an seiner HTTP-Schnittstelle (POST /auslesen, POST /seitenbilder).</summary>
 public sealed class ExtraktionsAttrappe : HttpMessageHandler
 {
     public record Anfrage(string Pfad, string Pipeline, string Modell, byte[] Dokument);
@@ -26,9 +26,14 @@ public sealed class ExtraktionsAttrappe : HttpMessageHandler
     /// <summary>Pipeline, die der Dienst als tatsächlich genutzt meldet.</summary>
     public string GenutztePipeline { get; set; } = "vision";
 
+    /// <summary>Ein Seitenbild, wie es POST /seitenbilder je Seite liefert (1×1-PNG).</summary>
+    public const string Seitenbild = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         var formular = await new MultipartReaderHilfe(request.Content!).LesenAsync(ct);
+        if (request.RequestUri!.AbsolutePath == "/seitenbilder")
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent($"[\"{Seitenbild}\"]", Encoding.UTF8, "application/json") };
         var dokument = formular["dokument"];
         lock (Anfragen)
             Anfragen.Add(new(request.RequestUri!.AbsolutePath, Encoding.UTF8.GetString(formular["pipeline"]),
@@ -45,6 +50,10 @@ public sealed class ExtraktionsAttrappe : HttpMessageHandler
             ["rechnung"] = rechnung,
             ["wahrscheinlichkeiten"] = wahrscheinlichkeiten,
             ["pipeline"] = GenutztePipeline,
+            // Fundstellen gibt es nur im OCR-Pfad; hier eine für den Bruttobetrag.
+            ["fundstellen"] = GenutztePipeline == "ocr"
+                ? new JsonObject { ["/kopfdaten/bruttobetrag"] = new JsonObject { ["seite"] = 1, ["links"] = 0.7, ["oben"] = 0.8, ["rechts"] = 0.9, ["unten"] = 0.82 } }
+                : new JsonObject(),
             ["modell"] = modell,
             ["laufzeit_s"] = 7.3, ["ladezeit_s"] = 0.0, ["eingabetokens"] = 2159, ["ausgabetokens"] = 450, ["gpu_sekunden"] = 7.1,
         };

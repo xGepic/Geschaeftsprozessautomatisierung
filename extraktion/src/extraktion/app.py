@@ -121,6 +121,14 @@ def seitenbilder(dokument: bytes, mime: str) -> list[str]:
     return [_png_url(seite.render(scale=DPI / 72).to_pil()) for seite in pdf]  # pyright: ignore[reportArgumentType]
 
 
+@app.post("/seitenbilder")
+async def seitenbilder_der_pruefoberflaeche(dokument: UploadFile) -> list[str]:
+    """Seitenbilder wie im Vision-Pfad, für die Prüfoberfläche: Darüber liegen die Fundstellen (Anteile der Seite)."""
+    daten = await dokument.read()
+    with pypdfium2_lock:
+        return seitenbilder(daten, dokument.content_type or "")
+
+
 @app.post("/auslesen", response_model=Antwort)
 async def auslesen(
     dokument: UploadFile,

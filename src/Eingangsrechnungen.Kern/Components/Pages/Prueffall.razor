@@ -1,16 +1,20 @@
 @page "/pruefung/{Id:guid}"
 @rendermode InteractiveServer
+@using System.Diagnostics
 @using System.Text.Json.Nodes
+@using Eingangsrechnungen.Kern.Extraktion
 @using Eingangsrechnungen.Kern.Pruefung
 @using Eingangsrechnungen.Kern.Vorgaenge
 @inject IServiceScopeFactory Scopes
+@inject IConfiguration Config
 @inject NavigationManager Navigation
+@inject ILogger<Prueffall> Log
 
 <PageTitle>Prüffall</PageTitle>
 
 <nav><a href="/pruefung">Zurück zu den Prüffällen</a> · <a href="/vorgaenge/@Id">Audit-Trail</a></nav>
 
-@if (_vorgang is null)
+@if (_vorgang is null || _rechnung is null)
 {
     <p>Vorgang nicht gefunden.</p>
 }
@@ -31,10 +35,30 @@ else
             <li>@g.Meldung</li>
         }
     </ul>
+    <p class="legende">
+        <span class="unsicher">Gelb</span>: unsicher ausgelesen (Wahrscheinlichkeit höchstens @_schwellwert.ToString("0.00")).
+        <span class="verstoss">Rot</span>: verletzt eine Prüfregel.
+        @if (_seitenbilder is not null) { <text>Ein fokussiertes Feld ist im Original umrahmt, sofern seine Fundstelle bekannt ist.</text> }
+    </p>
 
     <div class="pruefung">
         <section class="original" aria-label="Original">
-            @if (_vorgang.Inhaltstyp == "application/pdf")
+            @if (_seitenbilder is { Count: > 0 })
+            {
+                @for (var i = 0; i < _seitenbilder.Count; i++)
+                {
+                    var seite = i + 1;
+                    <div class="seite">
+                        <img alt="Seite @seite von @_vorgang.Dateiname" src="@_seitenbilder[i]" />
+                        @if (Fundstelle(seite) is { } f)
+                        {
+                            <div class="fundstelle" aria-hidden="true"
+                                 style="@FormattableString.Invariant($"left:{f.Links}%;top:{f.Oben}%;width:{f.Breite}%;height:{f.Hoehe}%")"></div>
+                        }
+                    </div>
+                }
+            }
+            else if (_vorgang.Inhaltstyp == "application/pdf")
             {
                 <iframe title="Original @_vorgang.Dateiname" src="/api/vorgaenge/@Id/original"></iframe>
             }
@@ -49,29 +73,53 @@ else
         </section>
 
         <section class="felder" aria-label="Ausgelesene Felder">
-            @Feld("/dokumenttyp", "Dokumenttyp")
-            <fieldset>
+            <div class="feld">
+                <label for="feld-dokumenttyp">Dokumenttyp</label>
+                <input id="feld-dokumenttyp" readonly value="@Rechnungsfelder.Text(_rechnung["dokumenttyp"])" />
+            </div>
+            <fieldset disabled="@(!Bearbeitbar)">
                 <legend>Kopfdaten</legend>
                 @foreach (var (zeiger, name) in Rechnungsfelder.Kopfdaten)
                 {
                     @Feld(zeiger, name)
                 }
             </fieldset>
-            @Tabelle("Steuern", "/kopfdaten/steuern", Rechnungsfelder.Steuerzeile)
-            @Tabelle("Positionen", "/positionen", Rechnungsfelder.Position)
+            @Tabelle("Steuern", "/kopfdaten/steuern", Rechnungsfelder.Steuerzeile, erweiterbar: false)
+            @Tabelle("Positionen", "/positionen", Rechnungsfelder.Position, erweiterbar: true)
         </section>
     </div>
 
-    @if (_vorgang.Zustand == Zustand.Prüffall)
+    @if (Offen)
     {
         <section class="aktionen" aria-label="Entscheidung">
-            @if (_vorgang.Buchbar)
+            @if (_restverstoesse is { } rest)
             {
-                <button type="button" @onclick="FreigebenAsync" disabled="@_arbeitet">Freigeben</button>
+                <div class="bestaetigung" role="alert">
+                    <p><strong>Nach der Korrektur bleiben @rest.Count Verstöße.</strong> Sie sind oben rot markiert.</p>
+                    <ul>
+                        @foreach (var v in rest)
+                        {
+                            <li>@v.Meldung</li>
+                        }
+                    </ul>
+                    <button type="button" @onclick="KorrigierenUndFreigebenAsync" disabled="@_arbeitet">Trotzdem freigeben</button>
+                    <button type="button" @onclick="() => _restverstoesse = null">Weiter bearbeiten</button>
+                </div>
+            }
+            else if (_vorgang.Buchbar)
+            {
+                <button type="button" @onclick="FreigebenAsync" disabled="@(_arbeitet || _eingabefehler.Count > 0)"
+                        aria-describedby="@(_eingabefehler.Count > 0 ? "eingabe-hinweis" : null)">
+                    @(Geaendert ? "Korrigieren und freigeben" : "Freigeben")
+                </button>
+                @if (_eingabefehler.Count > 0)
+                {
+                    <span id="eingabe-hinweis">Erst die rot markierten Eingaben berichtigen.</span>
+                }
             }
             else
             {
-                <p>Ein Dokument vom Typ @Rechnungsfelder.Text(_rechnung?["dokumenttyp"]) wird nie gebucht. Ablehnen bzw. als erledigt ablegen.</p>
+                <p>Ein Dokument vom Typ @Rechnungsfelder.Text(_rechnung["dokumenttyp"]) wird nie gebucht. Ablehnen bzw. als erledigt ablegen.</p>
             }
             <label for="begruendung">Begründung der Ablehnung</label>
             <textarea id="begruendung" @bind="_begruendung" @bind:event="oninput" rows="2" aria-describedby="begruendung-hinweis"></textarea>
@@ -92,89 +140,229 @@ else
 @code {
     [Parameter] public Guid Id { get; set; }
 
+    // Die Bearbeitungszeit läuft ab dem Öffnen; die vorgerenderte Instanz wird verworfen, gemessen wird die interaktive.
+    private readonly long _geoeffnet = Stopwatch.GetTimestamp();
     private Vorgang? _vorgang;
-    private JsonObject? _rechnung;
+    private JsonObject? _ausgelesen;  // die geltende Rechnung beim Öffnen; Vergleichsbasis für „geändert“ und „unsicher“
+    private JsonObject? _rechnung;    // die Rechnung in Bearbeitung
+    private JsonObject _wahrscheinlichkeiten = [];
+    private JsonObject _fundstellen = [];
+    private double _schwellwert;
+    private List<string>? _seitenbilder;
+    private string? _fokus;
+    private readonly Dictionary<string, string> _eingabefehler = [];
     private IReadOnlyList<Verstoss> _gruende = [];
+    private List<Verstoss>? _restverstoesse;  // gesetzt, solange die Bestätigung der Freigabe trotz Verstößen offen ist
     private string? _begruendung;
     private string? _fehler;
     private bool _arbeitet;
+
+    private bool Offen => _vorgang?.Zustand == Zustand.Prüffall;
+    // Mahnung und Sonstiges werden nie gebucht, eine Korrektur hätte keinen Weg ins Zielsystem.
+    private bool Bearbeitbar => Offen && _vorgang!.Buchbar;
+    private bool _positionenVerschoben;  // nach dem Entfernen passen die Fundstellen-Zeiger der Positionen nicht mehr
+    private bool Geaendert => !JsonNode.DeepEquals(_ausgelesen, _rechnung);
+    private TimeSpan Bearbeitungszeit => Stopwatch.GetElapsedTime(_geoeffnet);
 
     protected override async Task OnParametersSetAsync()
     {
         await using var scope = Scopes.CreateAsyncScope();
         _vorgang = await scope.ServiceProvider.GetRequiredService<VorgangService>().LadenAsync(Id, CancellationToken.None);
-        _rechnung = _vorgang?.Extraktion is null ? null : _vorgang.Rechnung();
-        _gruende = _vorgang?.Gruende() ?? [];
+        if (_vorgang?.Extraktion is null) return;
+        _ausgelesen = _vorgang.Rechnung();
+        _rechnung = _ausgelesen.DeepClone().AsObject();
+        _gruende = _vorgang.Gruende();
+        _wahrscheinlichkeiten = _vorgang.Wahrscheinlichkeiten();
+        _schwellwert = Confidence.Schwellwert(Config, _vorgang.Modell());
+        _fundstellen = _vorgang.Fundstellen();
+        if (_fundstellen.Count > 0 && Offen) _seitenbilder = await SeitenbilderAsync(scope.ServiceProvider);
+    }
+
+    // shortcut: Vorrendern und interaktive Instanz holen die Seitenbilder je einmal; bei großen PDFs per PersistentState oder eigenem Endpunkt mit Cache.
+    private async Task<List<string>?> SeitenbilderAsync(IServiceProvider dienste)
+    {
+        try
+        {
+            var original = (await dienste.GetRequiredService<VorgangService>().OriginalAsync(Id, CancellationToken.None))!.Value;
+            return await dienste.GetRequiredService<Extraktionsdienst>()
+                .SeitenbilderAsync(original.Inhalt, _vorgang!.Dateiname, original.Inhaltstyp, CancellationToken.None);
+        }
+        catch (HttpRequestException fehler)
+        {
+            // Ohne Seitenbilder bleibt das Original im Browser; geprüft werden kann trotzdem, nur ohne Fundstellen.
+            Log.LogWarning(fehler, "Seitenbilder für Vorgang {Vorgang} nicht verfügbar.", Id);
+            return null;
+        }
+    }
+
+    private record Rechteck(double Links, double Oben, double Breite, double Hoehe);
+
+    /// <summary>Fundstelle des fokussierten Felds auf dieser Seite, in Prozent der Seite.</summary>
+    private Rechteck? Fundstelle(int seite) =>
+        _fokus is not null && !(_positionenVerschoben && _fokus.StartsWith("/positionen/")) && _fundstellen[_fokus] is JsonObject f && (int?)f["seite"] == seite
+            ? new((double)f["links"]! * 100, (double)f["oben"]! * 100,
+                ((double)f["rechts"]! - (double)f["links"]!) * 100, ((double)f["unten"]! - (double)f["oben"]!) * 100)
+            : null;
+
+    /// <summary>Gelb, solange der ausgelesene Wert mit Wahrscheinlichkeit höchstens am Schwellwert unverändert steht.</summary>
+    private bool Unsicher(string zeiger) =>
+        (double?)_wahrscheinlichkeiten[zeiger] <= _schwellwert
+        && JsonNode.DeepEquals(Rechnungsfelder.Wert(_ausgelesen, zeiger), Rechnungsfelder.Wert(_rechnung, zeiger));
+
+    /// <summary>Rot: Verstöße gegen eine Regel. „unsicher“ ist keine Regel über den Wert, dafür steht das Gelb.</summary>
+    private List<Verstoss> Verstoesse(string zeiger) =>
+        [.. _gruende.Where(v => v.Kennung != Regeln.Unsicher.Kennung && v.Betrifft(zeiger))];
+
+    /// <summary>aria-describedby: Meldung und Hinweis „unsicher“, damit das Gelb nicht nur über die Farbe ankommt.</summary>
+    private static string? Beschreibung(string id, bool meldung, bool unsicher) =>
+        string.Join(" ", new[] { meldung ? id + "-meldung" : null, unsicher ? id + "-unsicher" : null }.OfType<string>()) is { Length: > 0 } ids ? ids : null;
+
+    private string CssKlassen(string zeiger, bool verstoss) =>
+        string.Join(" ", new[] { verstoss || _eingabefehler.ContainsKey(zeiger) ? "verstoss" : null, Unsicher(zeiger) ? "unsicher" : null }.OfType<string>());
+
+    private void Eingeben(string zeiger, object? eingabe)
+    {
+        _restverstoesse = null;  // jede Änderung verlangt eine neue Prüfung vor der Freigabe
+        if (Rechnungsfelder.Setzen(_rechnung!, zeiger, (string?)eingabe)) _eingabefehler.Remove(zeiger);
+        else _eingabefehler[zeiger] = "Keine Zahl. Dezimalkomma, keine Tausenderpunkte, z. B. 1234,56.";
     }
 
     private RenderFragment Feld(string zeiger, string name) => __builder =>
     {
-        var verstoesse = _gruende.Where(v => v.Betrifft(zeiger)).ToList();
+        var verstoesse = Verstoesse(zeiger);
+        var meldungen = verstoesse.Select(v => v.Meldung).Append(_eingabefehler.GetValueOrDefault(zeiger)).OfType<string>().ToList();
         var id = "feld" + zeiger.Replace('/', '-');
-        <div class="feld @(verstoesse.Count > 0 ? "verstoss" : "")">
+        var unsicher = Unsicher(zeiger);
+        <div class="feld @CssKlassen(zeiger, verstoesse.Count > 0)">
             <label for="@id">@name</label>
-            <input id="@id" readonly value="@Rechnungsfelder.Text(Rechnungsfelder.Wert(_rechnung, zeiger))"
-                   aria-invalid="@(verstoesse.Count > 0 ? "true" : null)" aria-describedby="@(verstoesse.Count > 0 ? id + "-meldung" : null)" />
-            @if (verstoesse.Count > 0)
+            <input id="@id" value="@Rechnungsfelder.Anzeige(Rechnungsfelder.Wert(_rechnung, zeiger))"
+                   @onchange="e => Eingeben(zeiger, e.Value)" @onfocusin="() => _fokus = zeiger"
+                   aria-invalid="@(meldungen.Count > 0 ? "true" : null)" aria-describedby="@Beschreibung(id, meldungen.Count > 0, unsicher)" />
+            @if (meldungen.Count > 0)
             {
-                <span id="@(id)-meldung" class="meldung">@string.Join(" ", verstoesse.Select(v => v.Meldung))</span>
+                <span id="@(id)-meldung" class="meldung">@string.Join(" ", meldungen)</span>
+            }
+            @if (unsicher)
+            {
+                <span id="@(id)-unsicher" class="visuell-versteckt">Unsicher ausgelesen, mit dem Original vergleichen.</span>
             }
         </div>
     };
 
-    private RenderFragment Tabelle(string titel, string zeiger, (string Feld, string Name)[] spalten) => __builder =>
+    private RenderFragment Tabelle(string titel, string zeiger, (string Feld, string Name)[] spalten, bool erweiterbar) => __builder =>
     {
         var zeilen = Rechnungsfelder.Wert(_rechnung, zeiger) as JsonArray ?? [];
-        var verstoesse = _gruende.Where(v => v.Betrifft(zeiger)).ToList();
+        var verstoesse = Verstoesse(zeiger);
         var id = "tabelle" + zeiger.Replace('/', '-');
         <table class="@(verstoesse.Count > 0 ? "verstoss" : "")" aria-describedby="@(verstoesse.Count > 0 ? id + "-meldung" : null)">
             <caption>@titel</caption>
-            <thead><tr>@foreach (var s in spalten) { <th scope="col">@s.Name</th> }</tr></thead>
+            <thead>
+                <tr>
+                    @foreach (var s in spalten) { <th scope="col">@s.Name</th> }
+                    @if (erweiterbar) { <th scope="col"><span class="visuell-versteckt">Aktion</span></th> }
+                </tr>
+            </thead>
             <tbody>
                 @for (var i = 0; i < zeilen.Count; i++)
                 {
+                    var zeile = i;
                     <tr>
                         @foreach (var s in spalten)
                         {
-                            <td>@Rechnungsfelder.Text(zeilen[i]?[s.Feld])</td>
+                            var feld = $"{zeiger}/{zeile}/{s.Feld}";
+                            var zelle = "feld" + feld.Replace('/', '-');
+                            var fehler = _eingabefehler.GetValueOrDefault(feld);
+                            var unsicher = Unsicher(feld);
+                            <td class="@CssKlassen(feld, false)">
+                                <input aria-label="@s.Name, Zeile @(zeile + 1)" value="@Rechnungsfelder.Anzeige(zeilen[zeile]?[s.Feld])" disabled="@(!Bearbeitbar)"
+                                       @onchange="e => Eingeben(feld, e.Value)" @onfocusin="() => _fokus = feld"
+                                       aria-invalid="@(fehler is null ? null : "true")" aria-describedby="@Beschreibung(zelle, fehler is not null, unsicher)" />
+                                @if (fehler is not null)
+                                {
+                                    <span id="@(zelle)-meldung" class="meldung">@fehler</span>
+                                }
+                                @if (unsicher)
+                                {
+                                    <span id="@(zelle)-unsicher" class="visuell-versteckt">Unsicher ausgelesen, mit dem Original vergleichen.</span>
+                                }
+                            </td>
+                        }
+                        @if (erweiterbar)
+                        {
+                            <td><button type="button" disabled="@(!Bearbeitbar)" @onclick="() => Entfernen(zeiger, zeile)">Entfernen<span class="visuell-versteckt"> Zeile @(zeile + 1)</span></button></td>
                         }
                     </tr>
                 }
             </tbody>
         </table>
+        @if (erweiterbar)
+        {
+            <button type="button" disabled="@(!Bearbeitbar)" @onclick="() => Hinzufuegen(zeiger)">Position hinzufügen</button>
+        }
         @if (verstoesse.Count > 0)
         {
             <p id="@(id)-meldung" class="meldung">@string.Join(" ", verstoesse.Select(v => v.Meldung))</p>
         }
     };
 
-    private async Task FreigebenAsync()
+    private void Hinzufuegen(string zeiger)
     {
-        _arbeitet = true;
-        try
-        {
-            await using var scope = Scopes.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<VorgangService>().FreigebenAsync(Id, CancellationToken.None);
-            Navigation.NavigateTo($"/pruefung?erledigt={Uri.EscapeDataString($"{_vorgang!.Dateiname} freigegeben, die Buchung läuft.")}");
-        }
-        catch (InvalidOperationException fehler)
-        {
-            _fehler = fehler.Message;
-        }
-        finally
-        {
-            _arbeitet = false;
-        }
+        _restverstoesse = null;
+        ((JsonArray)Rechnungsfelder.Wert(_rechnung, zeiger)!).Add(Rechnungsfelder.NeuePosition());
     }
 
-    private async Task AblehnenAsync()
+    private void Entfernen(string zeiger, int zeile)
+    {
+        _restverstoesse = null;
+        ((JsonArray)Rechnungsfelder.Wert(_rechnung, zeiger)!).RemoveAt(zeile);
+        _positionenVerschoben = true;
+        // Die Zeilen darunter rücken auf; ihre Eingabefehler hängen an alten Zeigern und gelten nicht mehr.
+        foreach (var feld in _eingabefehler.Keys.Where(k => k.StartsWith(zeiger + "/")).ToList()) _eingabefehler.Remove(feld);
+    }
+
+    /// <summary>Ohne Änderung direkt freigeben; mit Änderung erst die Regeln auf der Korrektur laufen lassen.</summary>
+    private Task FreigebenAsync() => AusfuehrenAsync(async vorgaenge =>
+    {
+        if (!Geaendert)
+        {
+            await vorgaenge.FreigebenAsync(Id, Bearbeitungszeit, CancellationToken.None);
+            Navigation.NavigateTo(Erledigt("freigegeben, die Buchung läuft"));
+            return;
+        }
+        var verstoesse = (await vorgaenge.KorrekturPruefenAsync(Id, _rechnung!, CancellationToken.None))!;
+        _gruende = verstoesse;
+        if (verstoesse.Count > 0)
+        {
+            _restverstoesse = verstoesse;
+            return;
+        }
+        await KorrekturFreigebenAsync(vorgaenge);
+    });
+
+    private Task KorrigierenUndFreigebenAsync() => AusfuehrenAsync(KorrekturFreigebenAsync);
+
+    private async Task KorrekturFreigebenAsync(VorgangService vorgaenge)
+    {
+        await vorgaenge.KorrigierenUndFreigebenAsync(Id, _rechnung!, Bearbeitungszeit, CancellationToken.None);
+        Navigation.NavigateTo(Erledigt("korrigiert und freigegeben, die Buchung läuft"));
+    }
+
+    private Task AblehnenAsync() => AusfuehrenAsync(async vorgaenge =>
+    {
+        await vorgaenge.AblehnenAsync(Id, _begruendung, Bearbeitungszeit, CancellationToken.None);
+        Navigation.NavigateTo(Erledigt("abgelehnt"));
+    });
+
+    private string Erledigt(string was) => $"/pruefung?erledigt={Uri.EscapeDataString($"{_vorgang!.Dateiname} {was}.")}";
+
+    private async Task AusfuehrenAsync(Func<VorgangService, Task> aktion)
     {
         _arbeitet = true;
+        _fehler = null;
         try
         {
             await using var scope = Scopes.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<VorgangService>().AblehnenAsync(Id, _begruendung, CancellationToken.None);
-            Navigation.NavigateTo($"/pruefung?erledigt={Uri.EscapeDataString($"{_vorgang!.Dateiname} abgelehnt.")}");
+            await aktion(scope.ServiceProvider.GetRequiredService<VorgangService>());
         }
         catch (Exception fehler) when (fehler is InvalidOperationException or ArgumentException)
         {

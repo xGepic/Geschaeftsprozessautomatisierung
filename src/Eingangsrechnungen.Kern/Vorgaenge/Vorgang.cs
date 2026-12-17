@@ -22,6 +22,9 @@ public sealed class Vorgang
     /// <summary>Ereignisse innerhalb von Ausgelesen, keine Zustände: Routing-Entscheidung und zweites Auslesen mit dem großen Modell.</summary>
     public const string GeprueftEreignis = "Geprüft", EskaliertEreignis = "Eskaliert";
 
+    /// <summary>Ereignis im Prüffall: Der Sachbearbeiter hat Felder korrigiert.</summary>
+    public const string KorrigiertEreignis = "Korrigiert";
+
     public Guid Id { get; private set; } = Guid.CreateVersion7();
     public required string Hash { get; init; }
     public required string Dateiname { get; init; }
@@ -30,6 +33,7 @@ public sealed class Vorgang
     public Zustand Zustand { get; private set; } = Zustand.Eingegangen;
     public string? Extraktion { get; private set; }  // Antwort des Extraktionsdienstes mit dem kleinen Modell (JSON)
     public string? Eskalation { get; private set; }  // Antwort mit dem großen Modell (JSON), gesetzt nach einer Eskalation
+    public string? Korrektur { get; private set; }  // vom Sachbearbeiter korrigierte Rechnung (JSON); die ausgelesene bleibt oben erhalten
     public string? Pipeline { get; private set; }  // vom Extraktionsdienst tatsächlich genutzt: ocr oder vision
     public string? Buchungsnummer { get; private set; }
     public string? Pruefgruende { get; private set; }  // Verstöße als JSON-Array, gesetzt mit dem Wechsel in den Prüffall
@@ -65,8 +69,11 @@ public sealed class Vorgang
     private JsonObject Ergebnis() =>
         JsonNode.Parse(Eskalation ?? Extraktion ?? throw new InvalidOperationException($"Vorgang {Id} ist noch nicht ausgelesen."))!.AsObject();
 
-    /// <summary>Die ausgelesene Rechnung nach schema/rechnung.schema.json, nach einer Eskalation die des großen Modells.</summary>
-    public JsonObject Rechnung() => Ergebnis()["rechnung"]!.AsObject();
+    /// <summary>Die geltende Rechnung nach schema/rechnung.schema.json: korrigiert, sonst die des großen Modells nach einer Eskalation, sonst die ausgelesene.</summary>
+    public JsonObject Rechnung() => Korrektur is null ? Ergebnis()["rechnung"]!.AsObject() : JsonNode.Parse(Korrektur)!.AsObject();
+
+    /// <summary>JSON-Pointer → Fundstelle im Original (seite, links, oben, rechts, unten als Anteile der Seite); nur im OCR-Pfad.</summary>
+    public JsonObject Fundstellen() => Ergebnis()["fundstellen"]?.AsObject() ?? [];
 
     /// <summary>Das Modell, das die geltende Rechnung ausgelesen hat.</summary>
     public string Modell() => (string?)Ergebnis()["modell"] ?? throw new InvalidOperationException($"Vorgang {Id}: Antwort ohne Modell.");
@@ -106,24 +113,63 @@ public sealed class Vorgang
     /// <summary>Nur Rechnung und Gutschrift bucht das Zielsystem; Mahnung und Sonstiges werden abgelehnt bzw. erledigt.</summary>
     public bool Buchbar => (string?)Rechnung()["dokumenttyp"] is "Rechnung" or "Gutschrift";
 
+    /// <summary>Der Sachbearbeiter korrigiert die Rechnung eines Prüffalls; das Ereignis hält jedes geänderte Feld mit altem und neuem Wert.</summary>
+    /// <param name="verstoesse">Verstöße, die nach der Korrektur bleiben und die der Sachbearbeiter in Kauf nimmt.</param>
+    public void Korrigieren(JsonObject rechnung, IReadOnlyList<Verstoss> verstoesse)
+    {
+        if (Zustand != Zustand.Prüffall)
+            throw new InvalidOperationException($"Vorgang {Id}: Nur ein Prüffall lässt sich korrigieren, nicht {Zustand}.");
+        var vorher = Blaetter(Rechnung(), "").ToDictionary();
+        var nachher = Blaetter(rechnung, "").ToDictionary();
+        var aenderungen = vorher.Keys.Union(nachher.Keys)
+            .Where(f => !JsonNode.DeepEquals(vorher.GetValueOrDefault(f), nachher.GetValueOrDefault(f)))
+            .Select(f => new JsonObject { ["feld"] = f, ["vorher"] = vorher.GetValueOrDefault(f)?.DeepClone(), ["nachher"] = nachher.GetValueOrDefault(f)?.DeepClone() });
+        Ereignis(KorrigiertEreignis, new JsonObject
+        {
+            ["aenderungen"] = new JsonArray([.. aenderungen]),
+            ["modell"] = Modell(),  // Korrektur-Testset: wessen Lesefehler hier korrigiert wurde
+            ["pipeline"] = Pipeline,
+            ["verstoesse"] = new JsonArray([.. verstoesse.Select(v => JsonValue.Create(v.Kennung))]),
+        });
+        Korrektur = rechnung.ToJsonString();
+    }
+
+    /// <summary>JSON-Pointer → Wert jedes Blattfelds; leere Listen und Objekte zählen nicht.</summary>
+    private static IEnumerable<KeyValuePair<string, JsonNode?>> Blaetter(JsonNode? knoten, string pfad) => knoten switch
+    {
+        JsonObject o => o.SelectMany(p => Blaetter(p.Value, $"{pfad}/{p.Key}")),
+        JsonArray a => a.SelectMany((k, i) => Blaetter(k, $"{pfad}/{i}")),
+        _ => [KeyValuePair.Create(pfad, knoten)],
+    };
+
     /// <summary>Der Sachbearbeiter gibt den Prüffall zur Buchung frei.</summary>
-    public void Freigeben()
+    /// <param name="bearbeitungszeit">Vom Öffnen des Prüffalls bis zur Entscheidung, falls gemessen.</param>
+    public void Freigeben(TimeSpan? bearbeitungszeit)
     {
         // Nur aus dem Prüffall: Ein Fehlgeschlagener käme sonst an Regeln und Routing vorbei zur Buchung.
         if (Zustand != Zustand.Prüffall)
             throw new InvalidOperationException($"Vorgang {Id}: Nur ein Prüffall lässt sich freigeben, nicht {Zustand}.");
         if (!Buchbar)
             throw new InvalidOperationException($"Vorgang {Id}: Ein Dokument vom Typ {Rechnung()["dokumenttyp"]} wird nie gebucht, nur abgelehnt.");
-        Wechsle(Zustand.Freigegeben, []);
+        Wechsle(Zustand.Freigegeben, BearbeitungszeitDaten(bearbeitungszeit));
     }
 
     /// <summary>Der Sachbearbeiter lehnt den Prüffall ab; die Begründung steht im Audit-Trail.</summary>
-    /// <exception cref="ArgumentException">Begründung fehlt.</exception>
-    public void Ablehnen(string? begruendung)
+    /// <exception cref="ArgumentException">Begründung fehlt, oder die Bearbeitungszeit ist negativ.</exception>
+    public void Ablehnen(string? begruendung, TimeSpan? bearbeitungszeit)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(begruendung);
-        Wechsle(Zustand.Abgelehnt, new JsonObject { ["begruendung"] = begruendung.Trim() });
+        if (string.IsNullOrWhiteSpace(begruendung)) throw new ArgumentException("Eine Ablehnung braucht eine Begründung.");
+        var daten = BearbeitungszeitDaten(bearbeitungszeit);
+        daten["begruendung"] = begruendung.Trim();
+        Wechsle(Zustand.Abgelehnt, daten);
     }
+
+    // shortcut: Die Zeit misst der Aufrufer (Oberfläche ab dem Öffnen der Seite, ein Neuladen beginnt von vorn); über die API ist sie optional.
+    // Upgrade: Öffnen als eigenes Ereignis speichern und die Zeit im Kern berechnen.
+    private static JsonObject BearbeitungszeitDaten(TimeSpan? bearbeitungszeit) =>
+        bearbeitungszeit is not { } zeit ? []
+        : zeit < TimeSpan.Zero ? throw new ArgumentException("Die Bearbeitungszeit kann nicht negativ sein.")
+        : new JsonObject { ["bearbeitungszeit_s"] = Math.Round(zeit.TotalSeconds, 1) };
 
     public bool KannFehlschlagen => Erlaubt.GetValueOrDefault(Zustand, []).Contains(Zustand.Fehlgeschlagen);
 

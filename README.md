@@ -19,7 +19,7 @@ Der AppHost startet SQL Server, ERP-Mock, Kern und den Python-Extraktionsdienst;
 |---|---|
 | Oberfläche (Upload, Vorgänge) | https://localhost:7258 |
 | Prüfoberfläche (offene Prüffälle) | https://localhost:7258/pruefung |
-| Vorgangs-API (dazu `POST {id}/freigabe`, `POST {id}/ablehnung` mit `{"begruendung"}`, `GET {id}/original`) | https://localhost:7258/api/vorgaenge |
+| Vorgangs-API (dazu `POST {id}/freigabe`, `POST {id}/ablehnung` mit `{"begruendung"}`, `POST {id}/korrektur/pruefung` und `POST {id}/korrektur` mit `{"rechnung"}`, jeweils optional `"bearbeitungszeitSekunden"`, `GET {id}/original`) | https://localhost:7258/api/vorgaenge |
 | Hangfire-Dashboard | https://localhost:7258/hangfire |
 | ERP-Mock-Buchungen | http://localhost:5103/buchungen |
 

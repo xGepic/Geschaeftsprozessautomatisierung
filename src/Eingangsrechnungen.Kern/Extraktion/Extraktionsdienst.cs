@@ -20,4 +20,15 @@ public sealed class Extraktionsdienst(HttpClient http)
             throw new HttpRequestException($"Extraktionsdienst antwortet {(int)antwort.StatusCode}: {inhalt}", null, antwort.StatusCode);
         return inhalt;
     }
+
+    /// <summary>Seitenbilder als Data-URLs, für die Fundstellen auf der Prüfoberfläche.</summary>
+    public async Task<List<string>> SeitenbilderAsync(byte[] dokument, string dateiname, string inhaltstyp, CancellationToken ct)
+    {
+        var datei = new ByteArrayContent(dokument);
+        datei.Headers.ContentType = new(inhaltstyp);
+        using var formular = new MultipartFormDataContent { { datei, "dokument", dateiname } };
+        using var antwort = await http.PostAsync("/seitenbilder", formular, ct);
+        antwort.EnsureSuccessStatusCode();
+        return (await antwort.Content.ReadFromJsonAsync<List<string>>(ct))!;
+    }
 }

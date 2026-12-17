@@ -198,6 +198,7 @@ Eine lokal laufende Anwendung nimmt Eingangsrechnungen als PDF, Scan oder E-Rech
   Die Antwort enthält:
   - Dokumenttyp
   - Felder und Positionen, jeweils mit Wert, Modell-Wahrscheinlichkeit und, nur im OCR-Pfad, Koordinaten auf der Seite
+- Ein Endpunkt für Seitenbilder: dasselbe Rendering wie im Vision-Pfad, damit die Prüfoberfläche die Koordinaten über dem Original einzeichnen kann. Zustandslos, ohne Fachlogik.
   - die tatsächlich genutzte Pipeline und das Modell
   - Laufzeit, Ausgabetokens, Eingabetokens und GPU-Sekunden
 - **Wer welches Modell wann aufruft, entscheidet der Kern.** Bei einer Eskalation ruft er den Dienst ein zweites Mal mit dem großen Modell auf.

@@ -56,6 +56,14 @@ th, td { padding: 0.25rem 0.75rem; text-align: left; border-bottom: 1px solid #c
 .feld .meldung { grid-column: 2; }
 .verstoss input, table.verstoss { outline: 2px solid #c0392b; background: #fdecea; }
 .meldung { color: #a01818; font-size: 0.9em; }
+.unsicher input, .legende .unsicher { background: #fff4b3; }
+.feld.unsicher input, td.unsicher input { outline: 2px solid #b08900; }
+.legende .verstoss { background: #fdecea; }
+.felder td input { font: inherit; width: 100%; min-width: 4rem; box-sizing: border-box; }
+.seite { position: relative; margin-bottom: 0.5rem; }
+.original .seite img { height: auto; object-fit: initial; }
+.fundstelle { position: absolute; border: 3px solid #1f5fbf; background: rgb(31 95 191 / 15%); pointer-events: none; }
+.bestaetigung { border: 2px solid #8a5a00; background: #fff8e5; padding: 0.5rem 1rem; flex-basis: 100%; }
 .felder table { margin: 0.75rem 0; width: 100%; }
 .felder caption { text-align: left; font-weight: 600; }
 .aktionen { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 1rem 0; }

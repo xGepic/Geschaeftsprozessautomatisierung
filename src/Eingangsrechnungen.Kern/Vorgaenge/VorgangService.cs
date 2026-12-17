@@ -1,11 +1,13 @@
 using System.Security.Cryptography;
+using System.Text.Json.Nodes;
+using Eingangsrechnungen.Kern.Pruefung;
 using Hangfire;
 using Microsoft.EntityFrameworkCore;
 
 namespace Eingangsrechnungen.Kern.Vorgaenge;
 
 /// <summary>Vorgangs-Schnittstelle: dieselben Operationen für HTTP-API und Blazor-Oberfläche.</summary>
-public sealed class VorgangService(KernDb db, IBackgroundJobClient jobs, Originale originale)
+public sealed class VorgangService(KernDb db, IBackgroundJobClient jobs, Originale originale, Regelpruefung regeln)
 {
     /// <summary>Legt einen Vorgang an; dieselbe Datei (gleicher SHA-256) verweist auf den bestehenden.</summary>
     public async Task<(Vorgang Vorgang, bool Bestehend)> EinreichenAsync(
@@ -40,24 +42,58 @@ public sealed class VorgangService(KernDb db, IBackgroundJobClient jobs, Origina
 
     /// <summary>Gibt einen Prüffall frei und plant die Buchung ein. Null, wenn es den Vorgang nicht gibt.</summary>
     /// <exception cref="InvalidOperationException">Kein Prüffall, oder Mahnung bzw. Sonstiges.</exception>
-    public async Task<Vorgang?> FreigebenAsync(Guid id, CancellationToken ct)
+    /// <exception cref="ArgumentException">Bearbeitungszeit negativ.</exception>
+    public async Task<Vorgang?> FreigebenAsync(Guid id, TimeSpan? bearbeitungszeit, CancellationToken ct)
     {
         if (await db.Vorgaenge.SingleOrDefaultAsync(v => v.Id == id, ct) is not { } vorgang) return null;
-        vorgang.Freigeben();
+        vorgang.Freigeben(bearbeitungszeit);
+        await FreigegebenSpeichernAsync(vorgang, ct);
+        return vorgang;
+    }
+
+    /// <summary>Lässt die Prüfregeln auf eine Korrektur laufen, ohne den Vorgang zu ändern. Null, wenn es den Vorgang nicht gibt.</summary>
+    /// <exception cref="ArgumentException">Die Korrektur verletzt das Rechnungsschema.</exception>
+    public async Task<List<Verstoss>?> KorrekturPruefenAsync(Guid id, JsonObject rechnung, CancellationToken ct) =>
+        await db.Vorgaenge.AsNoTracking().AnyAsync(v => v.Id == id, ct)
+            ? await RegelnAsync(id, rechnung, ct)
+            : null;
+
+    /// <summary>Speichert die Korrektur eines Prüffalls und gibt ihn frei; verbleibende Verstöße stehen im Audit-Trail.</summary>
+    /// <exception cref="ArgumentException">Schema verletzt oder Bearbeitungszeit negativ.</exception>
+    /// <exception cref="InvalidOperationException">Kein Prüffall, oder die Korrektur ist keine Rechnung oder Gutschrift.</exception>
+    public async Task<Vorgang?> KorrigierenUndFreigebenAsync(Guid id, JsonObject rechnung, TimeSpan? bearbeitungszeit, CancellationToken ct)
+    {
+        if (await db.Vorgaenge.SingleOrDefaultAsync(v => v.Id == id, ct) is not { } vorgang) return null;
+        var verstoesse = await RegelnAsync(id, rechnung, ct);
+        vorgang.Korrigieren(rechnung, verstoesse);
+        vorgang.Freigeben(bearbeitungszeit);
+        await FreigegebenSpeichernAsync(vorgang, ct);
+        return vorgang;
+    }
+
+    private async Task<List<Verstoss>> RegelnAsync(Guid id, JsonObject rechnung, CancellationToken ct)
+    {
+        // Die Korrektur kommt von außen (API, Oberfläche): erst gegen das Schema, sonst laufen die Regeln auf fremder Struktur.
+        if (Rechnungsschema.Fehler(rechnung) is [_, ..] fehler)
+            throw new ArgumentException("Die Korrektur passt nicht zum Rechnungsschema: " + string.Join("; ", fehler));
+        return await regeln.PruefenAsync(rechnung, id.ToString(), ct);
+    }
+
+    private async Task FreigegebenSpeichernAsync(Vorgang vorgang, CancellationToken ct)
+    {
         await SpeichernAsync(ct);
         // shortcut: wie beim Einreichen nicht atomar; stürzt der Kern dazwischen ab, bleibt der Vorgang Freigegeben stehen.
         // Upgrade wie dort: beim Start Freigegebene ohne Job neu einplanen oder Outbox.
         jobs.Enqueue<Schritte>(s => s.BuchenAsync(vorgang.Id, null, CancellationToken.None));
-        return vorgang;
     }
 
     /// <summary>Lehnt einen Prüffall mit Begründung ab. Null, wenn es den Vorgang nicht gibt.</summary>
     /// <exception cref="ArgumentException">Begründung fehlt.</exception>
     /// <exception cref="InvalidOperationException">Kein Prüffall.</exception>
-    public async Task<Vorgang?> AblehnenAsync(Guid id, string? begruendung, CancellationToken ct)
+    public async Task<Vorgang?> AblehnenAsync(Guid id, string? begruendung, TimeSpan? bearbeitungszeit, CancellationToken ct)
     {
         if (await db.Vorgaenge.SingleOrDefaultAsync(v => v.Id == id, ct) is not { } vorgang) return null;
-        vorgang.Ablehnen(begruendung);
+        vorgang.Ablehnen(begruendung, bearbeitungszeit);
         await SpeichernAsync(ct);
         return vorgang;
     }

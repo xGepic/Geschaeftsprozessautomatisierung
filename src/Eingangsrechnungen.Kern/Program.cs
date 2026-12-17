@@ -65,6 +65,7 @@ builder.Services.AddSingleton<Originale>();
 builder.Services.AddScoped<VorgangService>();
 builder.Services.AddScoped<Schritte>();
 builder.Services.AddScoped<FachlichePruefung>();
+builder.Services.AddScoped<Regelpruefung>();
 builder.Services.AddSingleton<AuslesebedingtePruefung>();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
@@ -114,32 +115,14 @@ api.MapGet("/{id:guid}", async (Guid id, VorgangService vorgaenge, CancellationT
             Ereignisse = v.Ereignisse.Select(e => new { e.Zeitpunkt, e.Art, Daten = Json(e.Daten) }),
         })
         : Results.NotFound());
-api.MapPost("/{id:guid}/freigabe", async (Guid id, VorgangService vorgaenge, CancellationToken ct) =>
-{
-    try
-    {
-        return await vorgaenge.FreigebenAsync(id, ct) is { } v ? Results.Ok(new { v.Id, v.Zustand }) : Results.NotFound();
-    }
-    catch (InvalidOperationException fehler)
-    {
-        return Results.Problem(fehler.Message, statusCode: StatusCodes.Status409Conflict);
-    }
-});
-api.MapPost("/{id:guid}/ablehnung", async (Guid id, Ablehnung ablehnung, VorgangService vorgaenge, CancellationToken ct) =>
-{
-    try
-    {
-        return await vorgaenge.AblehnenAsync(id, ablehnung.Begruendung, ct) is { } v ? Results.Ok(new { v.Id, v.Zustand }) : Results.NotFound();
-    }
-    catch (ArgumentException)
-    {
-        return Results.Problem("Eine Ablehnung braucht eine Begründung.", statusCode: StatusCodes.Status400BadRequest);
-    }
-    catch (InvalidOperationException fehler)
-    {
-        return Results.Problem(fehler.Message, statusCode: StatusCodes.Status409Conflict);
-    }
-});
+api.MapPost("/{id:guid}/freigabe", (Guid id, Freigabe? freigabe, VorgangService vorgaenge, CancellationToken ct) =>
+    Antworten(() => vorgaenge.FreigebenAsync(id, Sekunden(freigabe?.BearbeitungszeitSekunden), ct), v => new { v.Id, v.Zustand }));
+api.MapPost("/{id:guid}/ablehnung", (Guid id, Ablehnung ablehnung, VorgangService vorgaenge, CancellationToken ct) =>
+    Antworten(() => vorgaenge.AblehnenAsync(id, ablehnung.Begruendung, Sekunden(ablehnung.BearbeitungszeitSekunden), ct), v => new { v.Id, v.Zustand }));
+api.MapPost("/{id:guid}/korrektur/pruefung", (Guid id, Korrektur korrektur, VorgangService vorgaenge, CancellationToken ct) =>
+    Antworten(() => vorgaenge.KorrekturPruefenAsync(id, korrektur.Rechnung, ct), verstoesse => new { Verstoesse = verstoesse }));
+api.MapPost("/{id:guid}/korrektur", (Guid id, Korrektur korrektur, VorgangService vorgaenge, CancellationToken ct) =>
+    Antworten(() => vorgaenge.KorrigierenUndFreigebenAsync(id, korrektur.Rechnung, Sekunden(korrektur.BearbeitungszeitSekunden), ct), v => new { v.Id, v.Zustand }));
 // Nur Formate, die der Browser anzeigt und die kein Skript ausführen: Ein hochgeladenes SVG oder HTML liefe sonst im Origin des Kerns.
 string[] anzeigbar = ["application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp"];
 api.MapGet("/{id:guid}/original", async (Guid id, VorgangService vorgaenge, HttpContext http, CancellationToken ct) =>
@@ -158,4 +141,25 @@ app.Run();
 
 static JsonNode? Json(string? text) => text is null ? null : JsonNode.Parse(text);
 
-record Ablehnung(string? Begruendung);
+static TimeSpan? Sekunden(double? sekunden) => sekunden is { } s ? TimeSpan.FromSeconds(s) : null;
+
+// Aktionen im Prüffall: unbekannter Vorgang 404, ungültige Eingabe 400, falscher Zustand oder Dokumenttyp 409.
+static async Task<IResult> Antworten<T>(Func<Task<T?>> entscheidung, Func<T, object> antwort) where T : class
+{
+    try
+    {
+        return await entscheidung() is { } ergebnis ? Results.Ok(antwort(ergebnis)) : Results.NotFound();
+    }
+    catch (ArgumentException fehler)
+    {
+        return Results.Problem(fehler.Message, statusCode: StatusCodes.Status400BadRequest);
+    }
+    catch (InvalidOperationException fehler)
+    {
+        return Results.Problem(fehler.Message, statusCode: StatusCodes.Status409Conflict);
+    }
+}
+
+record Freigabe(double? BearbeitungszeitSekunden);
+record Ablehnung(string? Begruendung, double? BearbeitungszeitSekunden);
+record Korrektur(JsonObject Rechnung, double? BearbeitungszeitSekunden);

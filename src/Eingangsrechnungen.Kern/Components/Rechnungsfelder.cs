@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 
 namespace Eingangsrechnungen.Kern.Components;
@@ -40,4 +41,38 @@ public static class Rechnungsfelder
 
     public static string Text(JsonNode? wert) =>
         wert is JsonValue v && v.TryGetValue<string>(out var text) ? text : wert?.ToJsonString() ?? "";
+
+    /// <summary>Felder mit Zahlen laut Schema (Beträge, Sätze, Mengen); alle anderen sind Text oder Datum.</summary>
+    // shortcut: von Hand aus schema/rechnung.schema.json abgeschrieben; fehlt hier ein neues Zahlenfeld, weist die Schemaprüfung die Korrektur sichtbar ab. Upgrade: aus dem eingebetteten Schema lesen.
+    private static readonly string[] Zahlenfelder = ["bruttobetrag", "steuersatz", "nettobetrag", "steuerbetrag", "menge", "einzelpreis_netto", "betrag_netto"];
+
+    private static readonly CultureInfo Deutsch = CultureInfo.GetCultureInfo("de-DE");
+
+    /// <summary>Wert zum Bearbeiten: Zahlen mit Dezimalkomma und ohne Tausenderpunkte.</summary>
+    public static string Anzeige(JsonNode? wert) =>
+        wert is JsonValue v && v.TryGetValue<decimal>(out var zahl) ? zahl.ToString(Deutsch) : Text(wert);
+
+    /// <summary>Liest eine Eingabe in das Feld am Zeiger: leer wird null, Zahlen mit Komma oder Punkt als Dezimaltrennzeichen.</summary>
+    /// <returns>False, wenn ein Zahlenfeld keine Zahl bekommt; die Rechnung bleibt dann unverändert.</returns>
+    public static bool Setzen(JsonObject rechnung, string zeiger, string? eingabe)
+    {
+        var teile = zeiger.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var feld = teile[^1];
+        JsonNode? wert = null;
+        eingabe = eingabe?.Trim();
+        if (string.IsNullOrEmpty(eingabe)) { }
+        // Tausenderpunkte sind nicht erlaubt: „1.234“ wäre sonst je nach Leser 1234 oder 1,234.
+        else if (Zahlenfelder.Contains(feld))
+        {
+            if (!decimal.TryParse(eingabe.Replace(',', '.'), NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var zahl))
+                return false;
+            wert = zahl;
+        }
+        else wert = eingabe;
+        Wert(rechnung, "/" + string.Join('/', teile[..^1]))![feld] = wert;
+        return true;
+    }
+
+    /// <summary>Eine leere Position, wie das Schema sie verlangt: alle Felder vorhanden, noch ohne Wert.</summary>
+    public static JsonObject NeuePosition() => new(Position.Select(s => KeyValuePair.Create(s.Feld, (JsonNode?)null)));
 }
