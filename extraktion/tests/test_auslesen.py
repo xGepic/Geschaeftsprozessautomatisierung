@@ -104,6 +104,19 @@ def test_modellantwort_ausserhalb_des_schemas_ergibt_502(dienst, inhalt):
     assert auslesen(client).status_code == 502
 
 
+def test_eine_endlosschleife_des_modells_endet_am_tokenlimit_mit_502(dienst, beispiel):
+    client, mit_antwort = dienst
+    abgeschnitten = modell_antwort(json.dumps(beispiel)[:200])
+    abgeschnitten["choices"][0]["finish_reason"] = "length"
+    attrappe = mit_antwort(abgeschnitten)
+
+    r = auslesen(client)
+
+    assert 0 < attrappe.anfragen[0]["max_tokens"] <= 8192
+    assert r.status_code == 502
+    assert "Tokenlimit" in r.json()["detail"]
+
+
 def test_antwort_nennt_digest_des_modells_und_versionen_fuer_den_evaluationslauf(dienst, beispiel):
     client, mit_antwort = dienst
     mit_antwort(modell_antwort(json.dumps(beispiel)))

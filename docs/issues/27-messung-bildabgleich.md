@@ -52,3 +52,26 @@ Realitätscheck Stammdaten für die Corpus-Lieferanten und einen Stichtag je Rec
 
 Hinweis: Die Messung lief vor dem Review-Fix `62a8b8b` (Betrag ohne führende Ziffern). Keine der 84 bestätigten
 Betragszeilen wäre nach der neuen Regel anders ausgefallen.
+
+**Prompt-Schärfung, Zwischenstand (18.12.).** Am Kalibrierungsteil (jedes 4., 50 Dokumente, nur Auslesen) wurden vier
+Prompt-Fassungen verglichen. Ursache der Verwechslung: Docling gibt den Adressblock des Empfängers oft vor dem Briefkopf
+aus. Die beste Fassung („V3“: die Textreihenfolge sagt nichts über den Lieferanten, Lieferant ist die Partei mit der
+Bankverbindung, die USt-IdNr. beim Empfänger ist `empfaenger.uid`) senkte die falsche `ust_idnr` von 18 auf 4 (alle
+Scan stark) und den falschen Lieferantennamen von 7 auf 4. Vertauschte Rechnungs- und Bestellnummern in Scans (Docling
+hängt einen Wert an die falsche Bezeichnung) ließen sich per Prompt nicht beheben.
+
+Der Testteil-Lauf mit V3 (dieselben 80 Dokumente) wurde nach 72 Dokumenten angehalten:
+
+| Dieselben 72 Dokumente | alter Prompt | V3 |
+|---|---|---|
+| Dunkelverarbeitung | 22 | 33 (46 %) |
+| Falsche Felder in der Dunkelverarbeitung | 0 von 751 | 8 von 1188 (0,67 %), alle nicht kritisch (Positionen, Lieferantenanschrift) |
+| Verstoß `ust_idnr_abweichend` | 18 | 2 |
+| Bildabgleich: bestätigt / Fehlalarm / erkannt | 216 / 0 / 0 | 327 / 0 / 0 |
+
+Die übrigen 8 Dokumente (gestern alle Prüffall, überwiegend digital) führen mit V3 zu einer Wiederholungsschleife des
+Modells: Ollama bricht ab („token repeat limit reached“) oder die Antwort läuft ins neue Tokenlimit von 4096. Bei
+Temperatur 0 scheitert jede Hangfire-Wiederholung gleich, die Vorgänge würden erst nach Stunden Fehlgeschlagen. Am
+Kalibrierungsteil trat die Schleife in 50 Dokumenten nicht auf. V3 ist deshalb noch nicht übernommen; nächster Schritt:
+die Schleife am ganzen Kalibrierungsteil nachstellen und eine Fassung ohne Schleife finden, dann den Testteil neu messen.
+Das Tokenlimit selbst ist übernommen: Schon mit dem alten Prompt gab es Antworten mit 34 000 und 51 000 Tokens.

@@ -33,6 +33,9 @@ A4_LANGE_SEITE_PX = round(297 / 25.4 * DPI)
 # Wiederholungsschleife kostet höchstens ihren Streifen, die Überlappung deckt ihn ab (Spike Prüfmodell).
 STREIFEN = tuple((i * 0.175, i * 0.175 + 0.3) for i in range(5))
 STREIFEN_TOKENS = 800
+# Normale Antworten brauchen unter 1000 Tokens; ohne Grenze hing ein Dokument in einer Wiederholungsschleife
+# bis zum Zeitlimit und blockierte mit jeder Hangfire-Wiederholung den Lauf (Messung Testteil).
+AUSLESE_TOKENS = 4096
 
 SYSTEM_PROMPT = (
     "Du liest Eingangsrechnungen aus. Bestimme den Dokumenttyp und übernimm Kopfdaten und Positionen "
@@ -203,6 +206,7 @@ async def auslesen(
                 "model": modell,
                 "messages": nachrichten,
                 "temperature": 0,
+                "max_tokens": AUSLESE_TOKENS,
                 "reasoning_effort": "none",  # think: false ignoriert Ollama über /v1 (Spike 01)
                 "logprobs": True,
                 "response_format": {"type": "json_schema", "json_schema": {"name": "rechnung", "schema": SCHEMA}},
@@ -216,6 +220,8 @@ async def auslesen(
     daten = r.json()
     wahl = daten["choices"][0]
     inhalt = wahl["message"]["content"]
+    if wahl.get("finish_reason") == "length":
+        raise HTTPException(502, f"Modellantwort am Tokenlimit ({AUSLESE_TOKENS}) abgeschnitten, vermutlich Wiederholungsschleife")
     try:
         rechnung = Rechnung.model_validate_json(inhalt)
     except ValidationError as fehler:
