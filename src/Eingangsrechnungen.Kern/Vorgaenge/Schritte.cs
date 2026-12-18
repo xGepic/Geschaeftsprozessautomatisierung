@@ -45,13 +45,16 @@ public sealed class Schritte(
                     ? [Regeln.ERechnungUngueltig.Verletzt($"Die E-Rechnung hat Formatfehler und gilt so nicht als E-Rechnung: {string.Join(" ", xmlFehler)}")]
                     : Array.Empty<Verstoss>(),
             ];
-            var dunkel = verstoesse.Count == 0;
             vorgang.Geprueft(new JsonObject
             {
                 ["modell"] = vorgang.Modell(),
                 ["verstoesse"] = new JsonArray([.. verstoesse.Select(v => JsonValue.Create(v.Kennung))]),
-                ["entscheidung"] = dunkel ? "Dunkelverarbeitung" : "Prüffall",
+                ["entscheidung"] = verstoesse.Count > 0 ? "Prüffall" : vorgang.Pipeline == Vorgang.FastPath ? "Dunkelverarbeitung" : "Bildabgleich",
             });
+            // Bildabgleich nur ohne Verstoß und nicht für E-Rechnungen aus dem XML (ADR 0003).
+            if (verstoesse.Count == 0 && vorgang.Pipeline != Vorgang.FastPath)
+                verstoesse = await AbgleichenAsync(vorgang, einstellungen, ct);
+            var dunkel = verstoesse.Count == 0;
             if (!dunkel) vorgang.ZurPruefung(verstoesse);
             await db.SaveChangesAsync(ct);
             // Dunkelverarbeitung; auch nach einem Absturz vor dem Einplanen, Buchen ist idempotent.
@@ -72,6 +75,30 @@ public sealed class Schritte(
                     "Im Zielsystem ist diese Eingangsrechnung (Lieferant und Rechnungsnummer) bereits gebucht.")]);
             await db.SaveChangesAsync(ct);
         }, ct);
+
+    /// <summary>Das Prüfmodell schreibt das Dokument ab; je kritischem Feld, das nicht darin steht, ein Verstoß.</summary>
+    /// <remarks>shortcut: Abschreiben im selben Job wie das Auslesen, Ollama tauscht dafür je Dokument das Modell (Sekunden);
+    /// erst in Stapeln abgleichen, wenn der Durchsatz zählt.</remarks>
+    private async Task<List<Verstoss>> AbgleichenAsync(Vorgang vorgang, Einstellungen einstellungen, CancellationToken ct)
+    {
+        var original = await originale.LesenAsync(vorgang.Hash, ct);
+        var antwort = JsonNode.Parse(await extraktion.AbschreibenAsync(original, vorgang.Dateiname, vorgang.Inhaltstyp, einstellungen.Pruefmodell, ct))!.AsObject();
+        List<Streifen> streifen = [.. antwort["streifen"]!.AsArray().Select(s => new Streifen((int)s!["seite"]!, (double)s["oben"]!, (double)s["unten"]!, (string?)s["text"] ?? ""))];
+        var felder = Bildabgleich.Abgleichen(vorgang.Rechnung(), streifen, vorgang.AusXml());
+        var abgleich = new JsonObject
+        {
+            ["felder"] = new JsonArray([.. felder.Select(f => new JsonObject
+            {
+                ["feld"] = f.Feld, ["wert"] = f.Wert, ["bestaetigt"] = f.Bestaetigt, ["zeile"] = f.Zeile,
+                ["fundstelle"] = f.Fundstelle is { } s ? new JsonObject { ["seite"] = s.Seite, ["oben"] = s.Oben, ["unten"] = s.Unten } : null,
+            })]),
+        };
+        // Modell, Digest, Versionen und Messwerte wie geliefert; die Streifen als Beleg für die Prüfoberfläche.
+        foreach (var (schluessel, wert) in antwort.ToList()) abgleich[schluessel] = wert?.DeepClone();
+        vorgang.Abgeglichen(abgleich);
+        return [.. felder.Where(f => !f.Bestaetigt).Select(f => Regeln.NichtImBildBestaetigt.Verletzt(
+            $"Im Bild nicht bestätigt: „{f.Wert}“ steht nicht im Text, den das Prüfmodell vom Dokument abgeschrieben hat.", [f.Feld]))];
+    }
 
     private async Task<string> ExtrahierenAsync(Vorgang vorgang, Einstellungen einstellungen, CancellationToken ct)
     {

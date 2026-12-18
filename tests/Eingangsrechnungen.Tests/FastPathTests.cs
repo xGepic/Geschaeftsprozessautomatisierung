@@ -66,6 +66,7 @@ public sealed partial class FastPathTests(SqlServer sql) : IAsyncLifetime
         var vorgang = await VerarbeitenAsync("rechnung.pdf", Datei("zugferd-mustang-508.pdf"));
 
         Assert.Empty(_system.Extraktion.Anfragen);
+        Assert.Empty(_system.Extraktion.Abschreibanfragen);  // kein Bildabgleich im Fast-Path
         var kopf = vorgang["rechnung"]!["kopfdaten"]!;
         Assert.Equal("RE-20201121/508", (string)kopf["rechnungsnummer"]!);
         Assert.Equal(571.04m, (decimal)kopf["bruttobetrag"]!);

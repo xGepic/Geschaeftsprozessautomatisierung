@@ -31,6 +31,8 @@ public static class Regeln
     public static readonly Regel UstIdnrFormat = new("ust_idnr_format", Regel.Auslesebedingt, ["/kopfdaten/ust_idnr", "/kopfdaten/empfaenger/uid"]);
     public static readonly Regel DatumFormat = new("datum_format", Regel.Auslesebedingt, ["/kopfdaten/rechnungsdatum"]);
     public static readonly Regel DatumPlausibel = new("datum_plausibel", Regel.Auslesebedingt, ["/kopfdaten/rechnungsdatum"]);
+    // Ein kritisches Feld steht nicht im abgeschriebenen Text des Prüfmodells (ADR 0003). Die Ground Truth führt das nicht als Verstoß.
+    public static readonly Regel NichtImBildBestaetigt = new("nicht_im_bild_bestaetigt", Regel.Auslesebedingt, []);
     // Ein Formatfehler macht die Datei umsatzsteuerlich zu einer sonstigen Rechnung; erneutes Auslesen hilft nicht, daher fachlich.
     public static readonly Regel ERechnungUngueltig = new("e_rechnung_ungueltig", Regel.Fachlich, []);
 

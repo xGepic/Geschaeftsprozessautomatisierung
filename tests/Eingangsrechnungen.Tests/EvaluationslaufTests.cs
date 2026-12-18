@@ -48,7 +48,7 @@ public sealed class EvaluationslaufTests(SqlServer sql) : IAsyncLifetime
         Assert.Equal(0.5, (double)k["fehlerquote"]!["vorgaenge"]!);
         Assert.Equal(0.5, (double)k["fehlerquote"]!["proFeld"]!["/kopfdaten/rechnungsdatum"]!);
         Assert.Equal(1.0, (double)k["ergebnisRichtig"]!);
-        Assert.Equal(2 * 7.3, (double)k["messung"]!["laufzeitS"]!, 3);
+        Assert.Equal(2 * (7.3 + 17), (double)k["messung"]!["laufzeitS"]!, 3);  // Auslesen und Bildabgleich
         Assert.Equal(2 * 2159, (int)k["messung"]!["eingabetokens"]!);
         Assert.Equal("digest-qwen3.6:27b", (string)k["modelle"]!["qwen3.6:27b"]!);
         Assert.Equal("2.159.1", (string)k["versionen"]!["docling"]!);

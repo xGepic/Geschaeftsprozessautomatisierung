@@ -72,6 +72,7 @@ public sealed class DokumenttypTests(SqlServer sql) : IAsyncLifetime
         Assert.Equal("mahnung", (string)grund["kennung"]!);
         Assert.Contains("nicht gebucht", (string)grund["meldung"]!);
         Assert.Empty(await BuchungenAsync());
+        Assert.Empty(_system.Extraktion.Abschreibanfragen);
     }
 
     [Fact]
@@ -98,6 +99,7 @@ public sealed class DokumenttypTests(SqlServer sql) : IAsyncLifetime
         var grund = Assert.Single(vorgang["pruefgruende"]!.AsArray())!;
         Assert.Equal("kein_rechnungsdokument", (string)grund["kennung"]!);
         Assert.Contains("kein Rechnungsdokument", (string)grund["meldung"]!);
+        Assert.Empty(_system.Extraktion.Abschreibanfragen);
         Assert.Empty(await BuchungenAsync());
     }
 }

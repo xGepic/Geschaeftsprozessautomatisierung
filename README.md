@@ -6,7 +6,7 @@ Fachsprache: [docs/GLOSSARY.md](docs/GLOSSARY.md) · Spezifikation: [docs/SPEC.m
 ## Starten
 
 Voraussetzungen: .NET SDK 10+, Docker Desktop (SQL Server), [uv](https://docs.astral.sh/uv/), Ollama nativ unter Windows mit
-`ollama pull qwen3.6:27b`, Tesseract für gescannte Dokumente und eine NVIDIA-GPU
+`ollama pull qwen3.6:27b` und `ollama pull deepseek-ocr`, Tesseract für gescannte Dokumente und eine NVIDIA-GPU
 (Einrichtung: [extraktion/README.md](extraktion/README.md)).
 
 ```sh
@@ -27,8 +27,13 @@ Eine andere Modell-API (z. B. llama.cpp) setzt `ModellApiUrl` in `src/Eingangsre
 **Auslesen:** Jedes PDF und jeder Scan nimmt denselben Weg (ADR 0003): Docling macht das Dokument zu Text (Textschicht, sonst
 Tesseract-OCR), das Modell `Extraktion:Modell` (Voreinstellung `qwen3.6:27b`) liest daraus die Rechnung aus. Die
 Modell-Wahrscheinlichkeiten werden gespeichert, entscheiden aber nichts.
-**Routing:** Ohne Verstoß gegen eine Prüfregel wird gebucht, sonst wird der Vorgang Prüffall. Die Entscheidung steht mit Modell
-und Verstößen im Ereignis „Geprüft“.
+**Routing:** Mit einem Verstoß gegen eine Prüfregel wird der Vorgang sofort Prüffall. Sonst folgt der **Bildabgleich**: Das
+Prüfmodell `Extraktion:Pruefmodell` (Voreinstellung `deepseek-ocr`) schreibt das Dokument in Streifen ab, der Kern sucht
+jedes kritische Feld darin (Schreibweise an Wortgrenzen, ohne Leerraum, ohne Groß-/Kleinschreibung). Sind alle bestätigt,
+wird gebucht, sonst Prüffall mit `nicht_im_bild_bestaetigt` je unbestätigtem Feld. Ereignisse „Geprüft“ (Modell,
+Verstöße) und „Abgeglichen“ (je Feld Wert, Zeile, Fundstelle; dazu der abgeschriebene Text). Kein Abgleich im Fast-Path und
+nach einer Korrektur; die Kopfdaten aus dem XML eines ZUGFeRD-Teilprofils gleicht er nicht ab. Ollama tauscht dafür je
+Dokument das Modell (einige Sekunden).
 **Fast-Path:** XRechnung (UBL, CII), ZUGFeRD/Factur-X-PDFs und ebInterface 6.0/6.1 liest der Kern ohne Python-Dienst direkt aus dem XML (Pipeline
 `fastpath`, dieselben Regeln). Geprüft wird gegen die XSD von CII D16B, UBL 2.1 und ebInterface
 (`src/Eingangsrechnungen.Kern/ERechnung/xsd`). Ungültiges XML, Schemaverstöße und unbekannte Profile werden Prüffall
@@ -50,7 +55,7 @@ gebucht ist, bzw. `kein_rechnungsdokument`).
 
 **Evaluationsläufe** (Seite `/laeufe`, Dashboard unter `/dashboard`): Ein Lauf liest einen Ordner unter `daten/` mit Ground
 Truth je Dokument ein, etwa `curl -X POST <kern>/api/laeufe -H "Content-Type: application/json" -d '{"ordner":"testdaten/dokumente","teil":"kalibrierung","jedes":3}'`
-(dazu optional `"modell"`, `"fastPath": false`, `"korrekturen": true` für das Korrektur-Testset).
+(dazu optional `"modell"`, `"pruefmodell"`, `"fastPath": false`, `"korrekturen": true` für das Korrektur-Testset).
 Jeder Lauf bucht in einen eigenen Mandanten des ERP-Mocks und nutzt den Stichtag seiner Ground Truth; in der Prüfoberfläche
 erscheinen nur Vorgänge ohne Lauf. `POST /api/vorgaenge/import` mit `{"ordner": ...}` reicht einen Ordner als gewöhnliche Vorgänge ein.
 Korrigierte Vorgänge des Betriebs bilden das Korrektur-Testset; als Beispiele gehen sie an kein Modell.

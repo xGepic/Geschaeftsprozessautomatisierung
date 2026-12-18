@@ -4,11 +4,11 @@
 
 **Blocked by:** 23 (Ein Auslese-Weg), 24 (Bildabgleich im Extraktionsdienst)
 
-**Status:** ready
+**Status:** done
 
-- [ ] Einstellung `Extraktion:Pruefmodell`; Evaluationslauf mit Override `pruefmodell`; Lauf speichert beide Modelle mit Digest
-- [ ] Ereignis „Abgeglichen“ mit Wert, abgeschriebener Zeile, Fundstelle (Seite, Streifen) und Ergebnis je Feld, dazu der abgeschriebene Text
-- [ ] Schreibweisen der Werte und Vergleichsregel: Schreibweise als zusammenhängende Zeichenfolge an Wortgrenzen, ohne Leerraum, ohne Unterschied in Groß- und Kleinschreibung
-- [ ] Teststelle 1 (Attrappe für `/abschreiben`): alle bestätigt → gebucht; ein Wert fehlt im Text → Prüffall; anders geschrieben (andere Ziffer, Teil einer längeren Zahl) → Prüffall; Betrag und Datum in deutscher Schreibweise bestätigt; Verstoß → Prüffall ohne Anfrage an `/abschreiben`; Mahnung und Fast-Path ohne Abgleich
-- [ ] Nach einer Korrektur laufen nur die Prüfregeln erneut, kein Bildabgleich
-- [ ] Fehlschlag des Abgleichs (Dienst nicht erreichbar) wird wie andere Schritte von Hangfire wiederholt
+- [x] Einstellung `Extraktion:Pruefmodell`; Evaluationslauf mit Override `pruefmodell`; Lauf speichert beide Modelle mit Digest
+- [x] Ereignis „Abgeglichen“ mit Wert, abgeschriebener Zeile, Fundstelle (Seite, Streifen) und Ergebnis je Feld, dazu der abgeschriebene Text
+- [x] Schreibweisen der Werte und Vergleichsregel: Schreibweise als zusammenhängende Zeichenfolge an Wortgrenzen, ohne Leerraum, ohne Unterschied in Groß- und Kleinschreibung
+- [x] Teststelle 1 (Attrappe für `/abschreiben`): alle bestätigt → gebucht; ein Wert fehlt im Text → Prüffall; anders geschrieben (andere Ziffer, Teil einer längeren Zahl) → Prüffall; Betrag und Datum in deutscher Schreibweise bestätigt; Verstoß → Prüffall ohne Anfrage an `/abschreiben`; Mahnung und Fast-Path ohne Abgleich
+- [x] Nach einer Korrektur laufen nur die Prüfregeln erneut, kein Bildabgleich
+- [x] Fehlschlag des Abgleichs (Dienst nicht erreichbar) wird wie andere Schritte von Hangfire wiederholt

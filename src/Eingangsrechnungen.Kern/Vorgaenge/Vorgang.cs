@@ -19,8 +19,8 @@ public sealed class Vorgang
         [Zustand.Fehlgeschlagen] = [Zustand.Eingegangen, Zustand.Ausgelesen, Zustand.Freigegeben],
     };
 
-    /// <summary>Ereignis innerhalb von Ausgelesen, kein Zustand: die Routing-Entscheidung.</summary>
-    public const string GeprueftEreignis = "Geprüft";
+    /// <summary>Ereignisse innerhalb von Ausgelesen, keine Zustände: Prüfregeln bewertet, Bildabgleich durchgeführt.</summary>
+    public const string GeprueftEreignis = "Geprüft", AbgeglichenEreignis = "Abgeglichen";
 
     /// <summary>Pipeline eines Vorgangs: vom E-Rechnungs-Fast-Path ohne Modell aus dem XML gelesen, oder Docling-Text und Modell.</summary>
     public const string FastPath = "fastpath", Docling = "docling";
@@ -62,6 +62,12 @@ public sealed class Vorgang
 
     /// <summary>Die Prüfregeln sind bewertet: Modell, Verstöße und die Entscheidung für den Audit-Trail.</summary>
     public void Geprueft(JsonObject bewertung) => Ereignis(GeprueftEreignis, bewertung);
+
+    /// <summary>Der Bildabgleich ist gelaufen: Prüfmodell und Messwerte, je kritischem Feld das Ergebnis, dazu der abgeschriebene Text.</summary>
+    public void Abgeglichen(JsonObject abgleich) => Ereignis(AbgeglichenEreignis, abgleich);
+
+    /// <summary>Felder, die bei einem ZUGFeRD-Teilprofil aus dem XML stammen.</summary>
+    public IReadOnlyCollection<string> AusXml() => [.. (Ergebnis()["aus_xml"]?.AsArray() ?? []).Select(z => (string)z!)];
 
     private JsonObject Ergebnis() =>
         JsonNode.Parse(Extraktion ?? throw new InvalidOperationException($"Vorgang {Id} ist noch nicht ausgelesen."))!.AsObject();

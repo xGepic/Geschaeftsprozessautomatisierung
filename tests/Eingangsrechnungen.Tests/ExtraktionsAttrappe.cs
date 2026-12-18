@@ -4,12 +4,22 @@ using System.Text.Json.Nodes;
 
 namespace Eingangsrechnungen.Tests;
 
-/// <summary>Attrappe des Python-Extraktionsdienstes an seiner HTTP-Schnittstelle (POST /auslesen, POST /seitenbilder).</summary>
+/// <summary>Attrappe des Python-Extraktionsdienstes an seiner HTTP-Schnittstelle (POST /auslesen, /abschreiben, /seitenbilder).</summary>
 public sealed class ExtraktionsAttrappe : HttpMessageHandler
 {
     public record Anfrage(string Pfad, string Modell, byte[] Dokument);
 
+    /// <summary>Anfragen an /auslesen.</summary>
     public List<Anfrage> Anfragen { get; } = [];
+
+    /// <summary>Anfragen an /abschreiben (Prüfmodell).</summary>
+    public List<Anfrage> Abschreibanfragen { get; } = [];
+
+    /// <summary>Was das Prüfmodell auf dem Dokument liest; Standard: die ausgelesene Rechnung, wie eine deutsche Rechnung sie druckt.
+    /// Ein Lesefehler des Auslesemodells entsteht, wenn <see cref="Aendern"/> etwas ändert, das hier anders steht.</summary>
+    public Func<byte[], string>? Abschrift { get; set; }
+
+    private readonly Dictionary<string, JsonObject> _ausgelesen = [];
 
     /// <summary>Rechnungsnummer, die die Attrappe für ein Dokument ausliest; Standard: RE-1.</summary>
     public Func<byte[], string> Rechnungsnummer { get; set; } = _ => "RE-1";
@@ -30,10 +40,14 @@ public sealed class ExtraktionsAttrappe : HttpMessageHandler
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent($"[\"{Seitenbild}\"]", Encoding.UTF8, "application/json") };
         var dokument = formular["dokument"];
         var modell = Encoding.UTF8.GetString(formular["modell"]);
+        if (request.RequestUri!.AbsolutePath == "/abschreiben")
+            return Abschreiben(modell, dokument);
         lock (Anfragen)
             Anfragen.Add(new Anfrage(request.RequestUri!.AbsolutePath, modell, dokument));
         var rechnung = Rechnung(Rechnungsnummer(dokument));
         Aendern(rechnung);
+        lock (_ausgelesen)
+            _ausgelesen[Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(dokument))] = (JsonObject)rechnung.DeepClone();
         var wahrscheinlichkeiten = new JsonObject();
         foreach (var zeiger in Blaetter(rechnung, ""))
             wahrscheinlichkeiten[zeiger] = Wahrscheinlichkeit(zeiger);
@@ -52,6 +66,46 @@ public sealed class ExtraktionsAttrappe : HttpMessageHandler
         {
             Content = new StringContent(antwort.ToJsonString(), Encoding.UTF8, "application/json"),
         };
+    }
+
+    private HttpResponseMessage Abschreiben(string modell, byte[] dokument)
+    {
+        lock (Abschreibanfragen)
+            Abschreibanfragen.Add(new Anfrage("/abschreiben", modell, dokument));
+        string text;
+        if (Abschrift is { } abschrift) text = abschrift(dokument);
+        else lock (_ausgelesen) text = Gedruckt(_ausgelesen[Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(dokument))]);
+        var antwort = new JsonObject
+        {
+            ["streifen"] = new JsonArray(new JsonObject { ["seite"] = 1, ["oben"] = 0.0, ["unten"] = 0.3, ["text"] = text }),
+            ["modell"] = modell,
+            ["modell_digest"] = $"digest-{modell}",
+            ["versionen"] = new JsonObject { ["extraktion"] = "0.1.0", ["docling"] = "2.159.1" },
+            ["laufzeit_s"] = 17.0, ["ladezeit_s"] = 4.5, ["gpu_sekunden"] = 15.0,
+        };
+        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(antwort.ToJsonString(), Encoding.UTF8, "application/json") };
+    }
+
+    /// <summary>Die kritischen Felder, wie eine deutsche Rechnung sie druckt: Beträge mit Tausenderpunkt, Datum mit Punkten, IBAN in Vierergruppen.</summary>
+    public static string Gedruckt(JsonObject rechnung)
+    {
+        var de = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
+        var kopf = rechnung["kopfdaten"]!;
+        static string? Text(JsonNode? n) => n is null ? null : (string?)n;
+        string? Datum(JsonNode? n) => Text(n) is { } iso ? DateOnly.Parse(iso, System.Globalization.CultureInfo.InvariantCulture).ToString("dd.MM.yyyy", de) : null;
+        string Betrag(JsonNode? n) => ((decimal)n!).ToString("N2", de) + " €";
+        var iban = Text(kopf["iban"]);
+        IEnumerable<string?> zeilen =
+        [
+            Text(kopf["lieferant"]?["name"]), Text(kopf["ust_idnr"]) is { } uid ? $"USt-IdNr. {uid}" : null,
+            $"Rechnungsnummer {Text(kopf["rechnungsnummer"])}", $"Rechnungsdatum {Datum(kopf["rechnungsdatum"])}",
+            Text(kopf["bestellnummer"]) is { } bestellung ? $"Ihre Bestellung {bestellung}" : null,
+            .. (kopf["steuern"]?.AsArray() ?? []).SelectMany(z => new[]
+                { $"Netto {z!["steuersatz"]} % {Betrag(z["nettobetrag"])}", $"USt {z["steuersatz"]} % {Betrag(z["steuerbetrag"])}" }),
+            kopf["bruttobetrag"] is null ? null : $"Rechnungsbetrag {Betrag(kopf["bruttobetrag"])}",
+            iban is null ? null : "IBAN " + string.Join(" ", iban.Chunk(4).Select(c => new string(c))),
+        ];
+        return string.Join("\n", zeilen.OfType<string>());
     }
 
     /// <summary>JSON-Pointer jedes Blattfelds, wie der Dienst sie für die Wahrscheinlichkeiten liefert.</summary>

@@ -9,13 +9,14 @@ namespace Eingangsrechnungen.Kern.Evaluation;
 /// <summary>Start eines Evaluationslaufs. Fehlt eine Angabe, gilt die Konfiguration des Betriebs.</summary>
 /// <param name="Ordner">Relativ zum Datenpfad (Evaluation:Datenpfad), z. B. testdaten/dokumente.</param>
 /// <param name="Modell">Ersetzt das Modell der Konfiguration (Extraktion:Modell).</param>
+/// <param name="Pruefmodell">Ersetzt das Prüfmodell der Konfiguration (Extraktion:Pruefmodell).</param>
 /// <param name="Teil">kalibrierung oder test; nur Dokumente dieses Teils.</param>
 /// <param name="Form">digital oder scan; nur Dokumente dieser Form.</param>
 /// <param name="Jedes">Nur jedes n-te Dokument (Stichprobe), in der Reihenfolge der Dokument-IDs.</param>
 /// <param name="FastPath">False: E-Rechnungen werden wie gewöhnliche PDFs ausgelesen.</param>
 /// <param name="Korrekturen">Statt eines Ordners: das Korrektur-Testset, die korrigierten Werte gelten als Ground Truth.</param>
 public sealed record Laufanfrage(
-    string? Ordner = null, string? Bezeichnung = null, string? Modell = null, string? Teil = null, string? Form = null,
+    string? Ordner = null, string? Bezeichnung = null, string? Modell = null, string? Pruefmodell = null, string? Teil = null, string? Form = null,
     int Jedes = 1, bool FastPath = true, bool Korrekturen = false);
 
 /// <summary>Batch-Import aus einem Ordner, wahlweise als Evaluationslauf mit Ground Truth.</summary>
@@ -54,6 +55,7 @@ public sealed class Laeufe(KernDb db, VorgangService vorgaenge, Originale origin
         var einstellungen = basis with
         {
             Modell = anfrage.Modell ?? basis.Modell,
+            Pruefmodell = anfrage.Pruefmodell ?? basis.Pruefmodell,
             Stichtag = (string?)dokumente[0].Wahrheit["stichtag"] is { } stichtag ? DateOnly.Parse(stichtag, System.Globalization.CultureInfo.InvariantCulture) : null,
             FastPath = anfrage.FastPath,
         };

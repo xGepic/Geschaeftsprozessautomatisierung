@@ -22,6 +22,8 @@ public sealed class Evaluationslauf
     public Einstellungen Einstellungen()
     {
         var einstellungen = JsonSerializer.Deserialize<Einstellungen>(Konfiguration, JsonSerializerOptions.Web)!;
+        // Läufe vor dem Bildabgleich haben kein Prüfmodell.
+        einstellungen = einstellungen with { Pruefmodell = einstellungen.Pruefmodell ?? "ohne Bildabgleich" };
         // Läufe vor ADR 0003 kennen kein „modell“, nur das kleine Modell, mit dem sie zuerst ausgelesen haben.
         return einstellungen.Modell is null
             ? einstellungen with { Modell = (string?)JsonNode.Parse(Konfiguration)!["kleinesModell"] ?? "unbekannt" }

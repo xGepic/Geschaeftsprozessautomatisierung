@@ -84,6 +84,7 @@ public static class ERechnungen
                 wahrscheinlichkeiten.Remove(zeiger);
             if (rechnung["kopfdaten"] is JsonObject kopf) kopf["steuern"] = steuern.DeepClone();
         }
+        var ausXml = new JsonArray();
         foreach (var (zeiger, wert) in Rechnungsschema.Blaetter(xml["kopfdaten"], "/kopfdaten").Where(b => b.Value is not null))
         {
             var teile = zeiger.Split('/', StringSplitOptions.RemoveEmptyEntries);
@@ -92,7 +93,9 @@ public static class ERechnungen
                 continue;
             eltern[teile[^1]] = wert!.DeepClone();
             wahrscheinlichkeiten[zeiger] = 1.0;
+            ausXml.Add(zeiger);
         }
+        ergebnis["aus_xml"] = ausXml;  // diese Felder gleicht der Bildabgleich nicht ab: Das XML ist maßgeblich
         ergebnis["wahrscheinlichkeiten"] = wahrscheinlichkeiten;
         ergebnis["format"] = teilprofil.Format;
         ergebnis["profil"] = teilprofil.Profil;

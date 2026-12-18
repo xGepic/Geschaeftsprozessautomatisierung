@@ -21,6 +21,8 @@
             <input id="bezeichnung" @bind="_anfrage.Bezeichnung" />
             <label for="modell">Modell</label>
             <input id="modell" @bind="_anfrage.Modell" placeholder="wie konfiguriert" />
+            <label for="pruefmodell">Prüfmodell</label>
+            <input id="pruefmodell" @bind="_anfrage.Pruefmodell" placeholder="wie konfiguriert" />
             <label for="teil">Teil</label>
             <select id="teil" @bind="_anfrage.Teil"><option value="">alle</option><option value="kalibrierung">Kalibrierungsteil</option><option value="test">Testteil</option></select>
             <label for="form">Form</label>
@@ -103,7 +105,7 @@
     /// <summary>Formularzustand; leere Felder heißen „wie konfiguriert“.</summary>
     private sealed class Formular
     {
-        public string? Bezeichnung, Modell, Teil, Form;
+        public string? Bezeichnung, Modell, Pruefmodell, Teil, Form;
         public bool FastPath = true;
         public int Jedes = 1;
     }
@@ -111,6 +113,7 @@
     private static readonly (string, Func<Evaluationslauf, Kennzahlen, string>)[] Zeilen =
     [
         ("Modell", (l, _) => l.Einstellungen().Modell),
+        ("Prüfmodell", (l, _) => l.Einstellungen().Pruefmodell),
         ("Dokumente", (_, k) => k.Dokumente.ToString(Deutsch)),
         ("Automatisierungsquote", (_, k) => Prozent(k.Automatisierungsquote)),
         ("Fast-Path", (_, k) => Prozent(k.FastPathAnteil)),
@@ -156,7 +159,7 @@
             }
             var f = _anfrage;
             var lauf = await laeufe.StartenAsync(new Laufanfrage(
-                _korrekturen ? null : _ordner, Wert(f.Bezeichnung), Wert(f.Modell), Wert(f.Teil), Wert(f.Form), f.Jedes, f.FastPath, _korrekturen), CancellationToken.None);
+                _korrekturen ? null : _ordner, Wert(f.Bezeichnung), Wert(f.Modell), Wert(f.Pruefmodell), Wert(f.Teil), Wert(f.Form), f.Jedes, f.FastPath, _korrekturen), CancellationToken.None);
             _meldung = $"Lauf „{lauf.Bezeichnung}“ mit {lauf.Dokumente.Count} Dokumenten gestartet; die Verarbeitung läuft im Hintergrund.";
             await LadenAsync();
         }

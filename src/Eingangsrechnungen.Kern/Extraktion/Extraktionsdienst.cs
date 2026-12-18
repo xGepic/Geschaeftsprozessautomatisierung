@@ -20,6 +20,19 @@ public sealed class Extraktionsdienst(HttpClient http)
         return inhalt;
     }
 
+    /// <summary>Lässt das Prüfmodell das Dokument in Streifen abschreiben (Bildabgleich); die Antwort des Dienstes als JSON.</summary>
+    public async Task<string> AbschreibenAsync(byte[] dokument, string dateiname, string inhaltstyp, string pruefmodell, CancellationToken ct)
+    {
+        var datei = new ByteArrayContent(dokument);
+        datei.Headers.ContentType = new(inhaltstyp);
+        using var formular = new MultipartFormDataContent { { new StringContent(pruefmodell), "modell" }, { datei, "dokument", dateiname } };
+        using var antwort = await http.PostAsync("/abschreiben", formular, ct);
+        var inhalt = await antwort.Content.ReadAsStringAsync(ct);
+        if (!antwort.IsSuccessStatusCode)
+            throw new HttpRequestException($"Extraktionsdienst antwortet {(int)antwort.StatusCode}: {inhalt}", null, antwort.StatusCode);
+        return inhalt;
+    }
+
     /// <summary>Seitenbilder als Data-URLs, für die Fundstellen auf der Prüfoberfläche.</summary>
     public async Task<List<string>> SeitenbilderAsync(byte[] dokument, string dateiname, string inhaltstyp, CancellationToken ct)
     {

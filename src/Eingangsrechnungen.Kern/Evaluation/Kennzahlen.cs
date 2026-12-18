@@ -33,9 +33,9 @@ public sealed partial record Kennzahlen(
 
     /// <summary>Kennungen des Kerns, die nicht in der Ground Truth stehen; beim Vergleich der Verstöße außen vor.</summary>
     public static readonly string[] NurImKern =
-        [Regeln.Mahnung.Kennung, Regeln.KeinRechnungsdokument.Kennung, Regeln.ERechnungUngueltig.Kennung];
+        [Regeln.Mahnung.Kennung, Regeln.KeinRechnungsdokument.Kennung, Regeln.ERechnungUngueltig.Kennung, Regeln.NichtImBildBestaetigt.Kennung];
 
-    private static readonly string[] Messereignisse = [nameof(Zustand.Ausgelesen)];
+    private static readonly string[] Messereignisse = [nameof(Zustand.Ausgelesen), Vorgang.AbgeglichenEreignis];
 
     public static (Kennzahlen Kennzahlen, List<Dokumentergebnis> Dokumente) Berechnen(IEnumerable<(Laufdokument Dokument, Vorgang Vorgang)> lauf)
     {

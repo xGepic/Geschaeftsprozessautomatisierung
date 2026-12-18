@@ -36,8 +36,8 @@ public sealed class RoutingTests(SqlServer sql) : IAsyncLifetime
         var vorgang = await VerarbeitenAsync();
 
         Assert.Equal("Gebucht", (string)vorgang["zustand"]!);
-        Assert.Equal(["Eingegangen", "Ausgelesen", "Geprüft", "Gebucht"], Arten(vorgang));
-        Assert.Equal("Dunkelverarbeitung", (string)Pruefung(vorgang)["entscheidung"]!);
+        Assert.Equal(["Eingegangen", "Ausgelesen", "Geprüft", "Abgeglichen", "Gebucht"], Arten(vorgang));
+        Assert.Equal("Bildabgleich", (string)Pruefung(vorgang)["entscheidung"]!);
         Assert.Equal(Modell, (string)Pruefung(vorgang)["modell"]!);
         Assert.Equal([Modell], Modelle);
         Assert.Equal("docling", (string)vorgang["pipeline"]!);
