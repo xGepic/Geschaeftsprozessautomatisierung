@@ -64,6 +64,9 @@ Je kritischem Feld zählt der Lauf erkannte, übersehene und fälschlich gemelde
 Dokumentform (`nachForm`). Die Prüfoberfläche markiert im Bild nicht bestätigte Felder gelb.
 **Messung (Ticket 27, 80 Dokumente des Testteils):** Mit dem am Kalibrierungsteil geschärften Auslese-Prompt 43,8 %
 Dunkelverarbeitung (vorher 27,5 %), 0,6 % falsche Felder darin (keines davon kritisch), kein Fehlalarm des Bildabgleichs.
+Ob er Lesefehler erkennt, ist noch nicht belegt: Alle Lesefehler kritischer Felder haben schon die Prüfregeln abgefangen.
+Für Rechnungsnummer und Rechnungsdatum ist er aber die einzige Absicherung; der Versuch dazu ist
+[Ticket 28](docs/issues/28-erkennungsrate-bildabgleich.md).
 Jedes Textfeld ist für das Modell auf 300 Zeichen begrenzt, jede Antwort auf 4096 Tokens: Das verhindert
 Wiederholungsschleifen. Details und Bewertung in [docs/issues/27-messung-bildabgleich.md](docs/issues/27-messung-bildabgleich.md).
 
