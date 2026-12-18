@@ -43,5 +43,11 @@ steht, wie eine deutsche Rechnung ihn druckt (`1.246,46`, `30.10.2026`). Werte, 
 Token-Wahrscheinlichkeit im Wert ab. Liefert die Modell-API keine Logprobs, bleibt die Abbildung leer.
 Vor jedem Aufruf lädt der Dienst das Modell über Ollamas `/api/generate` vor. `ladezeit_s` ist die Dauer dieses Vorladens
 (0 bei llama.cpp, das den Endpunkt nicht kennt), `gpu_sekunden` die Dauer des eigentlichen Modellaufrufs ohne Ladezeit.
+`POST /abschreiben` (multipart): `dokument`, `modell` (Prüfmodell, etwa `deepseek-ocr`). Jede Seite wird mit 150 dpi
+gerendert, in fünf überlappende Streifen (je 30 % der Höhe, versetzt um 17,5 %) geschnitten und vom Prüfmodell über Ollamas
+native API `/api/generate` abgeschrieben (`Free OCR.`, höchstens 800 Tokens je Streifen). Die Antwort enthält je Streifen
+`seite`, `oben`, `unten` und `text`; welche Werte damit bestätigt sind, entscheidet der Kern (ADR 0003,
+[Spike](../docs/spike-pruefmodell.md)).
+
 `POST /seitenbilder` liefert die Seiten als PNG-Data-URLs für die Prüfoberfläche; Bilder (Scans) werden wie PDFs auf A4 mit
 150 dpi verkleinert, also auf höchstens 1754 px an der langen Seite.

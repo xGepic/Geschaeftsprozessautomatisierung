@@ -4,9 +4,9 @@
 
 **Blocked by:** 22 (Spike Prüfmodell)
 
-**Status:** ready
+**Status:** done
 
-- [ ] `/abschreiben` mit Pydantic-Modell für die Antwort
-- [ ] Seiten mit 150 dpi wie `/seitenbilder`, fünf Streifen je Seite (30 % Höhe, versetzt um 17,5 %)
-- [ ] Teststelle 2 mit Attrappe der Ollama-API: Streifen und Text je Seite, mehrseitiges Dokument, Fehlerverhalten (Modell nicht erreichbar, unlesbare Antwort)
-- [ ] Laufzeit und GPU-Sekunden in der Antwort
+- [x] `/abschreiben` mit Pydantic-Modell für die Antwort
+- [x] Seiten mit 150 dpi wie `/seitenbilder`, fünf Streifen je Seite (30 % Höhe, versetzt um 17,5 %)
+- [x] Teststelle 2 mit Attrappe der Ollama-API: Streifen und Text je Seite, mehrseitiges Dokument, Fehlerverhalten (Modell nicht erreichbar, unlesbare Antwort)
+- [x] Laufzeit und GPU-Sekunden in der Antwort

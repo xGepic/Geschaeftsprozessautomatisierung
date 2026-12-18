@@ -48,14 +48,22 @@ class ModellAttrappe:
     """Attrappe der OpenAI-kompatiblen Modell-API; merkt sich die Anfragen."""
 
     def __init__(self, antwort, laden: httpx.Response, ladedauer: float, tags: httpx.Response):
-        self.antwort = antwort  # dict, httpx.Response oder Exception
+        self.antwort = antwort  # dict, httpx.Response oder Exception; beim Abschreiben: Funktion (Anfrage, Nummer) → Text
         self.laden = laden  # Antwort auf Ollamas Vorladen über /api/generate
         self.tags = tags  # Antwort auf Ollamas Modellliste /api/tags (Digest)
         self.ladedauer = ladedauer
         self.anfragen: list[dict] = []
         self.ladeanfragen: list[dict] = []
+        self.abschreibanfragen: list[dict] = []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/generate" and "images" in (anfrage := json.loads(request.content)):
+            self.abschreibanfragen.append(anfrage)
+            if isinstance(self.antwort, Exception):
+                raise self.antwort
+            if isinstance(self.antwort, httpx.Response):
+                return self.antwort
+            return httpx.Response(200, json={"model": anfrage["model"], "response": self.antwort(anfrage, len(self.abschreibanfragen)), "done": True})
         if request.url.path == "/api/generate":
             self.ladeanfragen.append(json.loads(request.content))
             time.sleep(self.ladedauer)
@@ -97,3 +105,7 @@ def auslesen(client, dokument=None, dateiname="rechnung.pdf", mime="application/
     daten = {"modell": "qwen3.5:4b", **form}
     inhalt = dokument or (DOKUMENTE / "digital.pdf").read_bytes()
     return client.post("/auslesen", data=daten, files={"dokument": (dateiname, inhalt, mime)})
+
+
+def abschreiben(client, dokument=None, mime="application/pdf", modell="deepseek-ocr"):
+    return client.post("/abschreiben", data={"modell": modell}, files={"dokument": ("rechnung.pdf", dokument or pdf(), mime)})

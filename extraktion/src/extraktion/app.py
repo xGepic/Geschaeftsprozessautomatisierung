@@ -1,4 +1,5 @@
-"""Zustandsloser Extraktionsdienst: Dokument rein, Rechnung mit Modell-Wahrscheinlichkeiten raus (ADR 0001)."""
+"""Zustandsloser Extraktionsdienst: Dokument rein, Rechnung mit Modell-Wahrscheinlichkeiten raus (ADR 0001);
+für den Bildabgleich schreibt das Prüfmodell die Seiten ab (ADR 0003)."""
 
 import base64
 import importlib.metadata
@@ -28,6 +29,10 @@ MODELL_API_URL = os.getenv("MODELL_API_URL", "http://localhost:11434/v1")
 OLLAMA_URL = MODELL_API_URL.removesuffix("/v1")
 DPI = 150
 A4_LANGE_SEITE_PX = round(297 / 25.4 * DPI)
+# Fünf überlappende Streifen je Seite, je 30 % hoch: Am Stück lässt das Prüfmodell ganze Bereiche aus, und eine
+# Wiederholungsschleife kostet höchstens ihren Streifen, die Überlappung deckt ihn ab (Spike Prüfmodell).
+STREIFEN = tuple((i * 0.175, i * 0.175 + 0.3) for i in range(5))
+STREIFEN_TOKENS = 800
 
 SYSTEM_PROMPT = (
     "Du liest Eingangsrechnungen aus. Bestimme den Dokumenttyp und übernimm Kopfdaten und Positionen "
@@ -59,6 +64,23 @@ class Antwort(BaseModel):
     gpu_sekunden: float
 
 
+class Streifen(BaseModel):
+    seite: int
+    oben: float  # Anteil der Seitenhöhe, Ursprung oben
+    unten: float
+    text: str
+
+
+class Abschrift(BaseModel):
+    streifen: list[Streifen]
+    modell: str
+    modell_digest: str | None
+    versionen: dict[str, str]
+    laufzeit_s: float
+    ladezeit_s: float
+    gpu_sekunden: float
+
+
 async def modell_client():
     # Extraktionen dauern mit großem Modell und Ladezeit leicht Minuten.
     async with httpx.AsyncClient(base_url=MODELL_API_URL, timeout=600) as client:
@@ -83,8 +105,8 @@ def _pdf(dokument: bytes, mime: str) -> pypdfium2.PdfDocument | None:
         raise HTTPException(422, f"PDF nicht lesbar: {fehler}")
 
 
-def seitenbilder(dokument: bytes, mime: str) -> list[str]:
-    """Data-URLs je Seite: PDFs werden mit DPI gerendert, Bilder auf dieselbe Auflösung verkleinert."""
+def seitenbilder(dokument: bytes, mime: str) -> list[Image.Image]:
+    """Die Seiten: PDFs werden mit DPI gerendert, Bilder auf dieselbe Auflösung verkleinert."""
     pdf = _pdf(dokument, mime)
     if pdf is None:
         try:
@@ -93,9 +115,9 @@ def seitenbilder(dokument: bytes, mime: str) -> list[str]:
         except (OSError, Image.DecompressionBombError) as fehler:
             raise HTTPException(422, f"Bild nicht lesbar: {fehler}")
         bild.thumbnail((A4_LANGE_SEITE_PX, A4_LANGE_SEITE_PX))  # verkleinert nur, vergrößert nie
-        return [_png_url(bild)]
+        return [bild]
     # pypdfium2 annotiert scale als int, nimmt aber float
-    return [_png_url(seite.render(scale=DPI / 72).to_pil()) for seite in pdf]  # pyright: ignore[reportArgumentType]
+    return [seite.render(scale=DPI / 72).to_pil().convert("RGB") for seite in pdf]  # pyright: ignore[reportArgumentType]
 
 
 @app.post("/seitenbilder")
@@ -103,7 +125,53 @@ async def seitenbilder_der_pruefoberflaeche(dokument: UploadFile) -> list[str]:
     """Seitenbilder für die Prüfoberfläche: Darüber liegen die Fundstellen (Anteile der Seite)."""
     daten = await dokument.read()
     with pypdfium2_lock:
-        return seitenbilder(daten, dokument.content_type or "")
+        return [_png_url(bild) for bild in seitenbilder(daten, dokument.content_type or "")]
+
+
+async def _vorladen(client: httpx.AsyncClient, modell: str) -> tuple[float, str | None]:
+    """Ladezeit und Digest. Ollama lädt das Modell vorab, damit gpu_sekunden die Ladezeit nicht enthält;
+    llama-server kennt beide Endpunkte nicht (404): Ladezeit 0, kein Digest."""
+    lade_start = time.perf_counter()
+    laden = await client.post(f"{OLLAMA_URL}/api/generate", json={"model": modell})
+    ladezeit_s = time.perf_counter() - lade_start if laden.is_success else 0.0
+    tags = await client.get(f"{OLLAMA_URL}/api/tags")
+    digest = next((m.get("digest") for m in tags.json().get("models", []) if m.get("name") == modell), None) if tags.is_success else None
+    return ladezeit_s, digest
+
+
+@app.post("/abschreiben", response_model=Abschrift)
+async def abschreiben(dokument: UploadFile, modell: str = Form(), client: httpx.AsyncClient = Depends(modell_client)) -> Abschrift:
+    """Das Prüfmodell schreibt jede Seite in Streifen ab; welche Werte bestätigt sind, entscheidet der Kern (ADR 0003)."""
+    start = time.perf_counter()
+    daten = await dokument.read()
+    with pypdfium2_lock:
+        seiten = seitenbilder(daten, dokument.content_type or "")
+    streifen: list[Streifen] = []
+    gpu_sekunden = 0.0
+    try:
+        ladezeit_s, digest = await _vorladen(client, modell)
+        for nummer, seite in enumerate(seiten, start=1):
+            breite, hoehe = seite.size
+            for oben, unten in STREIFEN:
+                puffer = io.BytesIO()
+                seite.crop((0, int(oben * hoehe), breite, int(unten * hoehe))).save(puffer, format="PNG")
+                # Nur die native API: Über /v1 gehen die Steuerzeichen von DeepSeek-OCR verloren (Spike Prüfmodell).
+                modell_start = time.perf_counter()
+                r = await client.post(f"{OLLAMA_URL}/api/generate", json={
+                    "model": modell, "prompt": "Free OCR.", "images": [base64.b64encode(puffer.getvalue()).decode()],
+                    "stream": False, "options": {"temperature": 0, "num_predict": STREIFEN_TOKENS}})
+                gpu_sekunden += time.perf_counter() - modell_start
+                if r.is_error:
+                    raise HTTPException(502, f"Prüfmodell antwortet {r.status_code}: {r.text}")
+                try:
+                    text = r.json()["response"]
+                except (ValueError, KeyError) as fehler:
+                    raise HTTPException(502, f"Antwort des Prüfmodells unlesbar: {fehler!r}")
+                streifen.append(Streifen(seite=nummer, oben=oben, unten=unten, text=text))
+    except httpx.HTTPError as fehler:
+        raise HTTPException(502, f"Prüfmodell-Aufruf fehlgeschlagen: {fehler!r}")
+    return Abschrift(streifen=streifen, modell=modell, modell_digest=digest, versionen=VERSIONEN,
+                     laufzeit_s=time.perf_counter() - start, ladezeit_s=ladezeit_s, gpu_sekunden=gpu_sekunden)
 
 
 @app.post("/auslesen", response_model=Antwort)
@@ -126,12 +194,7 @@ async def auslesen(
         _nutzernachricht(f"Lies dieses Dokument aus:\n\n{ocr.markdown(docling_dok)}"),
     ]
     try:
-        # Ollama lädt das Modell vorab, damit gpu_sekunden die Ladezeit nicht enthält; llama-server kennt das nicht (404).
-        lade_start = time.perf_counter()
-        laden = await client.post(f"{OLLAMA_URL}/api/generate", json={"model": modell})
-        ladezeit_s = time.perf_counter() - lade_start if laden.is_success else 0.0
-        tags = await client.get(f"{OLLAMA_URL}/api/tags")
-        digest = next((m.get("digest") for m in tags.json().get("models", []) if m.get("name") == modell), None) if tags.is_success else None
+        ladezeit_s, digest = await _vorladen(client, modell)
         modell_start = time.perf_counter()
         r = await client.post(
             "/chat/completions",
