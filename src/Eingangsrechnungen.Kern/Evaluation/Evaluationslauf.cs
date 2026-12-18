@@ -15,12 +15,18 @@ public sealed class Evaluationslauf
     public string? Form { get; init; }  // digital oder scan; null: alle
     public required string KernVersion { get; init; }
     public required string Konfiguration { get; init; }  // Einstellungen als JSON
-    public string? Kalibrierung { get; private set; }  // Ergebnis der Kalibrierung als JSON, gesetzt nach Ticket 17
     public List<Laufdokument> Dokumente { get; private set; } = [];
 
     public const string KorrekturTestset = "korrekturen";
 
-    public Einstellungen Einstellungen() => JsonSerializer.Deserialize<Einstellungen>(Konfiguration, JsonSerializerOptions.Web)!;
+    public Einstellungen Einstellungen()
+    {
+        var einstellungen = JsonSerializer.Deserialize<Einstellungen>(Konfiguration, JsonSerializerOptions.Web)!;
+        // Läufe vor ADR 0003 kennen kein „modell“, nur das kleine Modell, mit dem sie zuerst ausgelesen haben.
+        return einstellungen.Modell is null
+            ? einstellungen with { Modell = (string?)JsonNode.Parse(Konfiguration)!["kleinesModell"] ?? "unbekannt" }
+            : einstellungen;
+    }
 
     /// <summary>Einstellungen und Herkunft für die Anzeige.</summary>
     public JsonObject KonfigurationAlsJson()
@@ -32,8 +38,6 @@ public sealed class Evaluationslauf
         json["kernVersion"] = KernVersion;
         return json;
     }
-
-    public void Kalibriert(JsonObject ergebnis) => Kalibrierung = ergebnis.ToJsonString();
 }
 
 /// <summary>Ein Dokument des Laufs: der Vorgang dazu und seine Ground Truth im Format des Testdatengenerators.</summary>

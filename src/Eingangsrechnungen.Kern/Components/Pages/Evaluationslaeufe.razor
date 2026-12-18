@@ -19,16 +19,8 @@
             <label><input type="checkbox" @bind="_korrekturen" /> Korrektur-Testset statt Ordner (korrigierte Werte als Ground Truth)</label>
             <label for="bezeichnung">Bezeichnung</label>
             <input id="bezeichnung" @bind="_anfrage.Bezeichnung" />
-            <label for="pipeline">Pipeline</label>
-            <select id="pipeline" @bind="_anfrage.Pipeline">
-                <option value="">wie konfiguriert</option>
-                @foreach (var p in Einstellungen.Pipelines) { <option value="@p">@p</option> }
-            </select>
-            <label for="klein">Kleines Modell</label>
-            <input id="klein" @bind="_anfrage.KleinesModell" placeholder="wie konfiguriert" />
-            <label for="gross">Großes Modell</label>
-            <input id="gross" @bind="_anfrage.GrossesModell" placeholder="wie konfiguriert" disabled="@_anfrage.OhneEskalation" />
-            <label><input type="checkbox" @bind="_anfrage.OhneEskalation" /> Ohne Eskalation (ein Modell; Voraussetzung für die Kalibrierung)</label>
+            <label for="modell">Modell</label>
+            <input id="modell" @bind="_anfrage.Modell" placeholder="wie konfiguriert" />
             <label for="teil">Teil</label>
             <select id="teil" @bind="_anfrage.Teil"><option value="">alle</option><option value="kalibrierung">Kalibrierungsteil</option><option value="test">Testteil</option></select>
             <label for="form">Form</label>
@@ -53,7 +45,7 @@
         <table>
             <thead>
                 <tr><th scope="col">Gestartet</th><th scope="col">Bezeichnung</th><th scope="col">Quelle</th><th scope="col">Dokumente</th>
-                    <th scope="col">Automatisierung</th><th scope="col">Feldfehler dunkel</th><th scope="col">Schwellwert</th><th scope="col"><span class="visuell-versteckt">Aktionen</span></th></tr>
+                    <th scope="col">Automatisierung</th><th scope="col">Feldfehler dunkel</th><th scope="col"><span class="visuell-versteckt">Aktionen</span></th></tr>
             </thead>
             <tbody>
                 @foreach (var (lauf, k) in _laeufe)
@@ -65,14 +57,9 @@
                         <td>@k.Dokumente @(k.Abgeschlossen ? "" : $"({k.Verteilung.Offen} offen)")</td>
                         <td>@Prozent(k.Automatisierungsquote)</td>
                         <td>@Prozent(k.Fehlerquote.Felder)</td>
-                        <td>@Kalibriert(lauf)</td>
                         <td>
                             <a href="/dashboard?lauf=@lauf.Id">Dashboard</a>
                             <a href="/api/laeufe/@lauf.Id">JSON</a>
-                            @if (k.Abgeschlossen && lauf.Einstellungen().GrossesModell is null)
-                            {
-                                <button type="button" @onclick="() => KalibrierenAsync(lauf.Id)">Kalibrieren</button>
-                            }
                         </td>
                     </tr>
                 }
@@ -116,17 +103,16 @@
     /// <summary>Formularzustand; leere Felder heißen „wie konfiguriert“.</summary>
     private sealed class Formular
     {
-        public string? Bezeichnung, Pipeline, KleinesModell, GrossesModell, Teil, Form;
-        public bool OhneEskalation, FastPath = true;
+        public string? Bezeichnung, Modell, Teil, Form;
+        public bool FastPath = true;
         public int Jedes = 1;
     }
 
     private static readonly (string, Func<Evaluationslauf, Kennzahlen, string>)[] Zeilen =
     [
-        ("Konfiguration", (l, _) => l.Einstellungen().Beschreibung),
+        ("Modell", (l, _) => l.Einstellungen().Modell),
         ("Dokumente", (_, k) => k.Dokumente.ToString(Deutsch)),
         ("Automatisierungsquote", (_, k) => Prozent(k.Automatisierungsquote)),
-        ("Eskalationsquote", (_, k) => Prozent(k.Eskalationsquote)),
         ("Fast-Path", (_, k) => Prozent(k.FastPathAnteil)),
         ("Prüffälle", (_, k) => k.Verteilung.Prueffall.ToString(Deutsch)),
         ("Fehlerquote nachher: Vorgänge", (_, k) => Prozent(k.Fehlerquote.Vorgaenge)),
@@ -170,8 +156,7 @@
             }
             var f = _anfrage;
             var lauf = await laeufe.StartenAsync(new Laufanfrage(
-                _korrekturen ? null : _ordner, Wert(f.Bezeichnung), Wert(f.Pipeline), Wert(f.KleinesModell), Wert(f.GrossesModell),
-                f.OhneEskalation, null, Wert(f.Teil), Wert(f.Form), f.Jedes, f.FastPath, _korrekturen), CancellationToken.None);
+                _korrekturen ? null : _ordner, Wert(f.Bezeichnung), Wert(f.Modell), Wert(f.Teil), Wert(f.Form), f.Jedes, f.FastPath, _korrekturen), CancellationToken.None);
             _meldung = $"Lauf „{lauf.Bezeichnung}“ mit {lauf.Dokumente.Count} Dokumenten gestartet; die Verarbeitung läuft im Hintergrund.";
             await LadenAsync();
         }
@@ -185,16 +170,6 @@
         }
     }
 
-    private async Task KalibrierenAsync(Guid id)
-    {
-        await using var scope = Scopes.CreateAsyncScope();
-        var ergebnis = await scope.ServiceProvider.GetRequiredService<Laeufe>().KalibrierenAsync(id, CancellationToken.None);
-        _meldung = ergebnis?.Schwellwert is { } s
-            ? $"Schwellwert für {ergebnis.Modell}: {s.ToString("0.0000", Deutsch)} (Automatisierungsquote {Prozent(ergebnis.Automatisierungsquote)}, Feldfehler {Prozent(ergebnis.Feldfehlerquote)}). In Extraktion:Schwellwerte übernehmen."
-            : "Kein Schwellwert erreicht höchstens 1 % falsche Felder.";
-        await LadenAsync();
-    }
-
     private (Evaluationslauf Lauf, Kennzahlen Kennzahlen)? Gewaehlt(Guid? id) =>
         _laeufe.FirstOrDefault(l => l.Lauf.Id == id) is { Lauf: not null } l ? l : null;
 
@@ -205,9 +180,6 @@
             <option value="@lauf.Id">@lauf.Bezeichnung (@lauf.GestartetAm.ToLocalTime().ToString("dd.MM. HH:mm"))</option>
         }
     };
-
-    private static string Kalibriert(Evaluationslauf lauf) =>
-        lauf.Kalibrierung is { } k && System.Text.Json.Nodes.JsonNode.Parse(k)?["schwellwert"] is { } s ? ((double)s).ToString("0.0000", Deutsch) : "";
 
     private static string? Wert(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 }

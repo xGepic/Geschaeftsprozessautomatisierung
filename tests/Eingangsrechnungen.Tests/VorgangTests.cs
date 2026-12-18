@@ -27,7 +27,7 @@ public sealed class VorgangTests(SqlServer sql) : IAsyncLifetime
 
         var anfrage = Assert.Single(_system.Extraktion.Anfragen);
         Assert.Equal("/auslesen", anfrage.Pfad);
-        Assert.Equal("qwen3.5:4b", anfrage.Modell);
+        Assert.Equal("qwen3.6:27b", anfrage.Modell);
         Assert.Equal(pdf, anfrage.Dokument);
 
         var buchung = Assert.Single((await _system.Erp.GetFromJsonAsync<JsonArray>("/buchungen"))!);

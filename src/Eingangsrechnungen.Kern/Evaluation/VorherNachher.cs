@@ -48,7 +48,7 @@ public static class VorherNachher
     public static Nachher Berechnen(Kennzahlen kennzahlen, IReadOnlyList<double> bearbeitungssekunden)
     {
         var v = kennzahlen.Verteilung;
-        var entschieden = v.Dunkelverarbeitung + v.NachEskalation + v.Prueffall;
+        var entschieden = v.Dunkelverarbeitung + v.Prueffall;
         var n = Math.Max(entschieden, 1);
         var prueffallanteil = (double)v.Prueffall / n;
         var dunkelanteil = 1 - prueffallanteil;

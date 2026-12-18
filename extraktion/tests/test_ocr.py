@@ -1,4 +1,4 @@
-"""OCR-Pfad: Docling läuft echt auf festen Generator-Dokumenten (tests/dokumente), das Modell ist eine Attrappe."""
+"""Auslesen: Docling läuft echt auf festen Generator-Dokumenten (tests/dokumente), das Modell ist eine Attrappe."""
 
 import io
 import json
@@ -25,21 +25,20 @@ def wahrheit(name: str) -> dict:
 
 def _text_der_nachricht(anfrage: dict) -> str:
     (teil,) = anfrage["messages"][-1]["content"]
-    assert teil["type"] == "text"  # kein Seitenbild im OCR-Pfad
+    assert teil["type"] == "text"  # kein Seitenbild beim Auslesen
     return teil["text"]
 
 
-def test_ocr_pfad_schickt_docling_markdown_mit_demselben_prompt_und_schema(dienst):
+def test_auslesen_schickt_docling_markdown_mit_prompt_und_schema(dienst):
     client, mit_antwort = dienst
     rechnung = wahrheit("digital")
     attrappe = mit_antwort(modell_antwort(json.dumps(rechnung, ensure_ascii=False)))
 
-    r = auslesen(client, dokument("digital"), pipeline="ocr")
+    r = auslesen(client, dokument("digital"))
 
     assert r.status_code == 200, r.text
     body = r.json()
     jsonschema.validate(body["rechnung"], SCHEMA, format_checker=jsonschema.FormatChecker())
-    assert body["pipeline"] == "ocr"
     anfrage = attrappe.anfragen[0]
     assert anfrage["messages"][0] == {"role": "system", "content": SYSTEM_PROMPT}
     assert anfrage["response_format"]["json_schema"]["schema"] == SCHEMA
@@ -65,7 +64,7 @@ def test_fundstelle_eines_feldes_umschliesst_den_gedruckten_wert(dienst, zeiger,
     client, mit_antwort = dienst
     mit_antwort(modell_antwort(json.dumps(wahrheit("digital"), ensure_ascii=False)))
 
-    f = auslesen(client, dokument("digital"), pipeline="ocr").json()["fundstellen"][zeiger]
+    f = auslesen(client, dokument("digital")).json()["fundstellen"][zeiger]
 
     assert f["seite"] == 1
     assert 0 <= f["links"] < f["rechts"] <= 1 and 0 <= f["oben"] < f["unten"] <= 1
@@ -84,50 +83,20 @@ def test_feld_ohne_gedruckten_wert_hat_keine_fundstelle(dienst):
     rechnung["kopfdaten"]["bestellnummer"] = "NIRGENDS-123"  # das Modell halluziniert
     mit_antwort(modell_antwort(json.dumps(rechnung, ensure_ascii=False)))
 
-    fundstellen = auslesen(client, dokument("digital"), pipeline="ocr").json()["fundstellen"]
+    fundstellen = auslesen(client, dokument("digital")).json()["fundstellen"]
 
     assert "/kopfdaten/bestellnummer" not in fundstellen
     assert "/kopfdaten/steuernummer" not in fundstellen  # null steht nirgends
 
 
-def test_ocr_pfad_liest_scans_per_tesseract(dienst):
+def test_scans_werden_per_tesseract_gelesen(dienst):
     client, mit_antwort = dienst
     rechnung = wahrheit("scan")
     attrappe = mit_antwort(modell_antwort(json.dumps(rechnung, ensure_ascii=False)))
 
-    r = auslesen(client, dokument("scan"), pipeline="ocr")
+    r = auslesen(client, dokument("scan"))
 
     assert r.status_code == 200, r.text
     assert rechnung["kopfdaten"]["rechnungsnummer"] in _text_der_nachricht(attrappe.anfragen[0])
 
 
-def test_vision_pfad_liefert_keine_fundstellen(dienst):
-    client, mit_antwort = dienst
-    mit_antwort(modell_antwort(json.dumps(wahrheit("digital"), ensure_ascii=False)))
-
-    assert auslesen(client, dokument("digital"), pipeline="vision").json()["fundstellen"] == {}
-
-
-def _jpeg() -> bytes:
-    puffer = io.BytesIO()
-    Image.new("RGB", (1240, 1754), "white").save(puffer, format="JPEG")
-    return puffer.getvalue()
-
-
-@pytest.mark.parametrize(
-    "inhalt, dateiname, mime, erwartet",
-    [
-        (lambda: dokument("digital"), "digital.pdf", "application/pdf", "ocr"),
-        (lambda: dokument("scan"), "scan.pdf", "application/pdf", "vision"),
-        (_jpeg, "foto.jpg", "image/jpeg", "vision"),
-    ],
-    ids=["textschicht", "bild-pdf", "bild"],
-)
-def test_auto_waehlt_ocr_nur_bei_textschicht(dienst, inhalt, dateiname, mime, erwartet):
-    client, mit_antwort = dienst
-    mit_antwort(modell_antwort(json.dumps(wahrheit("digital"), ensure_ascii=False)))
-
-    r = auslesen(client, inhalt(), dateiname, mime, pipeline="auto")
-
-    assert r.status_code == 200, r.text
-    assert r.json()["pipeline"] == erwartet

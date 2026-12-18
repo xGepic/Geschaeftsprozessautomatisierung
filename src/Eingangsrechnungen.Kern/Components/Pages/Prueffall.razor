@@ -37,13 +37,13 @@ else
         }
     </ul>
     <p class="legende">
-        @if (_schwellwert is { } schwelle)
-        {
-            <span class="unsicher">Gelb</span><text>: unsicher ausgelesen (Wahrscheinlichkeit höchstens @schwelle.ToString("0.00")).</text>
-        }
-        else
+        @if (_vorgang.IstFastPath)
         {
             <text>E-Rechnung, ohne Modell aus dem XML gelesen.</text>
+        }
+        @if (_unsicher.Count > 0)
+        {
+            <span class="unsicher">Gelb</span><text>: unsicher ausgelesen, mit dem Original vergleichen.</text>
         }
         <span class="verstoss">Rot</span>: verletzt eine Prüfregel.
         @if (_seitenbilder is not null) { <text>Ein fokussiertes Feld ist im Original umrahmt, sofern seine Fundstelle bekannt ist.</text> }
@@ -65,6 +65,7 @@ else
                         }
                     </div>
                 }
+                <p><a href="/api/vorgaenge/@Id/original" target="_blank" rel="noopener">Original öffnen</a></p>
             }
             else if (_vorgang.Inhaltstyp == "application/pdf")
             {
@@ -157,9 +158,8 @@ else
     private Vorgang? _vorgang;
     private JsonObject? _ausgelesen;  // die geltende Rechnung beim Öffnen; Vergleichsbasis für „geändert“ und „unsicher“
     private JsonObject? _rechnung;    // die Rechnung in Bearbeitung
-    private JsonObject _wahrscheinlichkeiten = [];
     private JsonObject _fundstellen = [];
-    private double? _schwellwert;  // null im Fast-Path: Confidence 1, nichts ist unsicher
+    private HashSet<string> _unsicher = [];  // JSON-Pointer der Felder, die der Sachbearbeiter mit dem Original vergleichen soll
     private List<string>? _seitenbilder;
     private string? _fokus;
     private readonly Dictionary<string, string> _eingabefehler = [];
@@ -184,10 +184,6 @@ else
         _ausgelesen = _vorgang.Rechnung();
         _rechnung = _ausgelesen.DeepClone().AsObject();
         _gruende = _vorgang.Gruende();
-        _wahrscheinlichkeiten = _vorgang.Wahrscheinlichkeiten();
-        _schwellwert = _vorgang.Modell() is { } modell
-            ? (await scope.ServiceProvider.GetRequiredService<Einstellungsquelle>().FuerAsync(_vorgang, CancellationToken.None)).Schwellwert(modell)
-            : null;
         _fundstellen = _vorgang.Fundstellen();
         if (_fundstellen.Count > 0 && Offen) _seitenbilder = await SeitenbilderAsync(scope.ServiceProvider);
     }
@@ -218,14 +214,13 @@ else
                 ((double)f["rechts"]! - (double)f["links"]!) * 100, ((double)f["unten"]! - (double)f["oben"]!) * 100)
             : null;
 
-    /// <summary>Gelb, solange der ausgelesene Wert mit Wahrscheinlichkeit höchstens am Schwellwert unverändert steht.</summary>
+    /// <summary>Gelb, solange der ausgelesene Wert eines unsicheren Felds unverändert steht.</summary>
     private bool Unsicher(string zeiger) =>
-        (double?)_wahrscheinlichkeiten[zeiger] <= _schwellwert
+        _unsicher.Contains(zeiger)
         && JsonNode.DeepEquals(Rechnungsfelder.Wert(_ausgelesen, zeiger), Rechnungsfelder.Wert(_rechnung, zeiger));
 
-    /// <summary>Rot: Verstöße gegen eine Regel. „unsicher“ ist keine Regel über den Wert, dafür steht das Gelb.</summary>
-    private List<Verstoss> Verstoesse(string zeiger) =>
-        [.. _gruende.Where(v => v.Kennung != Regeln.Unsicher.Kennung && v.Betrifft(zeiger))];
+    /// <summary>Rot: Verstöße gegen eine Regel.</summary>
+    private List<Verstoss> Verstoesse(string zeiger) => [.. _gruende.Where(v => v.Betrifft(zeiger))];
 
     /// <summary>aria-describedby: Meldung und Hinweis „unsicher“, damit das Gelb nicht nur über die Farbe ankommt.</summary>
     private static string? Beschreibung(string id, bool meldung, bool unsicher) =>

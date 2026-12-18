@@ -115,8 +115,6 @@ public sealed class Aufbau(SqlServer sql) : IAsyncLifetime
     /// <summary>Ändert eine Einstellung des laufenden ERP-Mocks, z. B. Stoerung:Fehlerquote.</summary>
     public void ErpEinstellen(string schluessel, string wert) => _erp.Services.GetRequiredService<IConfiguration>()[schluessel] = wert;
 
-    public void KernEinstellen(string schluessel, string wert) => _kern.Services.GetRequiredService<IConfiguration>()[schluessel] = wert;
-
     /// <summary>Stößt alle fehlgeschlagenen Hangfire-Jobs erneut an, wie „Requeue“ im Dashboard. Wartet, bis es welche gibt:
     /// Der Vorgang wird Fehlgeschlagen, kurz bevor Hangfire den Job als fehlgeschlagen verbucht.</summary>
     public async Task FehlgeschlageneJobsNeuStartenAsync()

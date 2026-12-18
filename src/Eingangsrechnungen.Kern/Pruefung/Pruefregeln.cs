@@ -31,9 +31,7 @@ public static class Regeln
     public static readonly Regel UstIdnrFormat = new("ust_idnr_format", Regel.Auslesebedingt, ["/kopfdaten/ust_idnr", "/kopfdaten/empfaenger/uid"]);
     public static readonly Regel DatumFormat = new("datum_format", Regel.Auslesebedingt, ["/kopfdaten/rechnungsdatum"]);
     public static readonly Regel DatumPlausibel = new("datum_plausibel", Regel.Auslesebedingt, ["/kopfdaten/rechnungsdatum"]);
-    // Kritische Felder unter dem Schwellwert, auch nach der Eskalation. Die Ground Truth führt das nicht als Verstoß.
-    public static readonly Regel Unsicher = new("unsicher", Regel.Auslesebedingt, []);
-    // Ein Formatfehler macht die Datei umsatzsteuerlich zu einer sonstigen Rechnung; ein größeres Modell hilft nicht, daher fachlich.
+    // Ein Formatfehler macht die Datei umsatzsteuerlich zu einer sonstigen Rechnung; erneutes Auslesen hilft nicht, daher fachlich.
     public static readonly Regel ERechnungUngueltig = new("e_rechnung_ungueltig", Regel.Fachlich, []);
 
     public static readonly Regel LieferantUnbekannt = new("lieferant_unbekannt", Regel.Fachlich, ["/kopfdaten/lieferant/name"]);
@@ -43,7 +41,7 @@ public static class Regeln
     public static readonly Regel Bestellabweichung = new("bestellabweichung", Regel.Fachlich, ["/kopfdaten/bestellnummer", "/kopfdaten/steuern"]);
     public static readonly Regel Dublette = new("dublette", Regel.Fachlich, ["/kopfdaten/lieferant/name", "/kopfdaten/rechnungsnummer"]);
 
-    // Nicht buchbare Dokumenttypen: immer Prüffall ohne Eskalation, daher fachlich. Die Ground Truth führt sie nicht als Verstöße.
+    // Nicht buchbare Dokumenttypen: immer Prüffall, daher fachlich. Die Ground Truth führt sie nicht als Verstöße.
     public static readonly Regel Mahnung = new("mahnung", Regel.Fachlich, ["/dokumenttyp", "/kopfdaten/lieferant/name", "/kopfdaten/rechnungsnummer"]);
     public static readonly Regel KeinRechnungsdokument = new("kein_rechnungsdokument", Regel.Fachlich, ["/dokumenttyp"]);
 }

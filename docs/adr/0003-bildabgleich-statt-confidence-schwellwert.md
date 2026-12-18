@@ -11,10 +11,10 @@ Wert eines kritischen Feldes im Seitenbild und schreibt ab, was an der gefundene
 mit dem ausgelesenen Wert nach festen Regeln. Gebucht wird nur, wenn alle vorhandenen kritischen Felder so bestätigt sind und keine
 Prüfregel verletzt ist; sonst wird der Vorgang Prüffall, die unbestätigten Felder sind markiert.
 
-Anlass war die erste Kalibrierung (17.12.2026): Die Token-Wahrscheinlichkeiten sind reproduzierbar, aber nicht erklärbar, trennen
-richtig und falsch je nach Pipeline sehr unterschiedlich (Median richtig/falsch beim großen Modell: Vision 0,94/0,25, OCR 0,79/0,61)
-und verschieben sich mit jedem Modell-Update. Eine Buchung ließ sich damit nur statistisch begründen („das Modell war sicher genug“),
-nicht im Einzelfall. Die Sicherheit kam ohnehin überwiegend aus den Prüfregeln, nicht aus dem Schwellwert.
+Die Token-Wahrscheinlichkeiten eines Modells sind reproduzierbar, aber nicht erklärbar: Sie entstehen nicht aus definierten Regeln,
+trennen richtig und falsch je nach Eingabe (Text oder Bild) unterschiedlich gut und verschieben sich mit jedem Modell-Update. Eine
+Buchung ließe sich damit nur statistisch begründen („das Modell war sicher genug“), nicht im Einzelfall. Für eine Produktivumgebung
+reicht das nicht.
 
 ## Considered Options
 

@@ -6,7 +6,7 @@ Fachsprache: [docs/GLOSSARY.md](docs/GLOSSARY.md) · Spezifikation: [docs/SPEC.m
 ## Starten
 
 Voraussetzungen: .NET SDK 10+, Docker Desktop (SQL Server), [uv](https://docs.astral.sh/uv/), Ollama nativ unter Windows mit
-`ollama pull qwen3.5:4b` und `ollama pull qwen3.6:27b`, für den OCR-Pfad Tesseract und eine NVIDIA-GPU
+`ollama pull qwen3.6:27b`, Tesseract für gescannte Dokumente und eine NVIDIA-GPU
 (Einrichtung: [extraktion/README.md](extraktion/README.md)).
 
 ```sh
@@ -24,16 +24,13 @@ Der AppHost startet SQL Server, ERP-Mock, Kern und den Python-Extraktionsdienst;
 | ERP-Mock-Buchungen | http://localhost:5103/buchungen |
 
 Eine andere Modell-API (z. B. llama.cpp) setzt `ModellApiUrl` in `src/Eingangsrechnungen.AppHost/appsettings.json`.
-Die Pipeline wählt `Extraktion:Pipeline` im Kern: `auto` (Voreinstellung: OCR bei Textschicht, sonst Vision), `ocr` oder
-`vision`. Die genutzte Pipeline steht am Vorgang.
-**Routing:** Liegt die Confidence aller kritischen Felder (kleinste Modell-Wahrscheinlichkeit, 0 bei Formatfehler) über dem
-Schwellwert des Modells und gibt es keinen Verstoß, wird gebucht. Fachliche Verstöße werden sofort Prüffall. Bei Unsicherheit
-oder auslesebedingtem Verstoß liest `Extraktion:GrossesModell` ein zweites Mal aus (Ereignis „Eskaliert“), danach entscheidet
-dieselbe Prüfung ohne weitere Eskalation. Jede Entscheidung steht mit Confidence, Schwellwert und unsicheren Feldern im
-Ereignis „Geprüft“. Schwellwerte je Modell stehen in `Extraktion:Schwellwerte`, kalibriert in Ticket 17
-(qwen3.5:4b 0,609, qwen3.6:27b 0,544; die übrigen Modelle sind unkalibriert bei 0,9).
+**Auslesen:** Jedes PDF und jeder Scan nimmt denselben Weg (ADR 0003): Docling macht das Dokument zu Text (Textschicht, sonst
+Tesseract-OCR), das Modell `Extraktion:Modell` (Voreinstellung `qwen3.6:27b`) liest daraus die Rechnung aus. Die
+Modell-Wahrscheinlichkeiten werden gespeichert, entscheiden aber nichts.
+**Routing:** Ohne Verstoß gegen eine Prüfregel wird gebucht, sonst wird der Vorgang Prüffall. Die Entscheidung steht mit Modell
+und Verstößen im Ereignis „Geprüft“.
 **Fast-Path:** XRechnung (UBL, CII), ZUGFeRD/Factur-X-PDFs und ebInterface 6.0/6.1 liest der Kern ohne Python-Dienst direkt aus dem XML (Pipeline
-`fastpath`, Confidence 1, keine Eskalation, dieselben Regeln). Geprüft wird gegen die XSD von CII D16B, UBL 2.1 und ebInterface
+`fastpath`, dieselben Regeln). Geprüft wird gegen die XSD von CII D16B, UBL 2.1 und ebInterface
 (`src/Eingangsrechnungen.Kern/ERechnung/xsd`). Ungültiges XML, Schemaverstöße und unbekannte Profile werden Prüffall
 (`e_rechnung_ungueltig`). Bei ZUGFeRD MINIMUM und BASIC WL gelten die Kopfdaten (BASIC WL: auch die Steuerzeilen) aus dem XML, die Positionen liest der
 Extraktionsdienst. Reine XML-Rechnungen zeigt die Prüfoberfläche statt des Originals als lesbare Felder.
@@ -52,13 +49,11 @@ Mahnungen und Sonstiges werden nie gebucht, sondern Prüffall (`mahnung` mit Hin
 gebucht ist, bzw. `kein_rechnungsdokument`).
 
 **Evaluationsläufe** (Seite `/laeufe`, Dashboard unter `/dashboard`): Ein Lauf liest einen Ordner unter `daten/` mit Ground
-Truth je Dokument ein, etwa `curl -X POST <kern>/api/laeufe -H "Content-Type: application/json" -d '{"ordner":"testdaten/dokumente","teil":"kalibrierung","ohneEskalation":true,"jedes":3}'`.
+Truth je Dokument ein, etwa `curl -X POST <kern>/api/laeufe -H "Content-Type: application/json" -d '{"ordner":"testdaten/dokumente","teil":"kalibrierung","jedes":3}'`
+(dazu optional `"modell"`, `"fastPath": false`, `"korrekturen": true` für das Korrektur-Testset).
 Jeder Lauf bucht in einen eigenen Mandanten des ERP-Mocks und nutzt den Stichtag seiner Ground Truth; in der Prüfoberfläche
-erscheinen nur Vorgänge ohne Lauf. `POST /api/laeufe/{id}/kalibrierung` berechnet auf einem Lauf ohne Eskalation den Schwellwert
-des Modells. `POST /api/vorgaenge/import` mit `{"ordner": ...}` reicht einen Ordner als gewöhnliche Vorgänge ein.
-**Lernschleife:** Korrekturen sind unter `GET /api/korrekturen` abfragbar und gehen als bis zu zwei Few-Shot-Beispiele an die
-nächste Rechnung desselben Lieferanten (zweites Auslesen mit Beispielen). Lerneffekt messen: `cd generator && uv run testdaten
---lerneffekt 4 --ziel ../daten/lerneffekt`, dann `uv run lerneffekt --kern <kern-url>`.
+erscheinen nur Vorgänge ohne Lauf. `POST /api/vorgaenge/import` mit `{"ordner": ...}` reicht einen Ordner als gewöhnliche Vorgänge ein.
+Korrigierte Vorgänge des Betriebs bilden das Korrektur-Testset; als Beispiele gehen sie an kein Modell.
 
 **ERP-Ausfälle vorführen:** Der ERP-Mock stört auf Wunsch die Aufrufe des Kerns (nicht den Stammdatenimport):
 `Stoerung__Fehlerquote` (Anteil 0–1 mit 503 vor der Verarbeitung), `Stoerung__AntwortVerloren` (Anteil 0–1: gebucht,

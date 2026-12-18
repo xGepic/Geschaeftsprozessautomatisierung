@@ -92,7 +92,7 @@ public sealed class TeilprofilEbInterfaceTests(SqlServer sql) : IAsyncLifetime
         Assert.Equal("Kopierpapier A4", (string)rechnung["positionen"]![0]!["beschreibung"]!);
         var ausgelesen = vorgang["ereignisse"]!.AsArray().First(e => (string)e!["art"]! == "Ausgelesen")!["daten"]!;
         Assert.Equal("urn:factur-x.eu:1p0:minimum", (string)ausgelesen["profil"]!);
-        Assert.Equal("vision", (string)vorgang["pipeline"]!);
+        Assert.Equal("docling", (string)vorgang["pipeline"]!);
     }
 
     [Fact]

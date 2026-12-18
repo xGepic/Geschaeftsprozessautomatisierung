@@ -83,7 +83,7 @@ public sealed class KorrekturTests(SqlServer sql) : IAsyncLifetime
         Assert.Equal("Gebucht", (string)vorgang["zustand"]!);
         var korrigiert = vorgang["ereignisse"]!.AsArray().Single(e => (string)e!["art"]! == "Korrigiert")!["daten"]!;
         Assert.Equal(["summe"], korrigiert["verstoesse"]!.AsArray().Select(v => (string)v!));
-        Assert.Equal("vision", (string)korrigiert["pipeline"]!);
+        Assert.Equal("docling", (string)korrigiert["pipeline"]!);
     }
 
     [Fact]
@@ -111,15 +111,12 @@ public sealed class KorrekturTests(SqlServer sql) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Detailseite_markiert_unsichere_Felder_und_zeigt_im_OCR_Pfad_die_Seitenbilder()
+    public async Task Detailseite_zeigt_die_Seitenbilder_fuer_die_Fundstellen()
     {
-        _system.Extraktion.GenutztePipeline = "ocr";
-        _system.Extraktion.Wahrscheinlichkeit = (_, zeiger) => zeiger == "/kopfdaten/iban" ? 0.5 : 0.99;
         var id = await FalscheSummeAsync();
 
         var detail = System.Net.WebUtility.HtmlDecode(await _system.Kern.GetStringAsync($"/pruefung/{id}"));
 
-        Assert.Matches(@"class=""feld unsicher""[^>]*>\s*<label for=""feld-kopfdaten-iban""", detail);
         Assert.Contains(ExtraktionsAttrappe.Seitenbild, detail);
     }
 }

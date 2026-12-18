@@ -8,16 +8,14 @@ namespace Eingangsrechnungen.Kern.Evaluation;
 
 /// <summary>Start eines Evaluationslaufs. Fehlt eine Angabe, gilt die Konfiguration des Betriebs.</summary>
 /// <param name="Ordner">Relativ zum Datenpfad (Evaluation:Datenpfad), z. B. testdaten/dokumente.</param>
-/// <param name="OhneEskalation">Nur das kleine Modell; Unsicheres wird gleich Prüffall.</param>
-/// <param name="Schwellwerte">Ersetzen einzelne Schwellwerte der Konfiguration.</param>
+/// <param name="Modell">Ersetzt das Modell der Konfiguration (Extraktion:Modell).</param>
 /// <param name="Teil">kalibrierung oder test; nur Dokumente dieses Teils.</param>
 /// <param name="Form">digital oder scan; nur Dokumente dieser Form.</param>
 /// <param name="Jedes">Nur jedes n-te Dokument (Stichprobe), in der Reihenfolge der Dokument-IDs.</param>
 /// <param name="FastPath">False: E-Rechnungen werden wie gewöhnliche PDFs ausgelesen.</param>
 /// <param name="Korrekturen">Statt eines Ordners: das Korrektur-Testset, die korrigierten Werte gelten als Ground Truth.</param>
 public sealed record Laufanfrage(
-    string? Ordner = null, string? Bezeichnung = null, string? Pipeline = null, string? KleinesModell = null, string? GrossesModell = null,
-    bool OhneEskalation = false, Dictionary<string, double>? Schwellwerte = null, string? Teil = null, string? Form = null,
+    string? Ordner = null, string? Bezeichnung = null, string? Modell = null, string? Teil = null, string? Form = null,
     int Jedes = 1, bool FastPath = true, bool Korrekturen = false);
 
 /// <summary>Batch-Import aus einem Ordner, wahlweise als Evaluationslauf mit Ground Truth.</summary>
@@ -55,20 +53,14 @@ public sealed class Laeufe(KernDb db, VorgangService vorgaenge, Originale origin
         var basis = Einstellungen.Aus(config);
         var einstellungen = basis with
         {
-            Pipeline = anfrage.Pipeline ?? basis.Pipeline,
-            KleinesModell = anfrage.KleinesModell ?? basis.KleinesModell,
-            GrossesModell = anfrage.OhneEskalation ? null : anfrage.GrossesModell ?? basis.GrossesModell,
-            Schwellwerte = new(basis.Schwellwerte.Concat(anfrage.Schwellwerte ?? []).GroupBy(s => s.Key).ToDictionary(g => g.Key, g => g.Last().Value)),
+            Modell = anfrage.Modell ?? basis.Modell,
             Stichtag = (string?)dokumente[0].Wahrheit["stichtag"] is { } stichtag ? DateOnly.Parse(stichtag, System.Globalization.CultureInfo.InvariantCulture) : null,
             FastPath = anfrage.FastPath,
         };
-        if (einstellungen.Pipelinefehler is { } fehler) throw new ArgumentException(fehler);
-        foreach (var modell in new[] { einstellungen.KleinesModell, einstellungen.GrossesModell }.OfType<string>())
-            if (!einstellungen.Schwellwerte.ContainsKey(modell)) throw new ArgumentException($"Für das Modell {modell} fehlt ein Schwellwert.");
 
         var lauf = new Evaluationslauf
         {
-            Bezeichnung = anfrage.Bezeichnung ?? einstellungen.Beschreibung,
+            Bezeichnung = anfrage.Bezeichnung ?? einstellungen.Modell,
             Quelle = anfrage.Korrekturen ? Evaluationslauf.KorrekturTestset : anfrage.Ordner!,
             Teil = anfrage.Teil, Form = anfrage.Form,
             KernVersion = typeof(Laeufe).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unbekannt",
@@ -76,19 +68,6 @@ public sealed class Laeufe(KernDb db, VorgangService vorgaenge, Originale origin
         };
         db.Laeufe.Add(lauf);
         await db.SaveChangesAsync(ct);  // vor dem ersten Vorgang: Die Schritte lesen die Einstellungen des Laufs
-        await EinreichenAsync(lauf, dokumente, ct);
-        return lauf;
-    }
-
-    /// <summary>Reicht weitere Dokumente in einen bestehenden Lauf ein, mit dessen Einstellungen; etwa nach Korrekturen (Lerneffekt).</summary>
-    /// <exception cref="ArgumentException">Ordner ungültig, oder die Ground Truth nennt einen anderen Stichtag.</exception>
-    public async Task<Evaluationslauf?> ErgaenzenAsync(Guid id, string? ordner, CancellationToken ct)
-    {
-        if (await db.Laeufe.Include(l => l.Dokumente).SingleOrDefaultAsync(l => l.Id == id, ct) is not { } lauf) return null;
-        var dokumente = await DatensatzAsync(ordner, ct);
-        var stichtag = lauf.Einstellungen().Stichtag?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
-        if (dokumente.FirstOrDefault(d => (string?)d.Wahrheit["stichtag"] != stichtag) is { } anders)
-            throw new ArgumentException($"{anders.Id} hat einen anderen Stichtag als der Lauf ({stichtag ?? "keiner"}).");
         await EinreichenAsync(lauf, dokumente, ct);
         return lauf;
     }
@@ -142,24 +121,6 @@ public sealed class Laeufe(KernDb db, VorgangService vorgaenge, Originale origin
 
     public Task<List<Evaluationslauf>> ListeAsync(CancellationToken ct) =>
         db.Laeufe.AsNoTracking().OrderByDescending(l => l.GestartetAm).ToListAsync(ct);
-
-    /// <summary>Bestimmt den Schwellwert des Modells eines abgeschlossenen Laufs ohne Eskalation und speichert ihn am Lauf.</summary>
-    /// <exception cref="InvalidOperationException">Lauf mit Eskalation oder noch nicht abgeschlossen.</exception>
-    public async Task<Kalibrierungsergebnis?> KalibrierenAsync(Guid id, CancellationToken ct)
-    {
-        if (await LadenAsync(id, ct) is not var (lauf, kennzahlen, dokumente)) return null;
-        var einstellungen = lauf.Einstellungen();
-        if (einstellungen.GrossesModell is not null)
-            throw new InvalidOperationException("Kalibriert wird je Modell auf einem Lauf ohne Eskalation (ohneEskalation).");
-        if (!kennzahlen.Abgeschlossen) throw new InvalidOperationException("Der Lauf ist noch nicht abgeschlossen.");
-        if (lauf.Dokumente.Any(d => (string?)JsonNode.Parse(d.GroundTruth)?["teil"] != "kalibrierung"))
-            throw new InvalidOperationException("Kalibriert wird nur auf dem Kalibrierungsteil (Ground Truth „teil“: kalibrierung).");
-        var ergebnis = Kalibrierung.Suchen(einstellungen.KleinesModell, dokumente);
-        var gespeichert = await db.Laeufe.SingleAsync(l => l.Id == id, ct);
-        gespeichert.Kalibriert(JsonSerializer.SerializeToNode(ergebnis, JsonSerializerOptions.Web)!.AsObject());
-        await db.SaveChangesAsync(ct);
-        return ergebnis;
-    }
 
     /// <summary>Lauf mit Kennzahlen und Ergebnis pro Dokument; null, wenn es ihn nicht gibt.</summary>
     public async Task<(Evaluationslauf Lauf, Kennzahlen Kennzahlen, List<Dokumentergebnis> Dokumente)?> LadenAsync(Guid id, CancellationToken ct)

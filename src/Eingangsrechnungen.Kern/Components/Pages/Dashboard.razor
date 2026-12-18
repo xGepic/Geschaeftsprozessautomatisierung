@@ -151,76 +151,18 @@
         Eine aktuelle, unabhängige DACH-Studie, die alle Größen misst, gibt es nicht.</p>
 </section>
 
-<section aria-labelledby="vergleich-titel">
-    <h2 id="vergleich-titel">Pipeline-Vergleich</h2>
-    @if (_vergleich.Count == 0)
-    {
-        <p>Noch keine Vergleichsläufe: Läufe mit einem Modell ohne Eskalation, außerhalb des Kalibrierungsteils und des Lerneffekts.</p>
-    }
-    else
-    {
-        <table>
-            <thead>
-                <tr><th scope="col">Pipeline</th><th scope="col">Modell</th><th scope="col">Dokumentform</th><th scope="col">Dokumente</th>
-                    <th scope="col">Precision</th><th scope="col">Recall</th><th scope="col">Laufzeit je Dokument</th><th scope="col">Automatisierungsquote</th></tr>
-            </thead>
-            <tbody>
-                @foreach (var z in _vergleich)
-                {
-                    <tr>
-                        <td>@z.Pipeline</td><td>@z.Modell</td><td>@z.Form</td><td>@z.Bilanz.Dokumente</td>
-                        <td>@Prozent(z.Bilanz.Precision)</td><td>@Prozent(z.Bilanz.Recall)</td>
-                        <td>@Sekunden(z.LaufzeitS)</td><td>@Prozent(z.Automatisierungsquote)</td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-        <p class="hinweis">Bei <code>auto</code> nimmt ein Dokument mit Textschicht den OCR-Pfad, ein Scan den Vision-Pfad. Die ZUGFeRD-Dateien werden ohne Fast-Path wie gewöhnliche PDFs gelesen.</p>
-    }
-</section>
-
-<section aria-labelledby="lerneffekt-titel">
-    <h2 id="lerneffekt-titel">Lerneffekt pro Lieferant</h2>
-    @if (_lerneffekte.Count == 0)
-    {
-        <p>Noch kein Lauf mit Korrekturen.</p>
-    }
-    @foreach (var (bezeichnung, effekt) in _lerneffekte)
-    {
-        <table>
-            <caption>@bezeichnung</caption>
-            <thead>
-                <tr><th scope="col">Lieferant</th><th scope="col">Rechnungen vorher</th><th scope="col">Precision vorher</th><th scope="col">Recall vorher</th>
-                    <th scope="col">Rechnungen nachher</th><th scope="col">Precision nachher</th><th scope="col">Recall nachher</th></tr>
-            </thead>
-            <tbody>
-                @foreach (var l in effekt.Lieferanten)
-                {
-                    <tr><td>@l.Lieferant</td>@Bilanzzellen(l.Vorher)@Bilanzzellen(l.Nachher)</tr>
-                }
-                <tr class="gesamt"><td>Gesamt</td>@Bilanzzellen(effekt.Gesamt.Vorher)@Bilanzzellen(effekt.Gesamt.Nachher)</tr>
-            </tbody>
-        </table>
-    }
-    <p class="hinweis">Vorher: vor der ersten Korrektur des Lieferanten ausgelesen. Nachher: danach, mit bis zu zwei Korrekturen als Beispielen.</p>
-</section>
-
 @code {
     [SupplyParameterFromQuery(Name = "lauf")] public Guid? LaufId { get; set; }
 
     private static readonly (string, Func<Verteilung, int>)[] Wege =
     [
-        ("Dunkelverarbeitung", v => v.Dunkelverarbeitung), ("Dunkelverarbeitung nach Eskalation", v => v.NachEskalation),
+        ("Dunkelverarbeitung", v => v.Dunkelverarbeitung),
         ("Prüffall", v => v.Prueffall), ("Fehlgeschlagen", v => v.Fehlgeschlagen), ("Noch offen", v => v.Offen),
     ];
 
     private List<Evaluationslauf> _laeufe = [];
     private (Evaluationslauf Lauf, Kennzahlen Kennzahlen, List<Dokumentergebnis> Dokumente)? _lauf;
     private VorherNachher.Nachher? _nachher;
-    private List<Vergleichszeile> _vergleich = [];
-    private List<(string, Lerneffekt)> _lerneffekte = [];
-
-    private sealed record Vergleichszeile(string Pipeline, string Modell, string Form, Feldbilanz Bilanz, double LaufzeitS, double Automatisierungsquote);
 
     protected override async Task OnInitializedAsync()
     {
@@ -229,32 +171,14 @@
         // shortcut: lädt jeden Lauf mit allen Vorgängen und Ereignissen; bei vielen großen Läufen Kennzahlen beim Abschluss speichern.
         foreach (var l in _laeufe)
             if (await LaeufeDienst.LadenAsync(l.Id, CancellationToken.None) is { } g) geladen.Add(g);
-        // Standard: der jüngste abgeschlossene Lauf mit Eskalation, also wie im Betrieb.
+        // Standard: der jüngste abgeschlossene Lauf.
         _lauf = geladen.FirstOrDefault(g => g.Lauf.Id == LaufId) is { Lauf: not null } gewaehlt ? gewaehlt
-            : geladen.FirstOrDefault(g => g.Kennzahlen.Abgeschlossen && g.Lauf.Einstellungen().GrossesModell is not null) is { Lauf: not null } betrieb ? betrieb
+            : geladen.FirstOrDefault(g => g.Kennzahlen.Abgeschlossen) is { Lauf: not null } abgeschlossen ? abgeschlossen
             : geladen.FirstOrDefault();
         if (_lauf is { } lauf)
             _nachher = VorherNachher.Berechnen(lauf.Kennzahlen, await Vorgaenge.BearbeitungszeitenAsync(CancellationToken.None));
 
-        _vergleich = [.. geladen
-            .Where(g => g.Kennzahlen.Abgeschlossen && g.Lauf.Einstellungen().GrossesModell is null && g.Lauf.Teil != "kalibrierung" && g.Lauf.Teil?.StartsWith("lerneffekt", StringComparison.Ordinal) != true
-                        && g.Lauf.Quelle != Evaluationslauf.KorrekturTestset)
-            .SelectMany(g => g.Dokumente.GroupBy(d => Form(d.Form)).Select(f => new Vergleichszeile(
-                g.Lauf.Einstellungen().Pipeline, g.Lauf.Einstellungen().KleinesModell, f.Key,
-                Feldbilanz.Summe(f.Select(d => d.Felder)), f.Average(d => d.LaufzeitS), (double)f.Count(d => d.Dunkel) / f.Count())))
-            .OrderBy(z => z.Form).ThenBy(z => z.Pipeline).ThenBy(z => z.Modell)];
-        _lerneffekte = [.. geladen.Where(g => g.Kennzahlen.Lerneffekt.Lieferanten.Count > 0).Select(g => (g.Lauf.Bezeichnung, g.Kennzahlen.Lerneffekt))];
     }
-
-    private static string Form(string? form) => form switch
-    {
-        null => "ZUGFeRD-Realitätscheck",
-        "digital" => "digital",
-        _ => "Scan",
-    };
-
-    private static RenderFragment Bilanzzellen(Feldbilanz b) =>
-        @<text><td>@b.Dokumente</td><td>@Prozent(b.Precision)</td><td>@Prozent(b.Recall)</td></text>;
 
     private static string Euro(double wert) => wert.ToString("N2", Deutsch) + " €";
     private static string EuroSpanne(double von, double bis) => von.ToString("N2", Deutsch) + "–" + bis.ToString("N2", Deutsch) + " €";

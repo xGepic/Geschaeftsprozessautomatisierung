@@ -31,7 +31,6 @@ public sealed partial class FastPathTests(SqlServer sql) : IAsyncLifetime
     private static string Grund(JsonObject vorgang, string kennung) =>
         (string)vorgang["pruefgruende"]!.AsArray().Single(g => (string)g!["kennung"]! == kennung)!["meldung"]!;
 
-    private static IEnumerable<string> Arten(JsonObject vorgang) => vorgang["ereignisse"]!.AsArray().Select(e => (string)e!["art"]!);
 
     [Fact]
     public async Task XRechnung_in_UBL_und_CII_wird_ohne_Modell_gleich_ausgelesen()
@@ -41,7 +40,6 @@ public sealed partial class FastPathTests(SqlServer sql) : IAsyncLifetime
 
         Assert.Empty(_system.Extraktion.Anfragen);  // der Python-Dienst bleibt außen vor
         Assert.All([ubl, cii], v => Assert.Equal("fastpath", (string)v["pipeline"]!));
-        Assert.DoesNotContain("Eskaliert", Arten(ubl));
         // Beide Dateien beschreiben dieselbe Rechnung (KoSIT-Fall 01.01a); Werte aus dem XML gegengelesen.
         var rechnung = ubl["rechnung"]!;
         Assert.True(JsonNode.DeepEquals(rechnung, cii["rechnung"]), $"UBL {rechnung}\nCII {cii["rechnung"]}");
@@ -72,10 +70,9 @@ public sealed partial class FastPathTests(SqlServer sql) : IAsyncLifetime
         Assert.Equal("RE-20201121/508", (string)kopf["rechnungsnummer"]!);
         Assert.Equal(571.04m, (decimal)kopf["bruttobetrag"]!);
         Assert.Equal(3, vorgang["rechnung"]!["positionen"]!.AsArray().Count);
-        // Die Rechnung ist von 2020 und nennt keine Bestellnummer: Das melden dieselben Regeln wie bei jeder Rechnung,
-        // ohne Eskalation. Summen, Steuersätze, Pflichtangaben und Formate sind in Ordnung.
+        // Die Rechnung ist von 2020 und nennt keine Bestellnummer: Das melden dieselben Regeln wie bei jeder Rechnung.
+        // Summen, Steuersätze, Pflichtangaben und Formate sind in Ordnung.
         Assert.Equal(["datum_plausibel", "bestellnummer_fehlt"], Gruende(vorgang));
-        Assert.DoesNotContain("Eskaliert", Arten(vorgang));
     }
 
     [Fact]

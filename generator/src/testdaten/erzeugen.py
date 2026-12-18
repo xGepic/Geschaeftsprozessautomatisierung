@@ -192,41 +192,6 @@ def erzeuge(seed: int, anzahl: int, stichtag: date, kalibrierung: int = 0) -> Da
     return datensatz
 
 
-def erzeuge_lerneffekt(seed: int, stichtag: date, lieferanten: int = 4, je_phase: int = 3) -> tuple[Datensatz, int]:
-    """Lerneffekt-Datensatz (Ticket 21): fehlerfreie digitale Rechnungen von `lieferanten` Lieferanten mit absichtlich
-    schwierigem Layout, je Lieferant `je_phase` in Phase 1 und danach `je_phase` in Phase 2. Stammdaten wie in
-    `erzeuge` mit demselben Seed. Liefert den Datensatz und die Anzahl der Phase-1-Dokumente (die ersten)."""
-    g = _grundlage(seed)
-    zufall, fakers, empfaenger, bestellungen, stammdaten = g.zufall, g.fakers, g.empfaenger, g.bestellungen, g.stammdaten
-    zufall.seed(f"lerneffekt-{seed}")  # eigener Strom: unabhängig davon, wie viele Zufallszahlen die Grundlage zieht
-    je_lieferant: dict[str, list[dict]] = {}
-    for b in bestellungen:
-        je_lieferant.setdefault(b["lieferant"]["id"], []).append(b)
-    gewaehlt = [je_lieferant[i] for i in sorted(je_lieferant)[:lieferanten]]
-    dokumente: list[dict] = []
-    gebucht: set[tuple[str, str]] = set()
-    for phase in (1, 2):
-        for _ in range(je_phase):
-            for eigene in gewaehlt:
-                bestellung = zufall.choice(eigene)
-                dokument = {"id": f"lern-{len(dokumente) + 1:04d}", "seed": seed, "stichtag": stichtag.isoformat(),
-                            "teil": f"lerneffekt-{phase}", "form": "digital", "fehlerfall": None}
-                dokument |= _rechnung(zufall, "Rechnung", None, bestellung["lieferant"], bestellung, empfaenger, fakers,
-                                      stichtag)
-                dokument["vorlage"] = "schwierig"
-                dokument["stoerer"] = {"kundennummer": f"KD{zufall.randint(10000, 99999)}",
-                                       "auftragsnummer": f"AB{zufall.randint(100000, 999999)}",
-                                       "lieferschein": f"LS-{zufall.randint(1000, 9999)}",
-                                       "zeichen": zufall.choice(["MK", "TS", "AB", "JH"]) + "/" + zufall.choice(["vt", "bh", "ek"])}
-                dokument["erwartet"] = {"ergebnis": "Dunkelverarbeitung",
-                                        "verstoesse": verstoesse(dokument["rechnung"], dokument["land"], stammdaten, gebucht)}
-                gebucht.add(buchungsschluessel(dokument, stammdaten))  # type: ignore[arg-type]
-                dokumente.append(dokument)
-    datensatz = Datensatz(stammdaten, dokumente)
-    selbstcheck(datensatz)
-    return datensatz, lieferanten * je_phase
-
-
 def _kopf(lieferant: dict, empfaenger: dict) -> dict:
     e = empfaenger[lieferant["land"]]
     return {

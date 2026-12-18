@@ -89,6 +89,11 @@ def dienst():
     app.dependency_overrides.clear()
 
 
+DOKUMENTE = Path(__file__).parent / "dokumente"
+
+
 def auslesen(client, dokument=None, dateiname="rechnung.pdf", mime="application/pdf", **form):
-    daten = {"pipeline": "vision", "modell": "qwen3.5:4b", **form}
-    return client.post("/auslesen", data=daten, files={"dokument": (dateiname, dokument or pdf(), mime)})
+    """Standard: eine digitale Generator-Rechnung, denn jedes Dokument läuft echt durch Docling."""
+    daten = {"modell": "qwen3.5:4b", **form}
+    inhalt = dokument or (DOKUMENTE / "digital.pdf").read_bytes()
+    return client.post("/auslesen", data=daten, files={"dokument": (dateiname, inhalt, mime)})

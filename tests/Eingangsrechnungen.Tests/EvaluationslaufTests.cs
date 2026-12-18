@@ -31,8 +31,7 @@ public sealed class EvaluationslaufTests(SqlServer sql) : IAsyncLifetime
         var lauf = await _system.LaufAsync(new { ordner, bezeichnung = "Probe" });
 
         Assert.Equal("Probe", (string)lauf["bezeichnung"]!);
-        Assert.Equal("auto", (string)lauf["konfiguration"]!["pipeline"]!);
-        Assert.Equal(0.609, (double)lauf["konfiguration"]!["schwellwerte"]!["qwen3.5:4b"]!);  // aus appsettings.json (Ticket 17)
+        Assert.Equal("qwen3.6:27b", (string)lauf["konfiguration"]!["modell"]!);  // aus appsettings.json
         Assert.Equal(Aufbau.Stichtag, (string)lauf["konfiguration"]!["stichtag"]!);
         var k = lauf["kennzahlen"]!;
         Assert.Equal(2, (int)k["dokumente"]!);
@@ -51,7 +50,7 @@ public sealed class EvaluationslaufTests(SqlServer sql) : IAsyncLifetime
         Assert.Equal(1.0, (double)k["ergebnisRichtig"]!);
         Assert.Equal(2 * 7.3, (double)k["messung"]!["laufzeitS"]!, 3);
         Assert.Equal(2 * 2159, (int)k["messung"]!["eingabetokens"]!);
-        Assert.Equal("digest-qwen3.5:4b", (string)k["modelle"]!["qwen3.5:4b"]!);
+        Assert.Equal("digest-qwen3.6:27b", (string)k["modelle"]!["qwen3.6:27b"]!);
         Assert.Equal("2.159.1", (string)k["versionen"]!["docling"]!);
         var dokument = lauf["dokumente"]!.AsArray().Single(d => (string)d!["dokument"]! == "doc-0002")!;
         Assert.Equal(["/kopfdaten/rechnungsdatum"], dokument["falscheFelder"]!.AsArray().Select(f => (string)f!));
@@ -111,19 +110,19 @@ public sealed class EvaluationslaufTests(SqlServer sql) : IAsyncLifetime
         var ordner = _system.Datensatz("wiederholt", ("doc-0001", "RE-1", Aufbau.GroundTruth("doc-0001", "RE-1")));
 
         var erster = await _system.LaufAsync(new { ordner });
-        var zweiter = await _system.LaufAsync(new { ordner, pipeline = "ocr", kleinesModell = "qwen3.6:27b", ohneEskalation = true });
+        var zweiter = await _system.LaufAsync(new { ordner, modell = "anderes:1b" });
 
         // Dieselbe Datei ist im zweiten Lauf ein neuer Vorgang, und ihre Buchung im ersten Lauf ist dort keine Dublette.
         Assert.Equal(1.0, (double)zweiter["kennzahlen"]!["automatisierungsquote"]!);
         Assert.NotEqual((string)erster["dokumente"]![0]!["vorgangId"]!, (string)zweiter["dokumente"]![0]!["vorgangId"]!);
-        Assert.Equal(("ocr", "qwen3.6:27b"), (_system.Extraktion.Anfragen[^1].Pipeline, _system.Extraktion.Anfragen[^1].Modell));
+        Assert.Equal("anderes:1b", _system.Extraktion.Anfragen[^1].Modell);
         Assert.Empty((await _system.Erp.GetFromJsonAsync<JsonArray>("/buchungen"))!);  // der Betrieb (ohne Mandant) bleibt unberührt
         // Läufe erscheinen nicht unter den Vorgängen des Betriebs, aber in der Liste der Läufe.
         Assert.Empty((await _system.Kern.GetFromJsonAsync<JsonArray>("/api/vorgaenge"))!);
         Assert.Equal(2, (await _system.Kern.GetFromJsonAsync<JsonArray>("/api/laeufe"))!.Count);
         var ansicht = System.Net.WebUtility.HtmlDecode(await _system.Kern.GetStringAsync("/laeufe"));
         Assert.Contains("Zwei Läufe vergleichen", ansicht);
-        Assert.Contains("ocr, qwen3.6:27b → keine Eskalation", ansicht);  // Konfiguration von Lauf B neben der von Lauf A
+        Assert.Contains("anderes:1b", ansicht);  // Modell von Lauf B neben dem von Lauf A
     }
 
     [Fact]

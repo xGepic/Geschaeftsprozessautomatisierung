@@ -11,7 +11,7 @@ import pytest
 from PIL import Image, ImageChops, ImageDraw
 
 from testdaten.scannen import scannen
-from testdaten import FEHLERFAELLE, Datensatz, SelbstcheckFehler, erzeuge, main, selbstcheck
+from testdaten import FEHLERFAELLE, SelbstcheckFehler, erzeuge, main, selbstcheck
 
 SCHEMA = json.loads((Path(__file__).parents[2] / "schema" / "rechnung.schema.json").read_text(encoding="utf-8"))
 STICHTAG = date(2026, 12, 15)
@@ -215,23 +215,3 @@ def test_scan_ist_reproduzierbar_und_staerker_verfremdet_je_stufe(seite):
     assert scannen(seite, "stark", 2).tobytes() != stark.tobytes()
     assert leicht.size == stark.size == seite.size and leicht.mode == stark.mode == "L"
     assert 0 < abweichung(seite, leicht) < abweichung(seite, stark)
-
-
-def test_lerneffekt_kommandozeile_schreibt_zwei_phasen_derselben_schwierigen_lieferanten(tmp_path):
-    main(["--seed", "42", "--stichtag", "2026-12-15", "--ziel", str(tmp_path), "--lerneffekt", "2", "--je-phase", "2"])
-
-    assert json.loads((tmp_path / "stammdaten.json").read_text(encoding="utf-8")) == erzeuge(42, 0, STICHTAG).stammdaten
-    phasen = [[json.loads(p.read_text(encoding="utf-8")) for p in sorted((tmp_path / f"phase{n}").glob("*.json"))]
-              for n in (1, 2)]
-    assert [len(p) for p in phasen] == [4, 4]
-    lieferanten = [{gt["rechnung"]["kopfdaten"]["lieferant"]["name"] for gt in p} for p in phasen]
-    assert len(lieferanten[0]) == 2 and lieferanten[0] == lieferanten[1]
-    alle = phasen[0] + phasen[1]
-    assert len({gt["id"] for gt in alle}) == 8 and {gt["vorlage"] for gt in alle} == {"schwierig"}
-    assert {gt["erwartet"]["ergebnis"] for gt in alle} == {"Dunkelverarbeitung"}
-    selbstcheck(Datensatz(json.loads((tmp_path / "stammdaten.json").read_text(encoding="utf-8")), alle))
-    for gt in alle:
-        jsonschema.validate(gt["rechnung"], SCHEMA)
-        text = "".join(s.get_textpage().get_text_range() for s in pypdfium2.PdfDocument(tmp_path / f"phase{1 + (gt in phasen[1])}" / f"{gt['id']}.pdf"))
-        kopf = gt["rechnung"]["kopfdaten"]
-        assert kopf["rechnungsnummer"] in text and kopf["bestellnummer"] in text, gt["id"]

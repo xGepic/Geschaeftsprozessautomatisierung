@@ -4,13 +4,13 @@
 
 **Blocked by:** None - can start immediately
 
-**Status:** ready
+**Status:** done
 
-- [ ] Eine Einstellung `Extraktion:Modell` statt `KleinesModell`, `GrossesModell`, `Pipeline` und `Schwellwerte`; Evaluationslauf mit Override `modell`
-- [ ] Extraktionsdienst: `/auslesen` ohne Pipeline-Wahl und ohne Beispiele; Scans laufen über Docling-OCR (Teststelle 2 mit einem gescannten Generator-Dokument)
-- [ ] Kern: kein Eskalationsschritt, keine Confidence-Entscheidung, keine Few-Shot-Auswahl; Modell-Wahrscheinlichkeiten bleiben gespeichert
-- [ ] Kalibrierung entfernt: Endpunkt `/api/laeufe/{id}/kalibrierung`, Code, Tests, Anzeige in `/laeufe`
-- [ ] Lerneffekt entfernt: Kennzahl, Dashboard-Abschnitt, Generator-Option `--lerneffekt`, Vorlage `schwierig`, Skript `lerneffekt`
-- [ ] Pipeline-Vergleich aus dem Dashboard entfernt
-- [ ] Die Evaluationsläufe der verworfenen Kalibrierung sind aus der Datenbank gelöscht
-- [ ] README beschreibt den neuen Weg; alle Tests grün
+- [x] Eine Einstellung `Extraktion:Modell` statt `KleinesModell`, `GrossesModell`, `Pipeline` und `Schwellwerte`; Evaluationslauf mit Override `modell`
+- [x] Extraktionsdienst: `/auslesen` ohne Pipeline-Wahl und ohne Beispiele; Scans laufen über Docling-OCR (Teststelle 2 mit einem gescannten Generator-Dokument)
+- [x] Kern: kein Eskalationsschritt, keine Confidence-Entscheidung, keine Few-Shot-Auswahl; Modell-Wahrscheinlichkeiten bleiben gespeichert
+- [x] Kalibrierung entfernt: Endpunkt `/api/laeufe/{id}/kalibrierung`, Code, Tests, Anzeige in `/laeufe`
+- [x] Lerneffekt entfernt: Kennzahl, Dashboard-Abschnitt, Generator-Option `--lerneffekt`, Vorlage `schwierig`, Skript `lerneffekt`
+- [x] Pipeline-Vergleich aus dem Dashboard entfernt
+- [x] Die Evaluationsläufe der verworfenen Kalibrierung sind aus der Datenbank gelöscht
+- [x] README beschreibt den neuen Weg; alle Tests grün

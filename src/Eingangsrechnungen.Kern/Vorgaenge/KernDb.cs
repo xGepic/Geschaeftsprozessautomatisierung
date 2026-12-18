@@ -17,8 +17,6 @@ public sealed class KernDb(DbContextOptions<KernDb> options) : DbContext(options
         vorgang.Property(v => v.Zustand).HasConversion<string>().HasMaxLength(20);
         vorgang.Property(v => v.ZustandVorFehler).HasConversion<string>().HasMaxLength(20);
         vorgang.Property(v => v.Pipeline).HasMaxLength(10);
-        vorgang.Property(v => v.KorrekturLieferant).HasMaxLength(200);
-        vorgang.HasIndex(v => new { v.LaufId, v.KorrekturLieferant, v.KorrigiertAm });  // Few-Shot-Auswahl
         // Optimistische Sperre: Zwei Tabs, die denselben Prüffall freigeben und ablehnen, sollen nicht beide gewinnen.
         vorgang.Property<byte[]>("Version").IsRowVersion();
         vorgang.HasMany(v => v.Ereignisse).WithOne().HasForeignKey(e => e.VorgangId);

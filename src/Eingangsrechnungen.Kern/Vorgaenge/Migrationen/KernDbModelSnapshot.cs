@@ -40,9 +40,6 @@ namespace Eingangsrechnungen.Kern.Vorgaenge.Migrationen
                     b.Property<DateTimeOffset>("GestartetAm")
                         .HasColumnType("datetimeoffset");
 
-                    b.Property<string>("Kalibrierung")
-                        .HasColumnType("nvarchar(max)");
-
                     b.Property<string>("KernVersion")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -114,9 +111,6 @@ namespace Eingangsrechnungen.Kern.Vorgaenge.Migrationen
                     b.Property<DateTimeOffset>("EingegangenAm")
                         .HasColumnType("datetimeoffset");
 
-                    b.Property<string>("Eskalation")
-                        .HasColumnType("nvarchar(max)");
-
                     b.Property<string>("Extraktion")
                         .HasColumnType("nvarchar(max)");
 
@@ -131,10 +125,6 @@ namespace Eingangsrechnungen.Kern.Vorgaenge.Migrationen
 
                     b.Property<string>("Korrektur")
                         .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("KorrekturLieferant")
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
 
                     b.Property<DateTimeOffset?>("KorrigiertAm")
                         .HasColumnType("datetimeoffset");
@@ -167,8 +157,6 @@ namespace Eingangsrechnungen.Kern.Vorgaenge.Migrationen
 
                     b.HasIndex("LaufId", "Hash")
                         .IsUnique();
-
-                    b.HasIndex("LaufId", "KorrekturLieferant", "KorrigiertAm");
 
                     b.ToTable("Vorgaenge");
                 });

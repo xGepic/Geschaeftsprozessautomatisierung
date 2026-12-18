@@ -9,33 +9,33 @@ namespace Eingangsrechnungen.Kern.Evaluation;
 /// <summary>Das Ergebnis eines Dokuments im Lauf, verglichen mit seiner Ground Truth.</summary>
 public sealed record Dokumentergebnis(
     string Dokument, Guid VorgangId, string? Form, string? Lieferant, DateTimeOffset EingegangenAm,
-    string? Pipeline, string? Modell, double? Confidence, string[] Regelverstoesse,
+    string? Pipeline, string? Modell, string[] Regelverstoesse,
     string? ErwartetesErgebnis, string? Ergebnis, bool? ErgebnisRichtig,
     string[] ErwarteteVerstoesse, string[] Verstoesse, bool? VerstoesseRichtig,
-    bool Eskaliert, string[] Beispiele, string[] FalscheFelder, int VerglicheneFelder, Feldbilanz Felder, DateTimeOffset? AusgelesenAm,
+    string[] FalscheFelder, int VerglicheneFelder, Feldbilanz Felder, DateTimeOffset? AusgelesenAm,
     double LaufzeitS, double GpuSekunden, double LadezeitS, int Eingabetokens, int Ausgabetokens, double? DurchlaufzeitS)
 {
     public bool Dunkel => Ergebnis == Kennzahlen.Dunkelverarbeitung;
 }
 
-/// <param name="Verteilung">Dunkelverarbeitung ohne Eskalation, nach Eskalation, Prüffall, Fehlgeschlagen, noch offen.</param>
+/// <param name="Verteilung">Dunkelverarbeitung, Prüffall, Fehlgeschlagen, noch offen.</param>
 /// <param name="Felder">Kopfdaten: JSON-Pointer (Steuerzeilen mit *) → Precision und Recall.</param>
 /// <param name="Positionen">Positionen, nach Reihenfolge zugeordnet und getrennt ausgewiesen.</param>
 /// <param name="ErgebnisRichtig">Anteil der Dokumente mit erwartetem Ergebnis, bei denen es eintrat; null ohne Erwartung.</param>
 public sealed partial record Kennzahlen(
     int Dokumente, bool Abgeschlossen, Verteilung Verteilung,
-    double? Automatisierungsquote, double? Eskalationsquote, double? FastPathAnteil,
+    double? Automatisierungsquote, double? FastPathAnteil,
     SortedDictionary<string, Feldbilanz> Felder, SortedDictionary<string, Feldbilanz> Positionen,
     Fehlerquote Fehlerquote, double? ErgebnisRichtig, double? VerstoesseRichtig,
-    Messung Messung, Dictionary<string, string?> Modelle, Dictionary<string, string> Versionen, Lerneffekt Lerneffekt)
+    Messung Messung, Dictionary<string, string?> Modelle, Dictionary<string, string> Versionen)
 {
     public const string Dunkelverarbeitung = "Dunkelverarbeitung", Prueffall = "Prüffall", Fehlgeschlagen = "Fehlgeschlagen";
 
     /// <summary>Kennungen des Kerns, die nicht in der Ground Truth stehen; beim Vergleich der Verstöße außen vor.</summary>
     public static readonly string[] NurImKern =
-        [Regeln.Mahnung.Kennung, Regeln.KeinRechnungsdokument.Kennung, Regeln.Unsicher.Kennung, Regeln.ERechnungUngueltig.Kennung];
+        [Regeln.Mahnung.Kennung, Regeln.KeinRechnungsdokument.Kennung, Regeln.ERechnungUngueltig.Kennung];
 
-    private static readonly string[] Messereignisse = [nameof(Zustand.Ausgelesen), Vorgang.EskaliertEreignis, Vorgang.ErstesAuslesenEreignis];
+    private static readonly string[] Messereignisse = [nameof(Zustand.Ausgelesen)];
 
     public static (Kennzahlen Kennzahlen, List<Dokumentergebnis> Dokumente) Berechnen(IEnumerable<(Laufdokument Dokument, Vorgang Vorgang)> lauf)
     {
@@ -79,12 +79,10 @@ public sealed partial record Kennzahlen(
 
             ergebnisse.Add(new(
                 dokument.DokumentId, vorgang.Id, (string?)wahrheit["form"], (string?)wahrheit["rechnung"]?["kopfdaten"]?["lieferant"]?["name"],
-                vorgang.EingegangenAm, vorgang.Pipeline, (string?)geprueft?["modell"], (double?)geprueft?["confidence"],
+                vorgang.EingegangenAm, vorgang.Pipeline, (string?)geprueft?["modell"],
                 [.. (geprueft?["verstoesse"]?.AsArray() ?? []).Select(v => (string)v!)],
                 erwartetesErgebnis, ergebnis, erwartetesErgebnis is null || ergebnis is null ? null : erwartetesErgebnis == ergebnis,
                 erwarteteVerstoesse, verstoesse, erwartet is null || ergebnis is null ? null : erwarteteVerstoesse.SequenceEqual(verstoesse),
-                ereignisse.Any(e => e.Art == Vorgang.EskaliertEreignis),
-                [.. ereignisse.Where(e => e.Art == nameof(Zustand.Ausgelesen)).SelectMany(e => e.Daten["beispiele"]?.AsArray() ?? []).Select(b => (string)b!)],
                 [.. vergleich.Where(f => f.Value.Richtig == 0).Select(f => f.Key)], vergleich.Count,
                 Feldbilanz.Summe(vergleich.Values) with { Dokumente = 1 }, ausgelesen is null ? null : ausgelesenAm,
                 messung.Sum(m => Zahl(m, "laufzeit_s")), messung.Sum(m => Zahl(m, "gpu_sekunden")), messung.Sum(m => Zahl(m, "ladezeit_s")),
@@ -97,12 +95,12 @@ public sealed partial record Kennzahlen(
         var dunkel = ergebnisse.Where(e => e.Dunkel).ToList();
         var mitErwartung = ergebnisse.Where(e => e.ErgebnisRichtig is not null).ToList();
         var verteilung = new Verteilung(
-            dunkel.Count(e => !e.Eskaliert), dunkel.Count(e => e.Eskaliert), ergebnisse.Count(e => e.Ergebnis == Prueffall),
+            dunkel.Count, ergebnisse.Count(e => e.Ergebnis == Prueffall),
             ergebnisse.Count(e => e.Ergebnis == Fehlgeschlagen), ergebnisse.Count(e => e.Ergebnis is null));
         var proFeld = new SortedDictionary<string, double>(falschJeFeld.ToDictionary(f => f.Key, f => (double)f.Value.Falsch / f.Value.Verglichen), StringComparer.Ordinal);
         var kennzahlen = new Kennzahlen(
             n, verteilung.Offen == 0, verteilung,
-            Anteil(dunkel.Count, n), Anteil(ergebnisse.Count(e => e.Eskaliert), n), Anteil(ergebnisse.Count(e => e.Pipeline == Vorgang.FastPath), n),
+            Anteil(dunkel.Count, n), Anteil(ergebnisse.Count(e => e.Pipeline == Vorgang.FastPath), n),
             Feldbilanzen(felder, positionen: false), Feldbilanzen(felder, positionen: true),
             new Fehlerquote(dunkel.Count, Anteil(dunkel.Count(e => e.FalscheFelder.Length > 0), dunkel.Count),
                 Anteil(dunkel.Sum(e => e.FalscheFelder.Length), dunkel.Sum(e => e.VerglicheneFelder)), proFeld),
@@ -112,7 +110,7 @@ public sealed partial record Kennzahlen(
                 ergebnisse.Sum(e => e.LaufzeitS), ergebnisse.Sum(e => e.GpuSekunden), ergebnisse.Sum(e => e.LadezeitS),
                 ergebnisse.Sum(e => e.Eingabetokens), ergebnisse.Sum(e => e.Ausgabetokens),
                 dunkel.Count == 0 ? null : dunkel.Average(e => e.DurchlaufzeitS ?? 0)),
-            modelle, versionen, LerneffektBerechnen(ergebnisse, laufListe.Select(l => l.Vorgang)));
+            modelle, versionen);
         return (kennzahlen, ergebnisse);
     }
 
@@ -124,23 +122,6 @@ public sealed partial record Kennzahlen(
             .Select(z => (Zeiger: z, W: w.GetValueOrDefault(z), A: a.GetValueOrDefault(z)))
             .Where(f => f.W is not null || f.A is not null)
             .ToDictionary(f => f.Zeiger, f => new Feldbilanz(1, f.W is not null && f.W == f.A ? 1 : 0, f.A is not null ? 1 : 0, f.W is not null ? 1 : 0));
-    }
-
-    /// <summary>Lerneffekt: je Lieferant mit Korrektur im Lauf die Dokumente, die vor bzw. nach seiner ersten Korrektur ausgelesen wurden.</summary>
-    private static Lerneffekt LerneffektBerechnen(List<Dokumentergebnis> ergebnisse, IEnumerable<Vorgang> vorgaenge)
-    {
-        var ersteKorrektur = vorgaenge.Where(v => v.KorrigiertAm is not null && v.KorrekturLieferant is not null)
-            .GroupBy(v => v.KorrekturLieferant!).ToDictionary(g => g.Key, g => g.Min(v => v.KorrigiertAm!.Value));
-        List<LerneffektLieferant> lieferanten = [.. ergebnisse
-            .Where(e => !string.IsNullOrWhiteSpace(e.Lieferant) && e.AusgelesenAm is not null)
-            .GroupBy(e => Vorgang.Lieferantenschluessel(e.Lieferant!))
-            .Where(g => ersteKorrektur.ContainsKey(g.Key))
-            .Select(g => (Gruppe: g, Erste: ersteKorrektur[g.Key]))
-            .Select(l => new LerneffektLieferant(l.Gruppe.First().Lieferant!, l.Erste,
-                Feldbilanz.Summe(l.Gruppe.Where(e => e.AusgelesenAm < l.Erste).Select(e => e.Felder)),
-                Feldbilanz.Summe(l.Gruppe.Where(e => e.AusgelesenAm >= l.Erste).Select(e => e.Felder))))
-            .OrderBy(l => l.ErsteKorrektur)];
-        return new(lieferanten, new(Feldbilanz.Summe(lieferanten.Select(l => l.Vorher)), Feldbilanz.Summe(lieferanten.Select(l => l.Nachher))));
     }
 
     /// <summary>Dunkelverarbeitung, wenn ohne Prüffall gebucht; Prüffall, sobald einer vorlag; null, solange offen.</summary>
@@ -205,15 +186,8 @@ public sealed record Feldbilanz(int Dokumente, int Richtig, int Ausgelesen, int 
     public static Feldbilanz Summe(IEnumerable<Feldbilanz> bilanzen) => bilanzen.Aggregate(Leer, (a, b) => a.Plus(b));
 }
 
-/// <summary>Vorgänge des Laufs nach Ergebnis; Dunkelverarbeitung ohne und nach Eskalation getrennt.</summary>
-public sealed record Verteilung(int Dunkelverarbeitung, int NachEskalation, int Prueffall, int Fehlgeschlagen, int Offen);
-
-/// <summary>Je Lieferant mit Korrektur im Lauf: Rechnungen, die vor bzw. nach seiner ersten Korrektur ausgelesen wurden.</summary>
-public sealed record Lerneffekt(List<LerneffektLieferant> Lieferanten, VorUndNach Gesamt);
-
-public sealed record LerneffektLieferant(string Lieferant, DateTimeOffset ErsteKorrektur, Feldbilanz Vorher, Feldbilanz Nachher);
-
-public sealed record VorUndNach(Feldbilanz Vorher, Feldbilanz Nachher);
+/// <summary>Vorgänge des Laufs nach Ergebnis.</summary>
+public sealed record Verteilung(int Dunkelverarbeitung, int Prueffall, int Fehlgeschlagen, int Offen);
 
 /// <param name="Gebucht">Gebuchte Vorgänge in Dunkelverarbeitung.</param>
 /// <param name="Vorgaenge">Anteil der gebuchten Vorgänge mit mindestens einem falschen Feld.</param>

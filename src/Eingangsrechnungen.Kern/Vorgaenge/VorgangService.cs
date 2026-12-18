@@ -111,15 +111,6 @@ public sealed class VorgangService(KernDb db, IBackgroundJobClient jobs, Origina
         }
     }
 
-    /// <summary>Korrigierte Vorgänge mit ihrem Audit-Trail, die jüngsten zuerst; optional nur die eines Lieferanten.</summary>
-    public Task<List<Vorgang>> KorrekturenAsync(string? lieferant, CancellationToken ct)
-    {
-        var schluessel = lieferant is null ? null : Vorgang.Lieferantenschluessel(lieferant);
-        return db.Vorgaenge.AsNoTracking().Include(v => v.Ereignisse)
-            .Where(v => v.Korrektur != null && (schluessel == null || v.KorrekturLieferant == schluessel))
-            .OrderByDescending(v => v.KorrigiertAm).ToListAsync(ct);
-    }
-
     /// <summary>Gemessene Bearbeitungszeiten (Sekunden) entschiedener Prüffälle des Betriebs: Grundlage der Prüfminuten im Dashboard.</summary>
     public async Task<List<double>> BearbeitungszeitenAsync(CancellationToken ct) =>
         [.. (await db.Vorgaenge.AsNoTracking().Where(v => v.LaufId == null).SelectMany(v => v.Ereignisse)

@@ -8,35 +8,30 @@ import jsonschema
 import pytest
 from PIL import Image
 
-from pathlib import Path
-
 from conftest import SCHEMA, auslesen, modell_antwort, pdf
 
-DOKUMENTE = Path(__file__).parent / "dokumente"
 
-
-def test_vision_pfad_liefert_rechnung_nach_schema_und_messwerte(dienst, beispiel):
+def test_auslesen_liefert_rechnung_nach_schema_und_messwerte(dienst, beispiel):
     client, mit_antwort = dienst
     mit_antwort(modell_antwort(json.dumps(beispiel, ensure_ascii=False)))
 
-    r = auslesen(client, pdf(seiten=2))
+    r = auslesen(client)
 
     assert r.status_code == 200, r.text
     body = r.json()
     jsonschema.validate(body["rechnung"], SCHEMA, format_checker=jsonschema.FormatChecker())
     assert body["rechnung"] == beispiel
-    assert body["pipeline"] == "vision"
     assert body["modell"] == "qwen3.5:4b"
     assert body["eingabetokens"] == 1234
     assert body["ausgabetokens"] == 321
     assert body["laufzeit_s"] >= body["gpu_sekunden"] >= 0
 
 
-def test_modellaufruf_erzwingt_schema_ohne_thinking_mit_logprobs_und_seitenbildern(dienst, beispiel):
+def test_modellaufruf_erzwingt_schema_ohne_thinking_mit_logprobs_und_ohne_bild(dienst, beispiel):
     client, mit_antwort = dienst
     attrappe = mit_antwort(modell_antwort(json.dumps(beispiel)))
 
-    auslesen(client, pdf(seiten=2), modell="qwen3.6:27b")
+    auslesen(client, modell="qwen3.6:27b")
 
     anfrage = attrappe.anfragen[0]
     assert anfrage["model"] == "qwen3.6:27b"
@@ -45,9 +40,7 @@ def test_modellaufruf_erzwingt_schema_ohne_thinking_mit_logprobs_und_seitenbilde
     assert anfrage["logprobs"] is True
     assert anfrage["response_format"]["type"] == "json_schema"
     assert anfrage["response_format"]["json_schema"]["schema"] == SCHEMA
-    bilder = _bild_urls(attrappe)
-    assert len(bilder) == 2
-    assert all(url.startswith("data:image/png;base64,") for url in bilder)
+    assert [teil["type"] for teil in anfrage["messages"][-1]["content"]] == ["text"]  # das Auslesemodell sieht kein Bild (ADR 0003)
 
 
 def test_feldwahrscheinlichkeit_ist_kleinste_tokenwahrscheinlichkeit_im_wert(dienst, beispiel):
@@ -84,79 +77,6 @@ def test_ohne_logprobs_bleiben_die_wahrscheinlichkeiten_leer(dienst, beispiel):
     assert r.json()["wahrscheinlichkeiten"] == {}
 
 
-@pytest.mark.parametrize("pipeline", ["vision", "ocr"])
-def test_few_shot_beispiele_stehen_als_vorherige_runden_im_prompt(dienst, beispiel, pipeline):
-    client, mit_antwort = dienst
-    attrappe = mit_antwort(modell_antwort(json.dumps(beispiel)))
-    korrigiert = {**beispiel, "dokumenttyp": "Gutschrift"}
-    beispiele = [
-        {"dokument_text": "Gutschrift Nr. GS-1 ...", "felder": korrigiert},
-        {"dokument_bild": "data:image/png;base64,QUJD", "felder": beispiel},
-    ]
-
-    r = auslesen(client, pipeline=pipeline, beispiele=json.dumps(beispiele))
-
-    assert r.status_code == 200, r.text
-    nachrichten = attrappe.anfragen[0]["messages"]
-    assert [n["role"] for n in nachrichten] == ["system", "user", "assistant", "user", "assistant", "user"]
-    assert "Gutschrift Nr. GS-1 ..." in json.dumps(nachrichten[1]["content"])
-    assert json.loads(nachrichten[2]["content"]) == korrigiert
-    assert {"type": "image_url", "image_url": {"url": "data:image/png;base64,QUJD"}} in nachrichten[3]["content"]
-    assert json.loads(nachrichten[4]["content"]) == beispiel
-
-
-@pytest.mark.parametrize("pipeline", ["vision", "ocr"])
-def test_beispiel_als_original_wird_passend_zur_pipeline_text_oder_bild(dienst, beispiel, pipeline):
-    """Der Kern schickt das Original mit; bei auto entscheidet erst der Dienst über die Pipeline, also auch über die Form des Beispiels."""
-    client, mit_antwort = dienst
-    attrappe = mit_antwort(modell_antwort(json.dumps(beispiel)))
-    original = (DOKUMENTE / "digital.pdf").read_bytes()
-    wahrheit = json.loads((DOKUMENTE / "digital.json").read_text(encoding="utf-8"))
-    dokument = "data:application/pdf;base64," + base64.b64encode(original).decode()
-
-    r = auslesen(client, pipeline=pipeline, beispiele=json.dumps([{"dokument": dokument, "felder": beispiel}]))
-
-    assert r.status_code == 200, r.text
-    runde = attrappe.anfragen[0]["messages"][1]["content"]
-    bilder = [teil["image_url"]["url"] for teil in runde if teil["type"] == "image_url"]
-    if pipeline == "vision":
-        assert len(bilder) == 1 and bilder[0].startswith("data:image/png;base64,")
-    else:
-        assert bilder == []
-        assert wahrheit["rechnung"]["kopfdaten"]["rechnungsnummer"] in runde[0]["text"]  # Docling-Markdown des Originals
-
-
-def test_ein_beispiel_ohne_lesbares_original_wird_abgelehnt(dienst, beispiel):
-    client, mit_antwort = dienst
-    attrappe = mit_antwort(modell_antwort(json.dumps(beispiel)))
-    kaputt = "data:application/pdf;base64," + base64.b64encode(b"kein pdf").decode()
-
-    r = auslesen(client, beispiele=json.dumps([{"dokument": kaputt, "felder": beispiel}]))
-
-    assert r.status_code == 422
-    assert attrappe.anfragen == []
-
-
-def test_mehr_als_zwei_beispiele_werden_abgelehnt(dienst, beispiel):
-    client, mit_antwort = dienst
-    attrappe = mit_antwort(modell_antwort(json.dumps(beispiel)))
-    eins = {"dokument_text": "x", "felder": beispiel}
-
-    r = auslesen(client, beispiele=json.dumps([eins, eins, eins]))
-
-    assert r.status_code == 422
-    assert attrappe.anfragen == []
-
-
-def test_beispiel_braucht_genau_text_oder_bild(dienst, beispiel):
-    client, mit_antwort = dienst
-    mit_antwort(modell_antwort(json.dumps(beispiel)))
-
-    r = auslesen(client, beispiele=json.dumps([{"felder": beispiel}]))
-
-    assert r.status_code == 422
-
-
 @pytest.mark.parametrize(
     "antwort",
     [
@@ -182,20 +102,6 @@ def test_modellantwort_ausserhalb_des_schemas_ergibt_502(dienst, inhalt):
     mit_antwort(modell_antwort(inhalt))
 
     assert auslesen(client).status_code == 502
-
-
-def test_scan_wird_wie_ein_pdf_auf_a4_mit_150_dpi_verkleinert(dienst, beispiel):
-    client, mit_antwort = dienst
-    attrappe = mit_antwort(modell_antwort(json.dumps(beispiel)))
-    scan = io.BytesIO()
-    Image.new("RGB", (2480, 3508), "white").save(scan, format="JPEG")  # A4 mit 300 dpi
-
-    r = auslesen(client, scan.getvalue(), "scan.jpg", "image/jpeg")
-
-    assert r.status_code == 200, r.text
-    (url,) = _bild_urls(attrappe)
-    assert url.startswith("data:image/png;base64,")
-    assert Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1]))).size == (1240, 1754)
 
 
 def test_antwort_nennt_digest_des_modells_und_versionen_fuer_den_evaluationslauf(dienst, beispiel):
@@ -237,20 +143,15 @@ def test_ohne_ollama_vorladen_etwa_bei_llama_server_ist_die_ladezeit_null(dienst
     assert r.json()["ladezeit_s"] == 0
 
 
-def _bild_urls(attrappe):
-    return [t["image_url"]["url"] for t in attrappe.anfragen[0]["messages"][-1]["content"] if t["type"] == "image_url"]
-
-
-@pytest.mark.parametrize("pipeline", ["vision", "ocr", "auto"])
 @pytest.mark.parametrize(
     "dokument, mime, status",
     [(b"<xml/>", "application/xml", 415), (b"%PDF-kaputt", "application/pdf", 422), (b"kein bild", "image/jpeg", 422)],
 )
-def test_unbrauchbare_dokumente_erreichen_das_modell_nicht(dienst, beispiel, dokument, mime, status, pipeline):
+def test_unbrauchbare_dokumente_erreichen_das_modell_nicht(dienst, beispiel, dokument, mime, status):
     client, mit_antwort = dienst
     attrappe = mit_antwort(modell_antwort(json.dumps(beispiel)))
 
-    assert auslesen(client, dokument, "datei", mime, pipeline=pipeline).status_code == status
+    assert auslesen(client, dokument, "datei", mime).status_code == status
     assert attrappe.anfragen == []
 
 
@@ -264,3 +165,15 @@ def test_seitenbilder_fuer_die_pruefoberflaeche(dienst):
     assert len(bilder) == 2
     assert all(url.startswith("data:image/png;base64,") for url in bilder)
     assert client.post("/seitenbilder", files={"dokument": ("x.xml", b"<xml/>", "application/xml")}).status_code == 415
+
+
+def test_seitenbild_eines_scans_wird_auf_a4_mit_150_dpi_verkleinert(dienst):
+    client, _ = dienst
+    scan = io.BytesIO()
+    Image.new("RGB", (2480, 3508), "white").save(scan, format="JPEG")  # A4 mit 300 dpi
+
+    r = client.post("/seitenbilder", files={"dokument": ("scan.jpg", scan.getvalue(), "image/jpeg")})
+
+    assert r.status_code == 200, r.text
+    (url,) = r.json()
+    assert Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1]))).size == (1240, 1754)

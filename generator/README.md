@@ -9,7 +9,6 @@ uv run playwright install chromium   # einmalig
 uv run testdaten                     # festgelegter Datensatz: Seed 42, 600 Dokumente, davon 200 Kalibrierungsteil
 uv run testdaten --seed 7 --anzahl 20 --kalibrierung 0 --ziel ../daten/probe
 uv run zugferd-laden                 # ZUGFeRD-Realitätscheck nach ../daten/zugferd (braucht Netz)
-uv run testdaten --lerneffekt 4 --ziel ../daten/lerneffekt   # Lerneffekt-Datensatz (siehe unten)
 uv run pytest
 ```
 
@@ -44,17 +43,6 @@ Ausgabe:
 - `stammdaten.json`: 40 Lieferanten (`id`, `name`, `ustIdnr`, `iban`) und 200 Bestellungen (`nummer`, `lieferantId`,
   `betrag`), Feldnamen wie die Entitäten des ERP-Mocks. `betrag` ist der **Nettobetrag** der Bestellung.
 - `dokumente/doc-NNNN.pdf` und `doc-NNNN.json` (Ground Truth).
-
-## Lerneffekt-Datensatz
-
-`uv run testdaten --lerneffekt 4 --je-phase 3 --ziel ../daten/lerneffekt` schreibt statt des Hauptdatensatzes
-fehlerfreie digitale Rechnungen von 4 Lieferanten (dieselben Stammdaten wie beim gleichen Seed) mit der Vorlage
-`schwierig`: ungewohnte Bezeichnungen (Beleg-Nr., Belegdatum, Ihr Zeichen), Störnummern und -daten daneben und der
-Nettobetrag als größte Zahl. `phase1/` enthält je Lieferant 3 Rechnungen (`lern-0001` …), `phase2/` 3 weitere.
-
-`uv run lerneffekt --kern <url>` führt die Messung gegen einen laufenden Kern durch: Phase 1 als Evaluationslauf ohne
-Eskalation mit Schwellwert 1 (alles wird Prüffall), alle Prüffälle auf die Ground Truth korrigieren, Phase 2 in denselben
-Lauf nachreichen und Precision und Recall je Lieferant vor und nach der ersten Korrektur ausgeben (auch im Dashboard).
 
 ## Ground Truth
 

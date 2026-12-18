@@ -29,15 +29,13 @@ xcopy /e /i "C:\Program Files\Tesseract-OCR\tessdata\configs" "$ziel\configs"
 Der tessdata-Pfad muss nur ASCII-Zeichen enthalten: Docling liest Tesseracts Sprachliste als UTF-8, Windows schreibt sie in
 der ANSI-Codepage. Ohne `configs/` liefert Tesseract Text statt TSV und Docling scheitert.
 
-`POST /auslesen` (multipart): `dokument` (PDF oder Bild), `pipeline` (`ocr`, `vision` oder `auto`), `modell`,
-optional `beispiele` als JSON-Liste mit höchstens 2 Einträgen `{dokument_text | dokument_bild (Data-URL), felder}`.
+`POST /auslesen` (multipart): `dokument` (PDF oder Bild), `modell`.
 
-**OCR-Pfad:** Docling nutzt bei digitalen PDFs die Textschicht und schickt nur Scans und Bildbereiche durch Tesseract
+Docling nutzt bei digitalen PDFs die Textschicht und schickt nur Scans und Bildbereiche durch Tesseract
 (`deu`). Tabellen erkennt TableFormer `ACCURATE`, das Layout-Modell läuft auf CUDA. Das Modell bekommt Docling-Markdown
-mit Kopf- und Fußzeilen, sonst denselben Prompt und dasselbe Schema wie im Vision-Pfad. `auto` nimmt OCR, wenn das PDF
-eine Textschicht hat, sonst Vision; `pipeline` in der Antwort ist die tatsächlich genutzte.
+mit Kopf- und Fußzeilen, dazu den Prompt und das Schema der Rechnung als Antwortformat.
 
-`fundstellen` (nur OCR-Pfad) bildet JSON-Pointer auf `{seite, links, oben, rechts, unten}` ab, als Anteil der Seite (0–1)
+`fundstellen` bildet JSON-Pointer auf `{seite, links, oben, rechts, unten}` ab, als Anteil der Seite (0–1)
 mit Ursprung oben links. Die Fundstelle ist das kleinste Textelement oder die kleinste Tabellenzelle, in der der Wert so
 steht, wie eine deutsche Rechnung ihn druckt (`1.246,46`, `30.10.2026`). Werte, die nirgends stehen, fehlen.
 
@@ -45,4 +43,5 @@ steht, wie eine deutsche Rechnung ihn druckt (`1.246,46`, `30.10.2026`). Werte, 
 Token-Wahrscheinlichkeit im Wert ab. Liefert die Modell-API keine Logprobs, bleibt die Abbildung leer.
 Vor jedem Aufruf lädt der Dienst das Modell über Ollamas `/api/generate` vor. `ladezeit_s` ist die Dauer dieses Vorladens
 (0 bei llama.cpp, das den Endpunkt nicht kennt), `gpu_sekunden` die Dauer des eigentlichen Modellaufrufs ohne Ladezeit.
-Bilder (Scans) werden wie PDFs auf A4 mit 150 dpi verkleinert, also auf höchstens 1754 px an der langen Seite.
+`POST /seitenbilder` liefert die Seiten als PNG-Data-URLs für die Prüfoberfläche; Bilder (Scans) werden wie PDFs auf A4 mit
+150 dpi verkleinert, also auf höchstens 1754 px an der langen Seite.
