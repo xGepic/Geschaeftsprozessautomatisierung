@@ -59,6 +59,9 @@ Truth je Dokument ein, etwa `curl -X POST <kern>/api/laeufe -H "Content-Type: ap
 Jeder Lauf bucht in einen eigenen Mandanten des ERP-Mocks und nutzt den Stichtag seiner Ground Truth; in der Prüfoberfläche
 erscheinen nur Vorgänge ohne Lauf. `POST /api/vorgaenge/import` mit `{"ordner": ...}` reicht einen Ordner als gewöhnliche Vorgänge ein.
 Korrigierte Vorgänge des Betriebs bilden das Korrektur-Testset; als Beispiele gehen sie an kein Modell.
+Je kritischem Feld zählt der Lauf erkannte, übersehene und fälschlich gemeldete Lesefehler des Bildabgleichs
+(Erkennungsrate, Fehlalarmquote) und die Lesefehler, die schon die Prüfregeln abgefangen haben; alle Kennzahlen auch je
+Dokumentform (`nachForm`). Die Prüfoberfläche markiert im Bild nicht bestätigte Felder gelb.
 
 **ERP-Ausfälle vorführen:** Der ERP-Mock stört auf Wunsch die Aufrufe des Kerns (nicht den Stammdatenimport):
 `Stoerung__Fehlerquote` (Anteil 0–1 mit 503 vor der Verarbeitung), `Stoerung__AntwortVerloren` (Anteil 0–1: gebucht,

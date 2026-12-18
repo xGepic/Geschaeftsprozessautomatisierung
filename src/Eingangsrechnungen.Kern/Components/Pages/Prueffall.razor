@@ -43,7 +43,7 @@ else
         }
         @if (_unsicher.Count > 0)
         {
-            <span class="unsicher">Gelb</span><text>: unsicher ausgelesen, mit dem Original vergleichen.</text>
+            <span class="unsicher">Gelb</span><text>: im Bild nicht bestätigt, mit dem Original vergleichen.</text>
         }
         <span class="verstoss">Rot</span>: verletzt eine Prüfregel.
         @if (_seitenbilder is not null) { <text>Ein fokussiertes Feld ist im Original umrahmt, sofern seine Fundstelle bekannt ist.</text> }
@@ -184,6 +184,7 @@ else
         _ausgelesen = _vorgang.Rechnung();
         _rechnung = _ausgelesen.DeepClone().AsObject();
         _gruende = _vorgang.Gruende();
+        _unsicher = [.. _gruende.Where(g => g.Kennung == Regeln.NichtImBildBestaetigt.Kennung).SelectMany(g => g.Felder)];
         _fundstellen = _vorgang.Fundstellen();
         if (_fundstellen.Count > 0 && Offen) _seitenbilder = await SeitenbilderAsync(scope.ServiceProvider);
     }
@@ -219,10 +220,11 @@ else
         _unsicher.Contains(zeiger)
         && JsonNode.DeepEquals(Rechnungsfelder.Wert(_ausgelesen, zeiger), Rechnungsfelder.Wert(_rechnung, zeiger));
 
-    /// <summary>Rot: Verstöße gegen eine Regel.</summary>
-    private List<Verstoss> Verstoesse(string zeiger) => [.. _gruende.Where(v => v.Betrifft(zeiger))];
+    /// <summary>Rot: Verstöße gegen eine Regel; ein im Bild nicht bestätigtes Feld ist gelb.</summary>
+    private List<Verstoss> Verstoesse(string zeiger) =>
+        [.. _gruende.Where(v => v.Kennung != Regeln.NichtImBildBestaetigt.Kennung && v.Betrifft(zeiger))];
 
-    /// <summary>aria-describedby: Meldung und Hinweis „unsicher“, damit das Gelb nicht nur über die Farbe ankommt.</summary>
+    /// <summary>aria-describedby: Meldung und Hinweis „nicht bestätigt“, damit das Gelb nicht nur über die Farbe ankommt.</summary>
     private static string? Beschreibung(string id, bool meldung, bool unsicher) =>
         string.Join(" ", new[] { meldung ? id + "-meldung" : null, unsicher ? id + "-unsicher" : null }.OfType<string>()) is { Length: > 0 } ids ? ids : null;
 
@@ -253,7 +255,7 @@ else
             }
             @if (unsicher)
             {
-                <span id="@(id)-unsicher" class="visuell-versteckt">Unsicher ausgelesen, mit dem Original vergleichen.</span>
+                <span id="@(id)-unsicher" class="meldung">Im Bild nicht bestätigt: Der Wert steht nicht im Text, den das Prüfmodell vom Original abgeschrieben hat. Mit dem Original vergleichen.</span>
             }
         </div>
     };
@@ -320,7 +322,7 @@ else
                                 }
                                 @if (unsicher)
                                 {
-                                    <span id="@(zelle)-unsicher" class="visuell-versteckt">Unsicher ausgelesen, mit dem Original vergleichen.</span>
+                                    <span id="@(zelle)-unsicher" class="meldung">Im Bild nicht bestätigt: Der Wert steht nicht im Text, den das Prüfmodell vom Original abgeschrieben hat. Mit dem Original vergleichen.</span>
                                 }
                             </td>
                         }

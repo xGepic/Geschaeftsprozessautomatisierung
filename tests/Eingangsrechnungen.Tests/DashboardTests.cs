@@ -45,8 +45,9 @@ public sealed class DashboardTests(SqlServer sql) : IAsyncLifetime
         // Hälfte Prüffälle × 3 min (Mittel aus 2 und 4 min) × 45 €/h; Spanne 2 min × 40 €/h bis 4 min × 60 €/h.
         Assert.Contains("1,13 €", seite);
         Assert.Contains("0,67–2,00 €", seite);
-        // 7,1 GPU-Sekunden × 450 W × 0,30 €/kWh; Cloud: 2.159 Eingabe- und 450 Ausgabetokens zum Listenpreis.
-        Assert.Contains("0,0003 €", seite);
+        // Ø 14,6 GPU-Sekunden (7,1 Auslesen je Vorgang, 15 Bildabgleich nur bei RE-1) × 450 W × 0,30 €/kWh;
+        // Cloud: 2.159 Eingabe- und 450 Ausgabetokens zum Listenpreis.
+        Assert.Contains("0,0005 €", seite);
         Assert.Contains("0,0004 $", seite);
         Assert.Contains("2 selbst bearbeiteten Prüffällen", seite);
         Assert.Contains("US-Benchmark", seite);

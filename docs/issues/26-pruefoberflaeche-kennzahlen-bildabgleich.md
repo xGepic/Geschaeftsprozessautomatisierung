@@ -4,10 +4,10 @@
 
 **Blocked by:** 25 (Bildabgleich und Routing im Kern)
 
-**Status:** ready
+**Status:** done
 
-- [ ] Prüfoberfläche: gelbe Markierung der unbestätigten Felder mit Hinweis
-- [ ] Kennzahlen: erkannt, übersehen, Fehlalarm je kritischem Feld (nur Vorgänge mit Bildabgleich); Lesefehler, die die Prüfregeln abgefangen haben; Erkennungsrate, Fehlalarmquote; Anteil falscher Felder in der Dunkelverarbeitung
-- [ ] Kennzahlen nach Dokumentform (digital, Scan leicht, Scan stark)
-- [ ] Seiten `/laeufe` und Dashboard angepasst (Formular ohne Pipeline/Eskalation, Spalten für den Bildabgleich)
-- [ ] Teststelle 1 für die neuen Kennzahlen
+- [x] Prüfoberfläche: gelbe Markierung der unbestätigten Felder mit Hinweis
+- [x] Kennzahlen: erkannt, übersehen, Fehlalarm je kritischem Feld (nur Vorgänge mit Bildabgleich); Lesefehler, die die Prüfregeln abgefangen haben; Erkennungsrate, Fehlalarmquote; Anteil falscher Felder in der Dunkelverarbeitung
+- [x] Kennzahlen nach Dokumentform (digital, Scan leicht, Scan stark)
+- [x] Seiten `/laeufe` und Dashboard angepasst (Formular ohne Pipeline/Eskalation, Spalten für den Bildabgleich)
+- [x] Teststelle 1 für die neuen Kennzahlen

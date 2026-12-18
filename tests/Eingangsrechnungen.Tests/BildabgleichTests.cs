@@ -76,6 +76,20 @@ public sealed class BildabgleichTests(SqlServer sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Die_Pruefoberflaeche_markiert_ein_unbestaetigtes_Feld_gelb_mit_Hinweis()
+    {
+        _system.Extraktion.Aendern = r => r["kopfdaten"]!["rechnungsnummer"] = "RE-7";
+        DokumentZeigt(_ => { });
+        var id = (string)(await VerarbeitenAsync())["id"]!;
+
+        var detail = System.Net.WebUtility.HtmlDecode(await _system.Kern.GetStringAsync($"/pruefung/{id}"));
+
+        Assert.Matches("<div class=\"feld unsicher\">\\s*<label for=\"feld-kopfdaten-rechnungsnummer\"", detail);  // gelb, nicht rot
+        Assert.Contains("Im Bild nicht bestätigt", detail);
+        Assert.DoesNotContain("class=\"feld verstoss", detail);
+    }
+
+    [Fact]
     public async Task Ein_Wert_als_Teil_einer_laengeren_Zahl_ist_nicht_bestaetigt()
     {
         DokumentZeigt(r =>
@@ -129,6 +143,58 @@ public sealed class BildabgleichTests(SqlServer sql) : IAsyncLifetime
 
         Assert.DoesNotContain(felder, f => f.Feld == "/kopfdaten/rechnungsnummer");
         Assert.All(felder, f => Assert.True(f.Bestaetigt, f.Feld));
+    }
+
+    [Fact]
+    public async Task Ein_Lauf_zaehlt_erkannte_uebersehene_und_faelschlich_gemeldete_Lesefehler()
+    {
+        _system.Extraktion.Rechnungsnummer = Aufbau.Text;  // gelesen wird, was im Dokument steht
+        _system.Extraktion.Aendern = r => { if ((string)r["kopfdaten"]!["rechnungsnummer"]! == "RE-5") r["kopfdaten"]!["bruttobetrag"] = 191.0; };
+        // Gedruckt ist bei RE-2 eigentlich RE-20, bei RE-4 schreibt das Prüfmodell RE-44 ab.
+        _system.Extraktion.Abschrift = d => ExtraktionsAttrappe.Gedruckt(ExtraktionsAttrappe.Rechnung(Aufbau.Text(d) switch { "RE-2" => "RE-20", "RE-4" => "RE-44", var nr => nr }));
+        JsonObject Wahrheit(string id, string nummer, string form)
+        {
+            var w = Aufbau.GroundTruth(id, nummer);
+            w["form"] = form;
+            return w;
+        }
+        var ordner = _system.Datensatz("abgleich",
+            ("doc-0001", "RE-1", Wahrheit("doc-0001", "RE-1", "digital")),       // richtig, bestätigt
+            ("doc-0002", "RE-2", Wahrheit("doc-0002", "RE-20", "scan_leicht")),  // falsch gelesen, erkannt
+            ("doc-0003", "RE-3", Wahrheit("doc-0003", "RE-30", "scan_stark")),   // falsch gelesen, übersehen
+            ("doc-0004", "RE-4", Wahrheit("doc-0004", "RE-4", "scan_stark")),    // richtig gelesen, Fehlalarm
+            ("doc-0005", "RE-5", Wahrheit("doc-0005", "RE-5", "digital")));      // Betrag falsch, Summenregel fängt ihn
+
+        var lauf = await _system.LaufAsync(new { ordner });
+        var k = lauf["kennzahlen"]!;
+
+        var abgleich = k["bildabgleich"]!;
+        Assert.Equal(4, (int)abgleich["vorgaenge"]!);
+        Assert.Equal(1, (int)abgleich["erkannt"]!);
+        Assert.Equal(1, (int)abgleich["uebersehen"]!);
+        Assert.Equal(1, (int)abgleich["fehlalarm"]!);
+        Assert.Equal(33, (int)abgleich["bestaetigt"]!);  // 4 Vorgänge × 9 kritische Felder, ohne die drei oben
+        Assert.Equal(0.5, (double)abgleich["erkennungsrate"]!);
+        Assert.Equal(1.0 / 34, (double)abgleich["fehlalarmquote"]!, 6);
+        Assert.Equal(1, (int)abgleich["vonRegelnAbgefangen"]!);
+        var nummer = k["bildabgleichProFeld"]!["/kopfdaten/rechnungsnummer"]!;
+        Assert.Equal((1, 1, 1, 1), ((int)nummer["erkannt"]!, (int)nummer["uebersehen"]!, (int)nummer["fehlalarm"]!, (int)nummer["bestaetigt"]!));
+        Assert.Equal(4, (int)k["bildabgleichProFeld"]!["/kopfdaten/steuern/*/nettobetrag"]!["vorgaenge"]!);
+        Assert.Equal(1, (int)k["bildabgleichProFeld"]!["/kopfdaten/bruttobetrag"]!["vonRegelnAbgefangen"]!);
+        // Nach Dokumentform dieselben Kennzahlen.
+        var stark = k["nachForm"]!["scan_stark"]!;
+        Assert.Equal(2, (int)stark["dokumente"]!);
+        Assert.Equal((0, 1, 1), ((int)stark["bildabgleich"]!["erkannt"]!, (int)stark["bildabgleich"]!["uebersehen"]!, (int)stark["bildabgleich"]!["fehlalarm"]!));
+        Assert.Equal(1, (int)stark["verteilung"]!["dunkelverarbeitung"]!);
+        Assert.Equal(2, (int)k["nachForm"]!["digital"]!["dokumente"]!);
+        Assert.Null(stark["nachForm"]);
+
+        var dashboard = System.Net.WebUtility.HtmlDecode(await _system.Kern.GetStringAsync($"/dashboard?lauf={lauf["id"]}"));
+        Assert.Contains("<h2 id=\"bildabgleich-titel\">", dashboard);
+        Assert.Contains("<td>/kopfdaten/rechnungsnummer</td><td>4</td><td>1</td><td>1</td><td>1</td><td>50 %</td><td>50 %</td><td>0</td>", dashboard);
+        Assert.Contains("<td>Scan stark</td><td>2</td>", dashboard);
+        var laeufe = System.Net.WebUtility.HtmlDecode(await _system.Kern.GetStringAsync("/laeufe"));
+        Assert.Matches(@"<td>50 %</td>\s*<td>2,9 %</td>", laeufe);  // Erkennungsrate, Fehlalarmquote 1/34
     }
 
     [Fact]

@@ -10,4 +10,7 @@ public static class KritischeFelder
         "/kopfdaten/lieferant/name", "/kopfdaten/ust_idnr", "/kopfdaten/rechnungsnummer", "/kopfdaten/rechnungsdatum",
         "/kopfdaten/bruttobetrag", "/kopfdaten/iban", "/kopfdaten/bestellnummer",
     ];
+
+    /// <summary>Alle kritischen Felder, Steuerzeilen ohne Index (/kopfdaten/steuern/*/…), wie die Kennzahlen sie zusammenfassen.</summary>
+    public static readonly string[] Bildabgleich = [.. Kopfdaten, "/kopfdaten/steuern/*/nettobetrag", "/kopfdaten/steuern/*/steuerbetrag"];
 }

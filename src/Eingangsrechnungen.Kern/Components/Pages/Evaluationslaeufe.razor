@@ -47,7 +47,8 @@
         <table>
             <thead>
                 <tr><th scope="col">Gestartet</th><th scope="col">Bezeichnung</th><th scope="col">Quelle</th><th scope="col">Dokumente</th>
-                    <th scope="col">Automatisierung</th><th scope="col">Feldfehler dunkel</th><th scope="col"><span class="visuell-versteckt">Aktionen</span></th></tr>
+                    <th scope="col">Automatisierung</th><th scope="col">Feldfehler dunkel</th>
+                    <th scope="col">Bildabgleich erkannt</th><th scope="col">Fehlalarme</th><th scope="col"><span class="visuell-versteckt">Aktionen</span></th></tr>
             </thead>
             <tbody>
                 @foreach (var (lauf, k) in _laeufe)
@@ -59,6 +60,8 @@
                         <td>@k.Dokumente @(k.Abgeschlossen ? "" : $"({k.Verteilung.Offen} offen)")</td>
                         <td>@Prozent(k.Automatisierungsquote)</td>
                         <td>@Prozent(k.Fehlerquote.Felder)</td>
+                        <td>@Prozent(k.Bildabgleich.Erkennungsrate)</td>
+                        <td>@Prozent(k.Bildabgleich.Fehlalarmquote)</td>
                         <td>
                             <a href="/dashboard?lauf=@lauf.Id">Dashboard</a>
                             <a href="/api/laeufe/@lauf.Id">JSON</a>
@@ -122,6 +125,10 @@
         ("Fehlerquote nachher: Felder", (_, k) => Prozent(k.Fehlerquote.Felder)),
         ("Ergebnis wie erwartet", (_, k) => Prozent(k.ErgebnisRichtig)),
         ("Verstöße wie erwartet", (_, k) => Prozent(k.VerstoesseRichtig)),
+        ("Bildabgleich: erkannt / übersehen / Fehlalarm", (_, k) => $"{k.Bildabgleich.Erkannt} / {k.Bildabgleich.Uebersehen} / {k.Bildabgleich.Fehlalarm}"),
+        ("Bildabgleich: Erkennungsrate", (_, k) => Prozent(k.Bildabgleich.Erkennungsrate)),
+        ("Bildabgleich: Fehlalarmquote", (_, k) => Prozent(k.Bildabgleich.Fehlalarmquote)),
+        ("Lesefehler von Regeln abgefangen", (_, k) => k.Bildabgleich.VonRegelnAbgefangen.ToString(Deutsch)),
         ("Laufzeit je Dokument", (_, k) => k.Dokumente == 0 ? "–" : (k.Messung.LaufzeitS / k.Dokumente).ToString("0.0", Deutsch) + " s"),
         ("GPU-Sekunden je Dokument", (_, k) => k.Dokumente == 0 ? "–" : (k.Messung.GpuSekunden / k.Dokumente).ToString("0.0", Deutsch) + " s"),
         ("Ladezeit der Modelle gesamt", (_, k) => k.Messung.LadezeitS.ToString("0.0", Deutsch) + " s"),

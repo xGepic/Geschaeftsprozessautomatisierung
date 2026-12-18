@@ -127,6 +127,35 @@
     </table>
 </section>
 
+<section aria-labelledby="bildabgleich-titel">
+    <h2 id="bildabgleich-titel">Bildabgleich</h2>
+    <p class="hinweis">Je kritischem Feld gegen die Ground Truth: <em>erkannt</em> falsch gelesen und nicht bestätigt (Prüffall),
+        <em>übersehen</em> falsch gelesen und bestätigt (falsch gebucht), <em>Fehlalarm</em> richtig gelesen und nicht bestätigt.
+        Nur @k.Bildabgleich.Vorgaenge Vorgänge ohne Regelverstoß haben einen Bildabgleich; Lesefehler in den übrigen fangen die Prüfregeln ab.</p>
+    <table>
+        <thead><tr><th scope="col">Feld</th><th scope="col">Abgeglichen</th><th scope="col">Erkannt</th><th scope="col">Übersehen</th><th scope="col">Fehlalarm</th><th scope="col">Erkennungsrate</th><th scope="col">Fehlalarmquote</th><th scope="col">Von Regeln abgefangen</th></tr></thead>
+        <tbody>
+            @foreach (var (feld, b) in k.BildabgleichProFeld.Append(new("Alle kritischen Felder", k.Bildabgleich)))
+            {
+                <tr><td>@feld</td><td>@b.Vorgaenge</td><td>@b.Erkannt</td><td>@b.Uebersehen</td><td>@b.Fehlalarm</td><td>@Prozent(b.Erkennungsrate)</td><td>@Prozent(b.Fehlalarmquote)</td><td>@b.VonRegelnAbgefangen</td></tr>
+            }
+        </tbody>
+    </table>
+</section>
+
+<section aria-labelledby="form-titel">
+    <h2 id="form-titel">Nach Dokumentform</h2>
+    <table>
+        <thead><tr><th scope="col">Form</th><th scope="col">Dokumente</th><th scope="col">Dunkelverarbeitung</th><th scope="col">Prüffall</th><th scope="col">Falsche Felder dunkel</th><th scope="col">Erkennungsrate</th><th scope="col">Fehlalarmquote</th></tr></thead>
+        <tbody>
+            @foreach (var (form, f) in k.NachForm ?? [])
+            {
+                <tr><td>@Form(form)</td><td>@f.Dokumente</td><td>@Prozent(f.Automatisierungsquote)</td><td>@f.Verteilung.Prueffall</td><td>@Prozent(f.Fehlerquote.Felder)</td><td>@Prozent(f.Bildabgleich.Erkennungsrate)</td><td>@Prozent(f.Bildabgleich.Fehlalarmquote)</td></tr>
+            }
+        </tbody>
+    </table>
+</section>
+
 <section aria-labelledby="felder-titel">
     <h2 id="felder-titel">Precision und Recall pro Feld</h2>
     <Feldtabelle Titel="Kopfdaten" Felder="k.Felder" />
@@ -180,6 +209,7 @@
 
     }
 
+    private static string Form(string form) => form switch { "digital" => "Digital", "scan_leicht" => "Scan leicht", "scan_stark" => "Scan stark", _ => form };
     private static string Euro(double wert) => wert.ToString("N2", Deutsch) + " €";
     private static string EuroSpanne(double von, double bis) => von.ToString("N2", Deutsch) + "–" + bis.ToString("N2", Deutsch) + " €";
     private static string Klein(double wert, string einheit) => wert.ToString("N4", Deutsch) + " " + einheit;
