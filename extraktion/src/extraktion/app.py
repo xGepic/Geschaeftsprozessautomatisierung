@@ -135,7 +135,8 @@ async def _vorladen(client: httpx.AsyncClient, modell: str) -> tuple[float, str 
     laden = await client.post(f"{OLLAMA_URL}/api/generate", json={"model": modell})
     ladezeit_s = time.perf_counter() - lade_start if laden.is_success else 0.0
     tags = await client.get(f"{OLLAMA_URL}/api/tags")
-    digest = next((m.get("digest") for m in tags.json().get("models", []) if m.get("name") == modell), None) if tags.is_success else None
+    namen = {modell, modell if ":" in modell else modell + ":latest"}  # ohne Tag meint Ollama :latest
+    digest = next((m.get("digest") for m in tags.json().get("models", []) if m.get("name") in namen), None) if tags.is_success else None
     return ladezeit_s, digest
 
 

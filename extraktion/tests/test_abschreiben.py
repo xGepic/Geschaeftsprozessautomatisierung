@@ -7,7 +7,7 @@ from PIL import Image
 
 from conftest import abschreiben, pdf
 
-DEEPSEEK = {"models": [{"name": "deepseek-ocr", "digest": "0e7b018b8a22" + "0" * 52}]}
+DEEPSEEK = {"models": [{"name": "deepseek-ocr:latest", "digest": "0e7b018b8a22" + "0" * 52}]}
 
 
 def test_jede_seite_wird_in_fuenf_ueberlappenden_streifen_abgeschrieben(dienst):
