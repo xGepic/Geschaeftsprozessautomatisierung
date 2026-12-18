@@ -17,7 +17,7 @@ Für das KI-Portfolio des Entwicklers soll es eine lokal lauffähige Demo geben.
 Eine lokal laufende Anwendung nimmt Eingangsrechnungen als PDF, Scan oder E-Rechnung entgegen. Für jedes Dokument entsteht ein **Vorgang**:
 
 1. **E-Rechnungen** (XRechnung, ZUGFeRD/Factur-X, ebInterface) werden ohne Modell direkt aus dem XML gelesen. Das ist der Fast-Path.
-2. Alle anderen Dokumente macht **Docling** zu Text (Textschicht oder OCR). Ein **lokales Modell** klassifiziert und liest daraus die Felder aus. Danach sucht ein zweites, kleines **Dokumentmodell** jeden Wert eines kritischen Feldes im Seitenbild und schreibt ab, was dort steht (**Bildabgleich**).
+2. Alle anderen Dokumente macht **Docling** zu Text (Textschicht oder OCR). Ein **lokales Modell** klassifiziert und liest daraus die Felder aus. Danach schreibt ein zweites, kleines **Dokumentmodell** die Seitenbilder ab, und der Kern sucht jeden Wert eines kritischen Feldes in diesem Text (**Bildabgleich**).
 3. Danach wird der Vorgang gegen **Prüfregeln** und **Stammdaten** geprüft (Summen, Pflichtangaben, Lieferant, Bestellabgleich, Dubletten).
 4. Vorgänge, deren kritische Felder alle im Bild bestätigt sind und die keine Regel verletzen, laufen in **Dunkelverarbeitung** bis zur **Buchung** im ERP-Mock. Alle anderen werden ein **Prüffall** für den **Sachbearbeiter**. Er sieht das Original neben den ausgelesenen Feldern, korrigiert, gibt frei oder lehnt ab.
 5. **Korrekturen** werden gespeichert. Sie dienen als neue Ground Truth (Korrektur-Testset).
@@ -73,7 +73,7 @@ Eine lokal laufende Anwendung nimmt Eingangsrechnungen als PDF, Scan oder E-Rech
 
 33. Als Sachbearbeiter möchte ich, dass sichere Vorgänge ohne mein Zutun gebucht werden, damit ich mich auf die schwierigen Fälle konzentrieren kann.
 34. Als Prüfer möchte ich, dass jede Buchung ohne Menschen nachvollziehbar begründet ist (welches kritische Feld wurde wo im Bild gefunden, was stand dort), damit sie nicht auf der Selbsteinschätzung eines Modells beruht.
-35. Als Entwickler möchte ich, dass ein Prüfmodell jeden Wert eines kritischen Feldes im Seitenbild sucht und abschreibt, was an der gefundenen Stelle steht, damit Lesefehler des Auslesemodells auffallen.
+35. Als Entwickler möchte ich, dass ein Prüfmodell die Seitenbilder unabhängig vom Auslesen abschreibt und jeder Wert eines kritischen Feldes darin gesucht wird, damit Lesefehler des Auslesemodells auffallen.
 36. Als Entwickler möchte ich, dass der Kern und nicht das Prüfmodell entscheidet, ob ein Feld bestätigt ist (Vergleich des Abgeschriebenen mit dem ausgelesenen Wert nach festen Regeln), damit ein zustimmendes Modell nichts bestätigen kann, was nicht dasteht.
 37. Als Entwickler möchte ich, dass ein Vorgang nur gebucht wird, wenn alle vorhandenen kritischen Felder bestätigt sind und keine Prüfregel verletzt ist, damit ein einziges unbestätigtes Feld den Vorgang zum Prüffall macht.
 38. Als Entwickler möchte ich, dass die Modell-Wahrscheinlichkeiten weiter gespeichert, aber nicht zur Entscheidung herangezogen werden, damit das Routing ohne Schwellwerte und Kalibrierung auskommt.
@@ -83,7 +83,7 @@ Eine lokal laufende Anwendung nimmt Eingangsrechnungen als PDF, Scan oder E-Rech
 
 40. Als Sachbearbeiter möchte ich eine Liste aller offenen Prüffälle mit ihrem Grund sehen, sortiert nach Eingang, damit ich weiß, was zu tun ist.
 41. Als Sachbearbeiter möchte ich das Original links und die ausgelesenen Felder rechts sehen, damit ich direkt vergleichen kann.
-42. Als Sachbearbeiter möchte ich, dass im Bild nicht bestätigte Felder gelb (mit dem Wert, den das Prüfmodell dort abgeschrieben hat) und Regelverstöße rot markiert sind, damit ich gezielt nur diese prüfe.
+42. Als Sachbearbeiter möchte ich, dass im Bild nicht bestätigte Felder gelb und Regelverstöße rot markiert sind, damit ich gezielt nur diese prüfe.
 43. Als Sachbearbeiter möchte ich, dass beim Fokus auf ein Feld seine Fundstelle im Original hervorgehoben wird (soweit bekannt), damit ich nicht suchen muss.
 44. Als Sachbearbeiter möchte ich bei reinen XML-E-Rechnungen eine lesbare Darstellung statt eines PDFs sehen, damit ich auch diese prüfen kann.
 45. Als Sachbearbeiter möchte ich einen Prüffall unverändert freigeben können, damit korrekt ausgelesene, aber regelauffällige Rechnungen schnell gebucht werden.
@@ -134,7 +134,7 @@ Eine lokal laufende Anwendung nimmt Eingangsrechnungen als PDF, Scan oder E-Rech
 ### Architektur (siehe [ADR 0001](adr/0001-dotnet-kern-python-extraktionsdienst.md))
 
 - **.NET-Kern** (Mindestversion .NET 10, SDK 11 vorhanden) übernimmt Ablauf und Zustand: Eingang, Vorgangssteuerung, Fast-Path, Prüfregeln, Stammdatenabgleich, Bildabgleich-Entscheidung, Routing, Korrekturen, Prüfoberfläche und Dashboard (Blazor), Messung.
-- **Python-Extraktionsdienst** (FastAPI) ist zustandslos. Er liest ein Dokument aus (Dokumenttyp, Felder, Positionen) und sucht vorgegebene Werte im Seitenbild (Bildabgleich). Er kennt weder Regeln noch Stammdaten noch Routing und entscheidet nicht, ob ein Wert bestätigt ist.
+- **Python-Extraktionsdienst** (FastAPI) ist zustandslos. Er liest ein Dokument aus (Dokumenttyp, Felder, Positionen) und lässt die Seitenbilder vom Prüfmodell abschreiben (Bildabgleich). Er kennt weder Regeln noch Stammdaten noch Routing und entscheidet nicht, ob ein Wert bestätigt ist.
 - **ERP-Mock** ist ein eigener .NET-Dienst mit eigener Datenbank.
 - **Testdatengenerator** ist ein eigenes Python-Werkzeug und nicht Teil des Extraktionsdienstes.
 - **Lokaler Betrieb über .NET Aspire** (MIT, `Aspire.Hosting.Python`). Der AppHost startet Kern, ERP-Mock, Python-Dienst (`AddUvicornApp` + `WithUv`) und den SQL-Server-Container. **Ollama läuft nativ unter Windows** und wird per URL konfiguriert. Das ist der einfachste GPU-Weg.
@@ -191,13 +191,13 @@ Eine lokal laufende Anwendung nimmt Eingangsrechnungen als PDF, Scan oder E-Rech
   - Dokumenttyp, Felder und Positionen nach dem Rechnungsschema
   - je Feld die Modell-Wahrscheinlichkeit (nur gespeichert und angezeigt, nicht zur Entscheidung genutzt) und die Fundstelle im Docling-Text
   - Modell, Laufzeit, Ausgabetokens, Eingabetokens und GPU-Sekunden
-- **`POST /abgleichen`:** Die Anfrage enthält Dokument, Prüfmodell und die Liste der zu suchenden Werte (JSON-Pointer und ausgelesener Wert). Der Dienst erzeugt zu jedem Wert die Schreibweisen, in denen er gedruckt sein kann (z. B. `1.234,56`, `23.12.2026`), lässt das Prüfmodell den Wert im Seitenbild suchen und an der gefundenen Stelle abschreiben, was dort steht. Die Antwort enthält je Wert `gefunden`, den abgeschriebenen Text und die Fundstelle (Seite, Rechteck), dazu Modell, Laufzeit und GPU-Sekunden. **Ob ein Feld damit bestätigt ist, entscheidet der Kern.** Wie das Prüfmodell genau angesprochen wird (Prompt, Grounding-Format, ein Aufruf je Feld oder je Seite), legt der Spike zum Prüfmodell fest.
+- **`POST /abschreiben`:** Die Anfrage enthält Dokument und Prüfmodell. Der Dienst rendert jede Seite mit 150 dpi, schneidet sie in fünf überlappende Streifen (je 30 % der Seitenhöhe, versetzt um 17,5 %) und lässt jeden Streifen vom Prüfmodell abschreiben (`Free OCR.`, höchstens 800 Tokens, `temperature: 0`). Die Antwort enthält je Streifen Seite, oben, unten (Anteile der Seite) und den Text, dazu Modell, Digest, Laufzeit und GPU-Sekunden. Das Prüfmodell bekommt keinen Wert vorgegeben; **ob ein Feld bestätigt ist, entscheidet der Kern** ([Spike](spike-pruefmodell.md)).
 - Ein Endpunkt für Seitenbilder: dasselbe Rendering wie im Bildabgleich, damit die Prüfoberfläche Fundstellen über dem Original einzeichnen kann. Zustandslos, ohne Fachlogik.
-- **Wer welches Modell wann aufruft, entscheidet der Kern.** Pro Vorgang ruft er `/auslesen` und danach `/abgleichen` auf.
+- **Wer welches Modell wann aufruft, entscheidet der Kern.** Pro Vorgang ruft er `/auslesen` und danach, wenn nötig, `/abschreiben` auf.
 - **Text aus dem Dokument:** Docling (MIT, Version gepinnt) mit `do_table_structure` und TableFormer `ACCURATE`, OCR-Engine Tesseract CLI mit `deu` aus `tessdata_best`, Layout-Modell auf CUDA. Digitale PDFs nutzen die Textschicht, Scans und Bildbereiche gehen in die OCR. Ans Auslesemodell geht Docling-Markdown, die Fundstellen kommen aus dem DoclingDocument-JSON. Einen Vision-Pfad, bei dem das Auslesemodell das Bild bekommt, gibt es nicht.
 - **Seitenbilder** für den Bildabgleich werden mit 150–200 dpi gerendert.
-- **Modellaufruf:** Ollama über die OpenAI-kompatible API, damit ein Wechsel zu llama.cpp `llama-server` nur eine Konfigurationsänderung ist. Das Auslesen setzt Schema-Zwang (`format` bzw. `response_format`), `reasoning_effort: "none"` (Ollama ignoriert `think: false` über `/v1`, siehe [Spike](spike-logprobs.md)), `temperature: 0` und `logprobs: true`. Der Bildabgleich läuft ebenfalls mit `temperature: 0`.
-- **Modelle:** Auslesen mit `qwen3.6:27b` (`Extraktion:Modell`), Bildabgleich mit DeepSeek-OCR (`Extraktion:Pruefmodell`, ~3B, passt neben 27b in 24 GB). Alle Tags sind per Digest gepinnt: `qwen3.6:27b` `bcbdbd4bcf86…` (volle Digests im [Spike](spike-logprobs.md)), DeepSeek-OCR nach dem Spike zum Prüfmodell. Für die Entwicklung kann ein kleineres Auslesemodell eingestellt werden.
+- **Modellaufruf:** Ollama über die OpenAI-kompatible API, damit ein Wechsel zu llama.cpp `llama-server` nur eine Konfigurationsänderung ist. Das Auslesen setzt Schema-Zwang (`format` bzw. `response_format`), `reasoning_effort: "none"` (Ollama ignoriert `think: false` über `/v1`, siehe [Spike](spike-logprobs.md)), `temperature: 0` und `logprobs: true`. Das Abschreiben läuft über Ollamas native API `/api/generate` mit `images` und `temperature: 0`: Über die OpenAI-kompatible API gehen die Steuerzeichen von DeepSeek-OCR verloren ([Spike](spike-pruefmodell.md)).
+- **Modelle:** Auslesen mit `qwen3.6:27b` (`Extraktion:Modell`), Bildabgleich mit DeepSeek-OCR (`Extraktion:Pruefmodell`, `deepseek-ocr:latest`, 3,3B, F16). Beide passen nicht gleichzeitig in 24 GB; Ollama lädt je Vorgang um (rund 12 s). Alle Tags sind per Digest gepinnt: `qwen3.6:27b` `bcbdbd4bcf86…` (volle Digests im [Spike](spike-logprobs.md)), `deepseek-ocr:latest` `0e7b018b8a22…` ([Spike](spike-pruefmodell.md)). Für die Entwicklung kann ein kleineres Auslesemodell eingestellt werden.
 - Die Modell-Wahrscheinlichkeit pro Feld ist die kleinste Token-Wahrscheinlichkeit innerhalb des Feldwerts.
 - Der Dienst exportiert OpenTelemetry, damit Traces im Aspire-Dashboard durchgängig sind.
 
@@ -231,8 +231,8 @@ Siehe [ADR 0003](adr/0003-bildabgleich-statt-confidence-schwellwert.md).
 1. Docling macht das Dokument zu Text, das Auslesemodell liest daraus die Rechnung aus (Ereignis „Ausgelesen“).
 2. Mahnungen und Dokumente vom Typ Sonstiges werden sofort Prüffall, ohne Bildabgleich.
 3. Die Prüfregeln laufen. Gibt es einen Verstoß, wird der Vorgang sofort Prüffall, ohne Bildabgleich: Gebucht würde er ohnehin nicht, und der Abgleich kostet Sekunden auf der GPU.
-4. **Bildabgleich:** Der Kern schickt die Werte aller vorhandenen kritischen Felder an `/abgleichen`. Ein Feld ist **bestätigt**, wenn das Prüfmodell den Wert gefunden hat und der abgeschriebene Text eine der Schreibweisen des Werts als zusammenhängende Zeichenfolge an Wortgrenzen enthält (vereinheitlicht wie im Evaluationsvergleich: ohne Leerraum, ohne Unterschied in Groß- und Kleinschreibung). Das Ergebnis je Feld steht im Ereignis „Abgeglichen“: Wert, abgeschriebener Text, Fundstelle, bestätigt ja/nein.
-5. Sind alle vorhandenen kritischen Felder bestätigt, folgt die Dunkelverarbeitung und danach die Buchung. Sonst wird der Vorgang Prüffall; unbestätigte Felder erscheinen als auslesebedingter Verstoß `nicht_im_bild_bestaetigt` mit dem abgeschriebenen Text.
+4. **Bildabgleich:** Der Kern lässt das Dokument über `/abschreiben` vom Prüfmodell abschreiben. Ein vorhandenes kritisches Feld ist **bestätigt**, wenn ein abgeschriebener Streifen eine der Schreibweisen des Werts als zusammenhängende Zeichenfolge an Wortgrenzen enthält (ohne Leerraum, ohne Unterschied in Groß- und Kleinschreibung). Schreibweisen: Beträge wie `1.234,56`, `1234,56`, `1,234.56`, `1234.56`; Datumsangaben wie `23.12.2026`, `23.12.26`, `2026-12-23`; Texte wie ausgelesen. Das Ergebnis je Feld steht im Ereignis „Abgeglichen“: Wert, abgeschriebene Zeile, Fundstelle (Seite und Streifen), bestätigt ja/nein; dazu der abgeschriebene Text.
+5. Sind alle vorhandenen kritischen Felder bestätigt, folgt die Dunkelverarbeitung und danach die Buchung. Sonst wird der Vorgang Prüffall; unbestätigte Felder erscheinen als auslesebedingter Verstoß `nicht_im_bild_bestaetigt`.
 
 - Leere kritische Felder werden nicht abgeglichen; fehlende Pflichtangaben fangen die Prüfregeln.
 - Nach einer Korrektur in der Prüfoberfläche laufen die Prüfregeln erneut, der Bildabgleich nicht: Der Sachbearbeiter hat das Original gesehen.
@@ -251,9 +251,9 @@ Siehe [ADR 0003](adr/0003-bildabgleich-statt-confidence-schwellwert.md).
 
 - **Liste** der offenen Prüffälle mit Grund und Eingangszeit, die ältesten zuerst.
 - **Detailansicht:** links das Original (PDF oder Bild, bei reinen XML-Rechnungen die gemappte Darstellung), rechts das Formular mit Kopfdaten und Positionstabelle.
-  - Im Bild nicht bestätigte Felder sind gelb, mit dem Text, den das Prüfmodell an der Stelle abgeschrieben hat; Regelverstöße rot mit Meldungstext.
+  - Im Bild nicht bestätigte Felder sind gelb; Regelverstöße rot mit Meldungstext.
   - Betrugsverdacht erscheint als auffälliger Warnbanner.
-  - Fokus auf ein Feld hebt seine Fundstelle im Original hervor, wenn sie bekannt ist (aus dem Docling-Text oder aus dem Bildabgleich).
+  - Fokus auf ein Feld hebt seine Fundstelle im Original hervor, wenn sie bekannt ist (aus dem Docling-Text).
 - **Aktionen:**
   - **Freigeben**
   - **Korrigieren und freigeben:** Die Regeln laufen vor der Freigabe erneut.
@@ -337,7 +337,7 @@ Siehe [ADR 0003](adr/0003-bildabgleich-statt-confidence-schwellwert.md).
 7. Prüfoberfläche.
 8. Lernschleife.
 9. Evaluationslauf, Dashboard.
-10. Umbau auf Bildabgleich (ADR 0003): Spike Prüfmodell, ein Auslese-Weg, `/abgleichen`, Routing im Kern, Prüfoberfläche und Kennzahlen, Messung.
+10. Umbau auf Bildabgleich (ADR 0003): Spike Prüfmodell, ein Auslese-Weg, `/abschreiben`, Routing im Kern, Prüfoberfläche und Kennzahlen, Messung.
 
 ## Testing Decisions
 
@@ -350,13 +350,13 @@ Siehe [ADR 0003](adr/0003-bildabgleich-statt-confidence-schwellwert.md).
   - Idempotenz bei wiederholter Buchung und 409-Konflikt
   - Wiederholung nach simulierten ERP-Fehlern
   - Freigeben, Korrigieren und Ablehnen über dieselbe Schnittstelle, die die Prüfoberfläche nutzt
-  - welche Werte an den Bildabgleich gehen, sichtbar in den Anfragen an die Attrappe
+  - Bildabgleich: Schreibweisen und Vergleichsregel gegen den abgeschriebenen Text der Attrappe; welche Vorgänge abgeschrieben werden, sichtbar in den Anfragen an die Attrappe
   - Fast-Path mit Dateien aus KoSIT-Testsuite und ZUGFeRD/corpus, auch mit ungültigen Dateien
 - **Teststelle 2: HTTP-Schnittstelle des Python-Extraktionsdienstes.** Das Modell wird durch eine **Attrappe der OpenAI-kompatiblen API** ersetzt. Docling läuft echt auf einigen wenigen festen Generator-Dokumenten. Geprüft werden:
   - die Form der Antwort gegen das JSON-Schema
   - Auslesen aus Docling-Text für digitale PDFs und Scans
   - Fundstellen
-  - Bildabgleich: Schreibweisen der Werte, Antwort je Wert, Auswertung der Antwort des Prüfmodells (Attrappe)
+  - Abschreiben: Streifen je Seite, Antwort je Streifen, Aufruf des Prüfmodells (Attrappe der nativen Ollama-API)
   - Berechnung der Feld-Wahrscheinlichkeit aus den Logprobs
   - Fehlerverhalten
 - **Modellqualität wird nicht in Tests gemessen**, sondern im **Evaluationslauf** gegen die Ground Truth. Das ist eine Messung, kein Bestanden/Nicht-bestanden-Test.
@@ -456,9 +456,9 @@ Vorbehalte:
 ### Offene Risiken
 
 - ~~Ob Ollama Logprobs vor oder nach der Schema-Maske liefert~~: geklärt, vor der Maske ([Spike](spike-logprobs.md)).
-- Gemessen: `qwen3.6:27b` liest eine Rechnung in rund 11 s. Laufzeit und Grafikspeicher von DeepSeek-OCR neben 27b sind noch nicht gemessen (Spike zum Prüfmodell).
-- **DeepSeek-OCR in Ollama:** Ob Grounding (Wert suchen, Rechteck zurück) über Ollama so funktioniert wie im Original beschrieben, ist ungeprüft. Ausweichen ließe sich auf GutenOCR oder Florence-2 im Python-Dienst (transformers).
-- **Zustimmung des Prüfmodells:** Bekommt es den Wert vorgegeben, kann es eine ähnlich aussehende Stelle „finden“. Abgefangen durch das Abschreiben und den Vergleich im Kern; wie oft es trotzdem durchgeht, misst der Evaluationslauf (übersehene Fehler).
+- Gemessen: `qwen3.6:27b` liest eine Rechnung in rund 11 s, DeepSeek-OCR schreibt eine Seite in rund 17 s ab, dazu rund 12 s Umladen ([Spike](spike-pruefmodell.md)).
+- **Starke Scans:** Im Spike bestätigte das Prüfmodell dort nur 22 von 32 richtigen Werten (Fehlalarme). Wie viel Dunkelverarbeitung das kostet, misst der Evaluationslauf.
+- **Werte, die auf dem Dokument stehen, aber ins falsche Feld gelesen wurden** (UID des Empfängers als UID des Lieferanten), bestätigt der Bildabgleich. Abgefangen werden sie von den Stammdatenregeln.
 - Die Modell-Benchmarks stammen von den Herstellern, Belege für deutsche Rechnungen gibt es nicht. Genau das misst der Evaluationslauf.
 - Tesseract kann auf Scans ohne Vorverarbeitung schwanken. RapidOCR ist eine GPU-Alternative, die Erkennung deutscher Umlaute ist ungetestet.
 - Docling und Aspire ändern sich schnell. Versionen pinnen.

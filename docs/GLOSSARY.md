@@ -63,7 +63,7 @@ Ein Feld, dessen Fehler eine falsche Buchung oder Zahlung verursacht: Lieferante
 _Avoid_: Pflichtfeld (das ist die gesetzliche Pflichtangabe)
 
 **Fundstelle**:
-Die Stelle auf dem Original, an der ein ausgelesenes Feld steht: Seite und Rechteck. Bekannt aus dem Docling-Text oder aus dem Bildabgleich.
+Die Stelle auf dem Original, an der ein ausgelesenes Feld steht: Seite und Rechteck. Bekannt aus dem Docling-Text.
 _Avoid_: Bounding Box, Koordinaten (als Begriff)
 
 **Auslesebedingter Verstoß**:
@@ -75,11 +75,11 @@ Eine Regelverletzung, die auch bei korrektem Auslesen besteht (unbekannter Liefe
 _Avoid_: Geschäftsfehler
 
 **Bildabgleich**:
-Die Kontrolle des Ausgelesenen am Original: Das Prüfmodell sucht den Wert jedes kritischen Feldes im Seitenbild und schreibt ab, was dort steht; der Kern vergleicht nach festen Regeln. Ein Feld ist dann **bestätigt** oder nicht.
+Die Kontrolle des Ausgelesenen am Original: Das Prüfmodell schreibt die Seitenbilder ab, ohne die ausgelesenen Werte zu kennen; der Kern sucht jeden Wert eines kritischen Feldes nach festen Regeln in diesem Text. Ein Feld ist dann **bestätigt** oder nicht.
 _Avoid_: Validierung, Verifikation, Confidence
 
 **Prüfmodell**:
-Das kleine Dokumentmodell, das im Bildabgleich Werte im Seitenbild sucht und abschreibt. Es entscheidet nicht, ob ein Feld bestätigt ist.
+Das kleine Dokumentmodell, das im Bildabgleich die Seitenbilder abschreibt. Es entscheidet nicht, ob ein Feld bestätigt ist.
 _Avoid_: Decision-Modell, Validator
 
 **Korrektur**:

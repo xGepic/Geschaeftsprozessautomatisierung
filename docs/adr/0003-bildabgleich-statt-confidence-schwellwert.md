@@ -6,9 +6,9 @@ status: accepted
 
 Ob ein Vorgang ohne Menschen gebucht wird, entscheidet nicht mehr die Selbsteinschätzung des Modells, sondern eine nachvollziehbare
 Bestätigung jedes kritischen Feldes. Ein Weg für alle PDFs und Scans: Docling erzeugt Text (Textschicht oder Tesseract-OCR), ein
-Modell (`qwen3.6:27b`) liest daraus die Rechnung als JSON aus. Danach sucht ein zweites, kleines Dokumentmodell (DeepSeek-OCR) jeden
-Wert eines kritischen Feldes im Seitenbild und schreibt ab, was an der gefundenen Stelle steht. Der Kern vergleicht das Abgeschriebene
-mit dem ausgelesenen Wert nach festen Regeln. Gebucht wird nur, wenn alle vorhandenen kritischen Felder so bestätigt sind und keine
+Modell (`qwen3.6:27b`) liest daraus die Rechnung als JSON aus. Danach schreibt ein zweites, kleines Dokumentmodell (DeepSeek-OCR) die
+Seitenbilder ab, ohne die ausgelesenen Werte zu kennen. Der Kern sucht jeden Wert eines kritischen Feldes nach festen Regeln in diesem
+Text. Gebucht wird nur, wenn alle vorhandenen kritischen Felder so bestätigt sind und keine
 Prüfregel verletzt ist; sonst wird der Vorgang Prüffall, die unbestätigten Felder sind markiert.
 
 Die Token-Wahrscheinlichkeiten eines Modells sind reproduzierbar, aber nicht erklärbar: Sie entstehen nicht aus definierten Regeln,
@@ -19,10 +19,11 @@ reicht das nicht.
 ## Considered Options
 
 - **Confidence-Schwellwert je Modell (bisher):** verworfen, siehe oben; dazu kleines → großes Modell mit Eskalation, Kalibrierung je Modell.
-- **Blind nachlesen:** Das Prüfmodell liest die kritischen Felder ohne Vorgabe selbst aus, der Kern vergleicht. Unabhängiger, weil das
-  Modell keinem vorgegebenen Wert zustimmen kann. Verworfen zugunsten von „Wert vorgeben, finden lassen“, weil die Fundstelle im Bild
-  für den Sachbearbeiter zeigt, *wo* der Wert steht. Das Zustimmungsrisiko wird dadurch begrenzt, dass das Modell abschreiben muss, was
-  an der Stelle steht, und der Kern vergleicht – nicht das Modell.
+- **Wert vorgeben, finden lassen:** Das Prüfmodell bekommt jeden Wert, sucht ihn im Seitenbild (Rechteck) und schreibt den Ausschnitt
+  ab. Zuerst gewählt, weil die Fundstelle zeigt, *wo* der Wert steht. Nach dem [Spike](../spike-pruefmodell.md) verworfen: DeepSeek-OCR
+  lieferte über Ollama oft das Rechteck einer anderen Zeile oder keins, bestätigte nur ein Drittel der richtigen Werte und brauchte
+  viermal so lange wie das Abschreiben der Seite. Gewählt ist damit das blinde Abschreiben; die Fundstelle für den Sachbearbeiter
+  liefert weiter Docling.
 - **Allgemeines großes Bildmodell als Prüfer (qwen3.6:27b, Gemma 4):** verworfen; dieselbe Familie wie Schritt 1 bzw. zweites großes
   Modell neben 27b in 24 GB, das bei jeder Rechnung umgeladen werden müsste.
 - **Lernschleife (Few-Shot mit Korrekturen):** entfernt. Sie hätte den geprüften Schritt 1 mit jeder Korrektur verändert, die Messung
