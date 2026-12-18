@@ -33,7 +33,8 @@ public static partial class Bildabgleich
 
     private static Feldabgleich Suchen(string zeiger, JsonNode wert, IReadOnlyList<Streifen> streifen)
     {
-        foreach (var muster in Schreibweisen(zeiger, wert).Select(Muster))
+        var betrag = IstBetrag(zeiger);
+        foreach (var muster in Schreibweisen(zeiger, wert).Select(s => Muster(s, betrag)))
             foreach (var s in streifen)
                 if (muster.Match(s.Text) is { Success: true } treffer)
                     return new(zeiger, wert.ToString(), true, Zeile(s.Text, treffer), s);
@@ -44,7 +45,7 @@ public static partial class Bildabgleich
     /// <remarks>shortcut: Beträge ohne Vorzeichen, eine Gutschrift mit „-119,00“ bestätigt also 119; das Vorzeichen prüfen Dokumenttyp und Summenregel.</remarks>
     public static IEnumerable<string> Schreibweisen(string zeiger, JsonNode wert)
     {
-        if (Betraege.Contains(zeiger[(zeiger.LastIndexOf('/') + 1)..]) && wert.GetValue<decimal>() is var betrag)
+        if (IstBetrag(zeiger) && wert.GetValue<decimal>() is var betrag)
         {
             betrag = Math.Abs(betrag);
             return [betrag.ToString("N2", Deutsch), betrag.ToString("F2", Deutsch), betrag.ToString("N2", CultureInfo.InvariantCulture), betrag.ToString("F2", CultureInfo.InvariantCulture)];
@@ -55,9 +56,12 @@ public static partial class Bildabgleich
         return [text];
     }
 
-    /// <summary>Jedes Zeichen außer Leerraum in Folge, dazwischen beliebiger Leerraum; davor und danach kein Buchstabe und keine Ziffer.</summary>
-    private static Regex Muster(string schreibweise) =>
-        new($@"(?<![\p{{L}}\p{{N}}]){string.Join(@"\s*", schreibweise.Where(z => !char.IsWhiteSpace(z)).Select(z => Regex.Escape(z.ToString())))}(?![\p{{L}}\p{{N}}])",
+    private static bool IstBetrag(string zeiger) => Betraege.Contains(zeiger[(zeiger.LastIndexOf('/') + 1)..]);
+
+    /// <summary>Jedes Zeichen außer Leerraum in Folge, dazwischen beliebiger Leerraum; davor und danach kein Buchstabe und keine Ziffer.
+    /// Vor einem Betrag auch keine Ziffer mit Trennzeichen: 234,56 ist in 1.234,56 nicht bestätigt.</summary>
+    private static Regex Muster(string schreibweise, bool betrag) =>
+        new($@"(?<![\p{{L}}\p{{N}}]){(betrag ? @"(?<!\d[.,'\s])" : "")}{string.Join(@"\s*", schreibweise.Where(z => !char.IsWhiteSpace(z)).Select(z => Regex.Escape(z.ToString())))}(?![\p{{L}}\p{{N}}])",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
     private static string Zeile(string text, Match treffer)

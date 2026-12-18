@@ -134,6 +134,30 @@ public sealed class BildabgleichTests(SqlServer sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Ein_gescheiterter_Abgleich_wird_von_Hangfire_wiederholt()
+    {
+        _system.Extraktion.AbschreibenScheitert = 1;
+
+        var vorgang = await VerarbeitenAsync();
+
+        Assert.Equal("Gebucht", (string)vorgang["zustand"]!);
+        Assert.Equal(2, _system.Extraktion.Abschreibanfragen.Count);
+    }
+
+    [Fact]
+    public void Ein_Betrag_ohne_fuehrende_Ziffern_ist_nicht_bestaetigt()
+    {
+        var gedruckt = ExtraktionsAttrappe.Rechnung("RE-1");
+        gedruckt["kopfdaten"]!["bruttobetrag"] = 1234.56m;
+        var gelesen = ExtraktionsAttrappe.Rechnung("RE-1");
+        gelesen["kopfdaten"]!["bruttobetrag"] = 234.56m;
+
+        foreach (var text in new[] { ExtraktionsAttrappe.Gedruckt(gedruckt), "Rechnungsbetrag 1,234.56 EUR", "Rechnungsbetrag 1 234,56 €" })
+            Assert.False(Kern.Pruefung.Bildabgleich.Abgleichen(gelesen, [new(1, 0, 1, text)], []).Single(f => f.Feld == "/kopfdaten/bruttobetrag").Bestaetigt, text);
+        Assert.True(Kern.Pruefung.Bildabgleich.Abgleichen(gelesen, [new(1, 0, 1, "Summe: 234,56 €")], []).Single(f => f.Feld == "/kopfdaten/bruttobetrag").Bestaetigt);
+    }
+
+    [Fact]
     public void Felder_aus_dem_XML_eines_Teilprofils_gleicht_der_Bildabgleich_nicht_ab()
     {
         var rechnung = ExtraktionsAttrappe.Rechnung("RE-1");

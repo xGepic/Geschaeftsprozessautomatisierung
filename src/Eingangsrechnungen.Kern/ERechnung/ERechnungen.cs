@@ -16,7 +16,7 @@ namespace Eingangsrechnungen.Kern.ERechnung;
 /// <param name="Fehler">Formatfehler (XSD, unbekanntes Profil, nicht lesbares XML); jeder macht den Vorgang zum Prüffall.</param>
 public sealed record ERechnung(string Format, string? Profil, bool Teilprofil, JsonObject Rechnung, List<string> Fehler)
 {
-    /// <summary>Im Format der Antwort des Extraktionsdienstes, damit der Vorgang beide Wege gleich speichert. Confidence 1 je Feld.</summary>
+    /// <summary>Im Format der Antwort des Extraktionsdienstes, damit der Vorgang beide Wege gleich speichert. Wahrscheinlichkeit 1 je Feld (gespeichert, entscheidet nichts).</summary>
     public string Antwort(TimeSpan laufzeit) => new JsonObject
     {
         ["rechnung"] = Rechnung.DeepClone(),

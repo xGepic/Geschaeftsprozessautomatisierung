@@ -19,6 +19,9 @@ public sealed class ExtraktionsAttrappe : HttpMessageHandler
     /// Ein Lesefehler des Auslesemodells entsteht, wenn <see cref="Aendern"/> etwas ändert, das hier anders steht.</summary>
     public Func<byte[], string>? Abschrift { get; set; }
 
+    /// <summary>So viele Anfragen an /abschreiben scheitern zuerst mit 503.</summary>
+    public int AbschreibenScheitert { get; set; }
+
     private readonly Dictionary<string, JsonObject> _ausgelesen = [];
 
     /// <summary>Rechnungsnummer, die die Attrappe für ein Dokument ausliest; Standard: RE-1.</summary>
@@ -72,6 +75,12 @@ public sealed class ExtraktionsAttrappe : HttpMessageHandler
     {
         lock (Abschreibanfragen)
             Abschreibanfragen.Add(new Anfrage("/abschreiben", modell, dokument));
+        lock (Abschreibanfragen)
+            if (AbschreibenScheitert > 0)
+            {
+                AbschreibenScheitert--;
+                return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) { Content = new StringContent("Prüfmodell nicht erreichbar") };
+            }
         string text;
         if (Abschrift is { } abschrift) text = abschrift(dokument);
         else lock (_ausgelesen) text = Gedruckt(_ausgelesen[Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(dokument))]);

@@ -159,6 +159,7 @@ else
     private JsonObject? _ausgelesen;  // die geltende Rechnung beim Öffnen; Vergleichsbasis für „geändert“ und „unsicher“
     private JsonObject? _rechnung;    // die Rechnung in Bearbeitung
     private JsonObject _fundstellen = [];
+    private const string NichtBestaetigt = "Im Bild nicht bestätigt: Der Wert steht nicht im Text, den das Prüfmodell vom Original abgeschrieben hat. Mit dem Original vergleichen.";
     private HashSet<string> _unsicher = [];  // JSON-Pointer der Felder, die der Sachbearbeiter mit dem Original vergleichen soll
     private List<string>? _seitenbilder;
     private string? _fokus;
@@ -255,7 +256,7 @@ else
             }
             @if (unsicher)
             {
-                <span id="@(id)-unsicher" class="meldung">Im Bild nicht bestätigt: Der Wert steht nicht im Text, den das Prüfmodell vom Original abgeschrieben hat. Mit dem Original vergleichen.</span>
+                <span id="@(id)-unsicher" class="meldung">@NichtBestaetigt</span>
             }
         </div>
     };
@@ -322,7 +323,7 @@ else
                                 }
                                 @if (unsicher)
                                 {
-                                    <span id="@(zelle)-unsicher" class="meldung">Im Bild nicht bestätigt: Der Wert steht nicht im Text, den das Prüfmodell vom Original abgeschrieben hat. Mit dem Original vergleichen.</span>
+                                    <span id="@(zelle)-unsicher" class="meldung">@NichtBestaetigt</span>
                                 }
                             </td>
                         }

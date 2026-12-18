@@ -49,10 +49,10 @@ public sealed class Schritte(
             {
                 ["modell"] = vorgang.Modell(),
                 ["verstoesse"] = new JsonArray([.. verstoesse.Select(v => JsonValue.Create(v.Kennung))]),
-                ["entscheidung"] = verstoesse.Count > 0 ? "Prüffall" : vorgang.Pipeline == Vorgang.FastPath ? "Dunkelverarbeitung" : "Bildabgleich",
+                ["entscheidung"] = verstoesse.Count > 0 ? Kennzahlen.Prueffall : vorgang.IstFastPath ? Kennzahlen.Dunkelverarbeitung : "Bildabgleich",
             });
             // Bildabgleich nur ohne Verstoß und nicht für E-Rechnungen aus dem XML (ADR 0003).
-            if (verstoesse.Count == 0 && vorgang.Pipeline != Vorgang.FastPath)
+            if (verstoesse.Count == 0 && !vorgang.IstFastPath)
                 verstoesse = await AbgleichenAsync(vorgang, einstellungen, ct);
             var dunkel = verstoesse.Count == 0;
             if (!dunkel) vorgang.ZurPruefung(verstoesse);

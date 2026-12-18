@@ -33,8 +33,8 @@ reicht das nicht.
 
 - Vision-Pipeline, `auto`-Auswahl, Eskalation, Schwellwerte, Kalibrierung, Few-Shot und die Lerneffekt-Messung entfallen samt Code und
   Tickets. Korrekturen werden weiter gespeichert und bilden das Korrektur-Testset.
-- Zwei Modellaufrufe pro Rechnung (Auslesen, Abgleich) statt ein bis drei. DeepSeek-OCR (~3B) passt neben `qwen3.6:27b` in den
-  Grafikspeicher, umgeladen wird nicht.
+- Zwei Modellaufrufe pro Rechnung (Auslesen, Abgleich) statt ein bis drei. DeepSeek-OCR (~3B, geladen 7,4 GB) passt nicht neben
+  `qwen3.6:27b` in 24 GB: Ollama lädt je Rechnung um (laut Spike rund 12 s, siehe [Spike](../spike-pruefmodell.md)).
 - Scans hängen jetzt an Tesseract: Was die OCR nicht erkennt, kann Schritt 1 nicht auslesen.
 - Fehler, die DeepSeek-OCR und Schritt 1 *gleich* machen, bleiben unerkannt. Gemessen wird das im Evaluationslauf (Fehler, die der
   Abgleich bestätigt hat), nicht angenommen.

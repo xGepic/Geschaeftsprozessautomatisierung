@@ -94,10 +94,11 @@ public sealed partial record Kennzahlen(
                     var zeiger = (string)f!["feld"]!;
                     var richtig = vergleich.GetValueOrDefault(Geordnet(zeiger, vorgang.AusgeleseneRechnung()))?.Richtig == 1;
                     var bestaetigt = (bool)f["bestaetigt"]!;
-                    Hinzu(abgleich, Allgemein(zeiger), new(1, !richtig && !bestaetigt ? 1 : 0, !richtig && bestaetigt ? 1 : 0, richtig && !bestaetigt ? 1 : 0, richtig && bestaetigt ? 1 : 0, 0));
+                    Hinzu(abgleich, Allgemein(zeiger), Abgleichbilanz.Feld(richtig, bestaetigt));
                 }
             }
-            else if (geprueft?["verstoesse"]?.AsArray().Count > 0 && vorgang.Pipeline != Vorgang.FastPath)
+            // Mahnung und Sonstiges hätten nie einen Bildabgleich; ihre Lesefehler zählen hier nicht.
+            else if (geprueft?["verstoesse"]?.AsArray().Count > 0 && !vorgang.IstFastPath && vorgang.Buchbar)
                 foreach (var feld in vergleich.Where(f => f.Value.Richtig == 0).Select(f => Allgemein(f.Key)).Where(KritischeFelder.Bildabgleich.Contains))
                     Hinzu(abgleich, feld, Abgleichbilanz.Leer with { VonRegelnAbgefangen = 1 });
 
@@ -237,6 +238,9 @@ public sealed record Feldbilanz(int Dokumente, int Richtig, int Ausgelesen, int 
 public sealed record Abgleichbilanz(int Vorgaenge, int Erkannt, int Uebersehen, int Fehlalarm, int Bestaetigt, int VonRegelnAbgefangen)
 {
     public static readonly Abgleichbilanz Leer = new(0, 0, 0, 0, 0, 0);
+    /// <summary>Ein abgeglichenes Feld: richtig gelesen laut Ground Truth, bestätigt laut Bildabgleich.</summary>
+    public static Abgleichbilanz Feld(bool richtig, bool bestaetigt) =>
+        new(1, !richtig && !bestaetigt ? 1 : 0, !richtig && bestaetigt ? 1 : 0, richtig && !bestaetigt ? 1 : 0, richtig && bestaetigt ? 1 : 0, 0);
     public double? Erkennungsrate => Erkannt + Uebersehen == 0 ? null : (double)Erkannt / (Erkannt + Uebersehen);
     /// <summary>Fehlalarme unter allen richtig gelesenen Feldern.</summary>
     public double? Fehlalarmquote => Fehlalarm + Bestaetigt == 0 ? null : (double)Fehlalarm / (Fehlalarm + Bestaetigt);
