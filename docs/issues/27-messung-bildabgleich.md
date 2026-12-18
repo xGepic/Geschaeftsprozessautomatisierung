@@ -4,7 +4,7 @@
 
 **Blocked by:** 26 (Prüfoberfläche, Kennzahlen und Dashboard zum Bildabgleich)
 
-**Status:** gemessen; offen sind nur die Prüfminuten (Entwickler)
+**Status:** gemessen, Auslese-Prompt geschärft und neu gemessen; offen sind nur die Prüfminuten (Entwickler)
 
 - [x] Lauf über den Testteil: Automatisierungsquote, falsche Felder in der Dunkelverarbeitung, Erkennungsrate und Fehlalarmquote des Bildabgleichs, Laufzeit, je Dokumentform
 - [x] ZUGFeRD-Realitätscheck mit `fastPath: false`
@@ -75,3 +75,40 @@ Temperatur 0 scheitert jede Hangfire-Wiederholung gleich, die Vorgänge würden 
 Kalibrierungsteil trat die Schleife in 50 Dokumenten nicht auf. V3 ist deshalb noch nicht übernommen; nächster Schritt:
 die Schleife am ganzen Kalibrierungsteil nachstellen und eine Fassung ohne Schleife finden, dann den Testteil neu messen.
 Das Tokenlimit selbst ist übernommen: Schon mit dem alten Prompt gab es Antworten mit 34 000 und 51 000 Tokens.
+
+**Prompt V5 mit Feldlänge, Messung (18.12.).** Ursache der Wiederholungsschleife: Das Modell hängt an
+`lieferant.anschrift` die Adresse des Empfängers und danach endlos dieselbe Adresse oder „null“ an. Zwei Änderungen:
+Der Prompt sagt zusätzlich, dass eine Anschrift genau eine Adresse einer Partei ist (V5), und das Schema, das Ollama
+beim Erzeugen erzwingt, begrenzt jedes Textfeld auf 300 Zeichen (nur in der Anfrage; das geteilte Rechnungsschema
+bleibt unverändert). Allein mit dem Prompt hingen noch 2 von 10 Schleifen-Dokumenten, mit der Grenze keines.
+
+Kalibrierungsteil, alle 200 Dokumente: V3 14 Schleifen, V5 mit Grenze keine. Auf den 186 Dokumenten, die bei beiden
+durchliefen, sind beide gleich gut (265 gegen 264 falsche Kopffelder).
+
+Testteil im Kern, dieselben 80 Dokumente wie oben, Kern mit V5:
+
+| | alter Prompt | V5 mit Feldlänge |
+|---|---|---|
+| Dunkelverarbeitung | 22 (27,5 %) | **35 (43,8 %)** |
+| davon digital / Scan leicht / Scan stark | 19 / 2 / 1 | 28 / 4 / 3 |
+| Falsche Felder in der Dunkelverarbeitung | 0 von 751 | **8 von 1280 (0,62 %)** |
+| Vorgänge mit mindestens einem falschen Feld | 0 von 22 | 3 von 35 |
+| Zu Unrecht Prüffall (laut Ground Truth dunkel) | 27 | 14 |
+| Verstoß `ust_idnr_abweichend` | 25 | 2 |
+| Fehlgeschlagen | 0 | 0 |
+| Bildabgleich: Vorgänge / bestätigt / Fehlalarm / erkannt | 22 / 216 / 0 / 0 | 35 / 349 / 0 / 0 |
+
+**Bewertung.** Die Automatisierungsquote steigt von 27,5 % auf 43,8 %; das Ziel „höchstens 1 % falsche Felder in der
+Dunkelverarbeitung“ bleibt mit 0,62 % eingehalten. Die 8 falschen Felder sind alle nicht kritisch: Mengen und
+Beschreibungen von Positionen, eine Lieferantenanschrift, eine Empfänger-UID, alle in Scans. Die kritischen Felder
+(Lieferant, USt-IdNr., Rechnungsnummer und -datum, Brutto, IBAN, Bestellnummer, Steuerbeträge) waren in keinem
+gebuchten Vorgang falsch. Die Erkennungsrate des Bildabgleichs bleibt offen:
+Auch diesmal erreichte kein Lesefehler eines kritischen Felds den Abgleich, die Prüfregeln fingen 85 vorher ab.
+Vertauschte Rechnungs- und Bestellnummern (Scans) wurden in keinem Fall gebucht. Häufigste Prüffall-Gründe sind jetzt
+`pflichtangaben` (26) und `summe` (16), überwiegend Lesefehler in Scans.
+
+Offene Beobachtung: Der Lauf brauchte 53 Minuten Wanduhr bei 22 Minuten summierter Dienstlaufzeit, ohne einen einzigen
+fehlgeschlagenen Versuch (gestern 18 Minuten). Die Ursache ist nicht untersucht.
+
+Die Läufe stehen in der Datenbank: `01a28895…` (V3, nach 72 Dokumenten abgebrochen, die übrigen Jobs entfernt) und
+`01a289cc…` (V5 mit Feldlänge, vollständig).

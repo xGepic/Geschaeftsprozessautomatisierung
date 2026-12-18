@@ -62,9 +62,10 @@ Korrigierte Vorgänge des Betriebs bilden das Korrektur-Testset; als Beispiele g
 Je kritischem Feld zählt der Lauf erkannte, übersehene und fälschlich gemeldete Lesefehler des Bildabgleichs
 (Erkennungsrate, Fehlalarmquote) und die Lesefehler, die schon die Prüfregeln abgefangen haben; alle Kennzahlen auch je
 Dokumentform (`nachForm`). Die Prüfoberfläche markiert im Bild nicht bestätigte Felder gelb.
-**Messung (Ticket 27, 80 Dokumente des Testteils):** 27,5 % Dunkelverarbeitung, 0 % falsche Felder darin, kein
-Fehlalarm des Bildabgleichs; die meisten Prüffälle verursacht eine Verwechslung der USt-IdNr. von Lieferant und Empfänger
-beim Auslesen. Details und Bewertung in [docs/issues/27-messung-bildabgleich.md](docs/issues/27-messung-bildabgleich.md).
+**Messung (Ticket 27, 80 Dokumente des Testteils):** Mit dem am Kalibrierungsteil geschärften Auslese-Prompt 43,8 %
+Dunkelverarbeitung (vorher 27,5 %), 0,6 % falsche Felder darin (keines davon kritisch), kein Fehlalarm des Bildabgleichs.
+Jedes Textfeld ist für das Modell auf 300 Zeichen begrenzt, jede Antwort auf 4096 Tokens: Das verhindert
+Wiederholungsschleifen. Details und Bewertung in [docs/issues/27-messung-bildabgleich.md](docs/issues/27-messung-bildabgleich.md).
 
 **ERP-Ausfälle vorführen:** Der ERP-Mock stört auf Wunsch die Aufrufe des Kerns (nicht den Stammdatenimport):
 `Stoerung__Fehlerquote` (Anteil 0–1 mit 503 vor der Verarbeitung), `Stoerung__AntwortVerloren` (Anteil 0–1: gebucht,

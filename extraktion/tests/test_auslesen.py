@@ -8,7 +8,7 @@ import jsonschema
 import pytest
 from PIL import Image
 
-from conftest import SCHEMA, auslesen, modell_antwort, pdf
+from conftest import SCHEMA, auslesen, modell_antwort, ohne_hoechstlaenge, pdf
 
 
 def test_auslesen_liefert_rechnung_nach_schema_und_messwerte(dienst, beispiel):
@@ -39,8 +39,32 @@ def test_modellaufruf_erzwingt_schema_ohne_thinking_mit_logprobs_und_ohne_bild(d
     assert anfrage["reasoning_effort"] == "none"  # Ollama ignoriert think über /v1 (Spike 01)
     assert anfrage["logprobs"] is True
     assert anfrage["response_format"]["type"] == "json_schema"
-    assert anfrage["response_format"]["json_schema"]["schema"] == SCHEMA
+    assert ohne_hoechstlaenge(anfrage["response_format"]["json_schema"]["schema"]) == SCHEMA
     assert [teil["type"] for teil in anfrage["messages"][-1]["content"]] == ["text"]  # das Auslesemodell sieht kein Bild (ADR 0003)
+
+
+def test_jedes_textfeld_ist_fuer_das_modell_begrenzt_damit_keine_schleife_endlos_laeuft(dienst, beispiel):
+    client, mit_antwort = dienst
+    attrappe = mit_antwort(modell_antwort(json.dumps(beispiel)))
+
+    auslesen(client)
+
+    textfelder = []
+
+    def sammeln(knoten):
+        if isinstance(knoten, dict):
+            typ = knoten.get("type")
+            if typ == "string" or (isinstance(typ, list) and "string" in typ):
+                textfelder.append(knoten)
+            for wert in knoten.values():
+                sammeln(wert)
+        elif isinstance(knoten, list):
+            for wert in knoten:
+                sammeln(wert)
+
+    sammeln(attrappe.anfragen[0]["response_format"]["json_schema"]["schema"])
+    assert len(textfelder) > 10
+    assert all(feld.get("maxLength") == 300 for feld in textfelder)
 
 
 def test_feldwahrscheinlichkeit_ist_kleinste_tokenwahrscheinlichkeit_im_wert(dienst, beispiel):

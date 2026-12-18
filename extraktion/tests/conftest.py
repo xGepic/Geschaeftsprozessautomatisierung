@@ -109,3 +109,12 @@ def auslesen(client, dokument=None, dateiname="rechnung.pdf", mime="application/
 
 def abschreiben(client, dokument=None, mime="application/pdf", modell="deepseek-ocr"):
     return client.post("/abschreiben", data={"modell": modell}, files={"dokument": ("rechnung.pdf", dokument or pdf(), mime)})
+
+
+def ohne_hoechstlaenge(knoten):
+    """Das Anfrage-Schema ohne die Höchstlängen, die nur das Modell begrenzen."""
+    if isinstance(knoten, dict):
+        return {k: ohne_hoechstlaenge(v) for k, v in knoten.items() if k != "maxLength"}
+    if isinstance(knoten, list):
+        return [ohne_hoechstlaenge(v) for v in knoten]
+    return knoten

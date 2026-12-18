@@ -9,7 +9,7 @@ import pypdfium2
 import pytest
 from PIL import Image
 
-from conftest import SCHEMA, auslesen, modell_antwort
+from conftest import SCHEMA, auslesen, modell_antwort, ohne_hoechstlaenge
 from extraktion.app import SYSTEM_PROMPT
 
 DOKUMENTE = Path(__file__).parent / "dokumente"
@@ -41,7 +41,7 @@ def test_auslesen_schickt_docling_markdown_mit_prompt_und_schema(dienst):
     jsonschema.validate(body["rechnung"], SCHEMA, format_checker=jsonschema.FormatChecker())
     anfrage = attrappe.anfragen[0]
     assert anfrage["messages"][0] == {"role": "system", "content": SYSTEM_PROMPT}
-    assert anfrage["response_format"]["json_schema"]["schema"] == SCHEMA
+    assert ohne_hoechstlaenge(anfrage["response_format"]["json_schema"]["schema"]) == SCHEMA
     markdown = _text_der_nachricht(anfrage)
     for gedruckt in ["RE-2026-0101", "DE26899946460880738168", "1.246,46", "Mülichen"]:
         assert gedruckt in markdown

@@ -36,10 +36,35 @@ STREIFEN_TOKENS = 800
 # Normale Antworten brauchen unter 1000 Tokens; ohne Grenze hing ein Dokument in einer Wiederholungsschleife
 # bis zum Zeitlimit und blockierte mit jeder Hangfire-Wiederholung den Lauf (Messung Testteil).
 AUSLESE_TOKENS = 4096
+# Höchstlänge je Textfeld, nur für das Modell: In der Schleife hängte es an die Anschrift endlos Adressen oder „null“
+# an; mit der Grenze bricht das Feld ab und der Rest der Rechnung wird trotzdem ausgelesen. Echte Werte sind kürzer.
+TEXTFELD_ZEICHEN = 300
+
+
+def _gedeckelt(knoten):
+    if isinstance(knoten, dict):
+        typ = knoten.get("type")
+        zusatz = {"maxLength": TEXTFELD_ZEICHEN} if typ == "string" or (isinstance(typ, list) and "string" in typ) else {}
+        return {**{k: _gedeckelt(v) for k, v in knoten.items()}, **zusatz}
+    return [_gedeckelt(v) for v in knoten] if isinstance(knoten, list) else knoten
+
+
+ANFRAGESCHEMA = _gedeckelt(SCHEMA)
 
 SYSTEM_PROMPT = (
     "Du liest Eingangsrechnungen aus. Bestimme den Dokumenttyp und übernimm Kopfdaten und Positionen "
     "genau so, wie sie auf dem Dokument stehen. Erfinde nichts: Fehlt eine Angabe, setze null. "
+    # Docling liest den Adressblock des Empfängers oft vor dem Briefkopf: ohne diesen Hinweis nahm das Modell
+    # in 18 von 50 Kalibrierungsdokumenten die UID des Empfängers als ust_idnr, mit ihm in 4 (alle Scan stark).
+    "Der Text wurde aus dem Seitenlayout gewonnen, seine Reihenfolge sagt nichts darüber, wer Lieferant ist. "
+    "Lieferant ist, wer die Rechnung ausstellt und das Geld bekommt: Seine Angaben stehen meist in der Fußzeile "
+    "zusammen mit Bankverbindung und IBAN. Die Bankverbindung gehört immer ihm; Lieferantenname und ust_idnr "
+    "nimmst du von der Partei, zu der sie gehört. Empfänger ist die andere Partei, an die die Rechnung adressiert "
+    "ist; eine USt-IdNr. bei ihrer Anschrift ist empfaenger.uid und niemals ust_idnr. Eine Anschrift ist genau "
+    "eine Adresse (Straße mit Hausnummer, PLZ und Ort) einer einzigen Partei und enthält nie Name oder Adresse der "
+    "anderen Partei. "
+    "Stehen Bezeichnungen (etwa Rechnungsnummer, Rechnungsdatum, Ihre Bestellung) als Block untereinander und die "
+    "Werte als eigener Block darunter, gehören sie in derselben Reihenfolge zusammen: erste Bezeichnung zum ersten Wert. "
     "Datumsangaben im Format JJJJ-MM-TT, Beträge als Zahl mit Punkt als Dezimaltrenner, Steuersätze in Prozent."
 )
 
@@ -209,7 +234,7 @@ async def auslesen(
                 "max_tokens": AUSLESE_TOKENS,
                 "reasoning_effort": "none",  # think: false ignoriert Ollama über /v1 (Spike 01)
                 "logprobs": True,
-                "response_format": {"type": "json_schema", "json_schema": {"name": "rechnung", "schema": SCHEMA}},
+                "response_format": {"type": "json_schema", "json_schema": {"name": "rechnung", "schema": ANFRAGESCHEMA}},
             },
         )
     except httpx.HTTPError as fehler:
