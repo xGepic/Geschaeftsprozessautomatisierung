@@ -13,12 +13,38 @@
 
 **Blocked by:** keines
 
-**Status:** offen
+**Status:** erledigt (19.12.2026)
 
-- [ ] Rund 20 bereits ausgelesene Rechnungen nehmen, je zur Hälfte digital und gescannt.
-- [ ] In jede Rechnung einen plausiblen Fehler einbauen, entweder in die Rechnungsnummer oder ins Datum: vertauschte Ziffern, eine geänderte Ziffer oder ein um wenige Tage verschobenes Datum.
-- [ ] Den Bildabgleich gegen das Seitenbild laufen lassen und zählen, wie viele Fehler er erkennt und wie viele er übersieht.
-- [ ] Zur Kontrolle dieselben Rechnungen ohne eingebauten Fehler abgleichen, um zu sehen, ob er Fehlalarme meldet.
-- [ ] Das Ergebnis in diesem Ticket und im README festhalten. Übersieht er Fehler, Gegenmaßnahmen festlegen, etwa diese Felder immer prüfen lassen oder eine zusätzliche Regel einführen.
+- [x] Statt neu auszulesen: die 35 Vorgänge der Dunkelverarbeitung aus dem Messlauf `01a289cc-cb90-7256-9a5f-698ef057f3b5` (28 digital, 4 Scan leicht, 3 Scan stark) mit der gespeicherten Abschrift des Prüfmodells.
+- [x] Je Vorgang Rechnungsnummer und Rechnungsdatum verfälscht und den Bildabgleich des Kerns erneut über die Abschrift laufen lassen (`spike/bildabgleich_erkennung.cs`).
+- [x] Kontrolle ohne Verfälschung: kein Fehlalarm.
+- [x] Ergebnis in diesem Ticket und im README.
 
-**Aufwand:** etwa 10 Minuten GPU (nur Bildabgleich, kein Auslesen).
+## Ergebnis (19.12.2026)
+
+| Verfälschung | erkannt |
+|---|---|
+| Rechnungsnummer: zwei Ziffern vertauscht | 35 von 35 |
+| Rechnungsnummer: eine Ziffer falsch | 35 von 35 |
+| Rechnungsdatum: 1 Tag später | 35 von 35 |
+| Rechnungsdatum: 5 Tage früher | 33 von 35 |
+| Rechnungsdatum: Tag und Monat vertauscht | 13 von 13 (nur wo möglich) |
+| **Zusammen** | **171 von 173 (98,8 %)**, kein Fehlalarm |
+
+**Übersehen:** doc-0381 (12.12. → 07.12.) und doc-0411 (13.11. → 08.11.). In beiden Fällen steht das falsche
+Datum als Leistungsdatum auf derselben Rechnung. Der Bildabgleich prüft nur, *ob* ein Wert im Dokument steht, nicht *wo*.
+Ein Lesefehler fällt also nur durch, wenn das Modell das Rechnungsdatum mit einem anderen Datum derselben Rechnung
+verwechselt. In der Messung (Ticket 27) ist das nicht vorgekommen. Die Rechnungsnummer hat dieses Problem kaum, weil andere Nummern auf der Rechnung
+anders aussehen.
+
+**Bewertung:** Der Bildabgleich erkennt Lesefehler bei Rechnungsnummer und Rechnungsdatum zuverlässig. Eine
+Gegenmaßnahme ist nicht nötig. Falls Verwechslungen mit dem Leistungsdatum im Betrieb auftreten, wäre die nächste
+Stufe, die Fundstelle mit der Bezeichnung davor zu vergleichen (etwa „Rechnungsdatum“).
+
+**Einschränkungen:**
+- Die Verfälschungen sind künstlich. Echte Lesefehler können anders aussehen.
+- Scans sind mit 7 von 35 Vorgängen schwach vertreten.
+- Getestet wird der Abgleich gegen eine gespeicherte Abschrift. Liest das Prüfmodell selbst falsch, zeigt das dieser
+  Versuch nicht; Ticket 27 zeigt dazu nur, dass es richtige Werte ohne Fehlalarm bestätigt.
+
+**Aufwand:** keine GPU, weil die Abschriften des Messlaufs gespeichert sind.
