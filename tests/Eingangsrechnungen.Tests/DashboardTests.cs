@@ -26,6 +26,14 @@ public sealed class DashboardTests(SqlServer sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Ohne_Evaluationslauf_zeigt_das_Dashboard_einen_Hinweis_statt_abzustuerzen()
+    {
+        var seite = System.Net.WebUtility.HtmlDecode(await _system.Kern.GetStringAsync("/dashboard"));
+
+        Assert.Contains("Noch kein Evaluationslauf", seite);
+    }
+
+    [Fact]
     public async Task Kosten_nachher_aus_Prueffallanteil_Pruefminuten_GPU_Sekunden_und_Tokens()
     {
         _system.Extraktion.Rechnungsnummer = Aufbau.Text;

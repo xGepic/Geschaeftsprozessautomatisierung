@@ -203,7 +203,7 @@
         // Standard: der jüngste abgeschlossene Lauf.
         _lauf = geladen.FirstOrDefault(g => g.Lauf.Id == LaufId) is { Lauf: not null } gewaehlt ? gewaehlt
             : geladen.FirstOrDefault(g => g.Kennzahlen.Abgeschlossen) is { Lauf: not null } abgeschlossen ? abgeschlossen
-            : geladen.FirstOrDefault();
+            : geladen.Count > 0 ? geladen[0] : null;  // FirstOrDefault() gäbe ein leeres Tupel statt null
         if (_lauf is { } lauf)
             _nachher = VorherNachher.Berechnen(lauf.Kennzahlen, await Vorgaenge.BearbeitungszeitenAsync(CancellationToken.None));
 
