@@ -19,6 +19,8 @@ public static class Vorfuehrung
         Directory.EnumerateFiles(Path.Combine(AppContext.BaseDirectory, "Vorfuehrung"), "*.pdf")
             .ToDictionary(pdf => Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(pdf)))));
 
+    public static string[] Hashes => [.. Dateien.Value.Keys];
+
     public static bool Ist(Vorgang vorgang) => vorgang.LaufId is null && Dateien.Value.ContainsKey(vorgang.Hash);
 
     /// <exception cref="InvalidOperationException">Der Vorgang ist ein Vorführfall.</exception>

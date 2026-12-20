@@ -1,10 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace Eingangsrechnungen.Tests;
 
-/// <summary>Die Vorführfälle liegen nach dem Start als offene Prüffälle vor und lassen sich weder freigeben noch ablehnen.</summary>
+/// <summary>Die Vorführfälle liegen nach dem Start als offene Prüffälle auf eigener Seite vor und lassen sich weder freigeben noch ablehnen.</summary>
 [Collection(nameof(SqlServer))]
 public sealed class VorfuehrungTests(SqlServer sql) : IAsyncLifetime
 {
@@ -16,12 +17,13 @@ public sealed class VorfuehrungTests(SqlServer sql) : IAsyncLifetime
     [Fact]
     public async Task Vorfuehrfaelle_bleiben_offen()
     {
-        var vorgaenge = (await _system.Kern.GetFromJsonAsync<JsonArray>("/api/vorgaenge"))!;
-        Assert.Equal(["vorfuehrung-fehlerfrei.pdf", "vorfuehrung-summenfehler.pdf"], vorgaenge.Select(v => (string)v!["dateiname"]!).Order());
-        Assert.All(vorgaenge, v => Assert.Equal("Prüffall", (string)v!["zustand"]!));
-        var fehler = vorgaenge.Single(v => (string)v!["dateiname"]! == "vorfuehrung-summenfehler.pdf")!;
-        Assert.Equal("summe", (string)fehler["pruefgruende"]![0]!["kennung"]!);
-        var id = (string)fehler["id"]!;
+        Assert.Empty((await _system.Kern.GetFromJsonAsync<JsonArray>("/api/vorgaenge"))!);  // eigene Seite, nicht unter Vorgänge
+        var seite = await _system.Kern.GetStringAsync("/vorfuehrung");
+        Assert.Contains("vorfuehrung-fehlerfrei.pdf", seite);
+        Assert.Contains("Netto plus Steuer ergibt 405,62", seite);
+        var ids = Regex.Matches(seite, "/pruefung/([0-9a-f-]{36})").Select(m => m.Groups[1].Value).ToList();
+        Assert.Equal(2, ids.Count);
+        var id = ids[1];  // nach Dateiname sortiert: summenfehler an zweiter Stelle
 
         Assert.Equal(HttpStatusCode.Conflict, (await _system.Kern.PostAsync($"/api/vorgaenge/{id}/freigabe", null)).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await _system.Kern.PostAsJsonAsync($"/api/vorgaenge/{id}/ablehnung", new { begruendung = "Test" })).StatusCode);

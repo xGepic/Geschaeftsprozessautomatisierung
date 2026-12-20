@@ -35,7 +35,7 @@ else
             <p class="unterzeile">
                 Eingang @_vorgang.EingegangenAm.ToLocalTime().ToString("dd.MM.yyyy, HH:mm") · @Rechnungsfelder.Text(_rechnung["dokumenttyp"])
                 · @(_vorgang.IstFastPath ? "E-Rechnung, ohne Modell aus dem XML gelesen" : "vom Modell ausgelesen")
-                · <a href="/vorgaenge/@Id">Audit-Trail</a> · <a href="/pruefung">Alle Prüffälle</a>
+                · <a href="/vorgaenge/@Id">Audit-Trail</a> · @if (Vorfuehrung.Ist(_vorgang)) { <a href="/vorfuehrung">Zur Vorführung</a> } else { <a href="/pruefung">Alle Prüffälle</a> }
             </p>
             </div>
             <div class="rueckenschild" aria-label="Beleg">

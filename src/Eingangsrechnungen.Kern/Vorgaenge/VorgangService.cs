@@ -39,7 +39,14 @@ public sealed class VorgangService(KernDb db, IBackgroundJobClient jobs, Origina
 
     /// <summary>Offene Prüffälle des Betriebs, die ältesten zuerst; die eines Evaluationslaufs stehen bei ihrem Lauf.</summary>
     public Task<List<Vorgang>> PrueffaelleAsync(CancellationToken ct) =>
-        db.Vorgaenge.AsNoTracking().Where(v => v.Zustand == Zustand.Prüffall && v.LaufId == null).OrderBy(v => v.EingegangenAm).ToListAsync(ct);
+        Betrieb().Where(v => v.Zustand == Zustand.Prüffall).OrderBy(v => v.EingegangenAm).ToListAsync(ct);
+
+    public Task<List<Vorgang>> VorfuehrfaelleAsync(CancellationToken ct) =>
+        db.Vorgaenge.AsNoTracking().Where(v => v.LaufId == null && Vorfuehrung.Hashes.Contains(v.Hash)).OrderBy(v => v.Dateiname).ToListAsync(ct);
+
+    // Echte Vorgänge: ohne Evaluationsläufe und ohne die Vorführfälle, die eine eigene Seite haben.
+    private IQueryable<Vorgang> Betrieb() =>
+        db.Vorgaenge.AsNoTracking().Where(v => v.LaufId == null && !Vorfuehrung.Hashes.Contains(v.Hash));
 
     /// <summary>Gibt einen Prüffall frei und plant die Buchung ein. Null, wenn es den Vorgang nicht gibt.</summary>
     /// <exception cref="InvalidOperationException">Kein Prüffall, oder Mahnung bzw. Sonstiges.</exception>
@@ -121,7 +128,7 @@ public sealed class VorgangService(KernDb db, IBackgroundJobClient jobs, Origina
             .Select(d => (double?)JsonNode.Parse(d)!["bearbeitungszeit_s"]).OfType<double>()];
 
     public Task<List<Vorgang>> ListeAsync(CancellationToken ct) =>
-        db.Vorgaenge.AsNoTracking().Where(v => v.LaufId == null).OrderByDescending(v => v.EingegangenAm).ToListAsync(ct);
+        Betrieb().OrderByDescending(v => v.EingegangenAm).ToListAsync(ct);
 
     public async Task<(byte[] Inhalt, string Inhaltstyp)?> OriginalAsync(Guid id, CancellationToken ct) =>
         await db.Vorgaenge.AsNoTracking().SingleOrDefaultAsync(v => v.Id == id, ct) is { } v

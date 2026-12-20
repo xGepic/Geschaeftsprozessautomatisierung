@@ -1,0 +1,52 @@
+@page "/vorfuehrung"
+@using Eingangsrechnungen.Kern.Vorgaenge
+@inject VorgangService Vorgaenge
+
+<PageTitle>Vorführung</PageTitle>
+
+<div class="seitenkopf">
+    <h1>Vorführung</h1>
+    <span class="anzahl">@_faelle.Count</span>
+</div>
+<p class="hinweistext">Zwei feste Rechnungen zum Herzeigen: eine, bei der alles richtig ausgelesen ist, und eine mit eingebautem Fehler.
+    Ein Klick auf ein Feld zeigt im Original, wo es steht. Freigeben und Ablehnen sind gesperrt, die Fälle bleiben offen und erscheinen nicht unter Prüffälle oder Vorgänge.</p>
+
+@if (_faelle.Count == 0)
+{
+    <p class="leer">Keine Vorführfälle angelegt. Der Kern legt sie beim Start an, außer mit <code>Vorfuehrung__Anlegen=false</code>.</p>
+}
+else
+{
+    <table class="fallliste">
+        <thead>
+            <tr><th scope="col">Datei</th><th scope="col">Was zu sehen ist</th><th scope="col"><span class="visuell-versteckt">Aktion</span></th></tr>
+        </thead>
+        <tbody>
+            @foreach (var v in _faelle)
+            {
+                <tr>
+                    <td class="datei">@v.Dateiname</td>
+                    <td>
+                        <ul class="gruende">
+                            @if (v.Gruende().Count == 0)
+                            {
+                                <li><Zeichen Art="ok" /> <span>Alle Felder richtig ausgelesen, keine Prüfregel schlägt an.</span></li>
+                            }
+                            @foreach (var g in v.Gruende())
+                            {
+                                <li><Zeichen Art="@Zeichenart(g)" /> <span>@g.Meldung</span></li>
+                            }
+                        </ul>
+                    </td>
+                    <td class="aktion"><a class="pruefen" href="/pruefung/@v.Id">Ansehen<span class="visuell-versteckt"> @v.Dateiname</span></a></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<Vorgang> _faelle = [];
+
+    protected override async Task OnInitializedAsync() => _faelle = await Vorgaenge.VorfuehrfaelleAsync(CancellationToken.None);
+}
