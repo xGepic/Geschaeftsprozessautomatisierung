@@ -34,5 +34,6 @@ CC-BY-Quellen werden derzeit nicht genutzt.
 | [tessdata_best](https://github.com/tesseract-ocr/tessdata_best) `deu` | Apache-2.0 | Tesseract-Sprachmodell, lokal installiert |
 | [xUnit.net](https://github.com/xunit/xunit) | Apache-2.0 | .NET-Tests |
 | [PdfPig](https://github.com/UglyToad/PdfPig) | Apache-2.0 | Kern: eingebettete Rechnungs-XML in ZUGFeRD/Factur-X-PDFs finden |
+| [Barlow](https://github.com/jpt/barlow) (Schrift, Gewichte 500 und 600) | SIL Open Font License 1.1 | Kern-Oberfläche: Überschriften und Beschriftungen, in `wwwroot/fonts` |
 
-Die Lizenztexte liegen den Paketen bei; Apache-2.0: <https://www.apache.org/licenses/LICENSE-2.0>.
+Die Lizenztexte liegen den Paketen bei; Apache-2.0: <https://www.apache.org/licenses/LICENSE-2.0>; OFL-1.1: <https://openfontlicense.org>.

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Eingangsrechnungen.Kern.Evaluation;
+using Eingangsrechnungen.Kern.Pruefung;
 
 namespace Eingangsrechnungen.Kern.Components;
 
@@ -15,4 +16,8 @@ public static class Anzeige
 
     /// <summary>Von–Bis einer Spanne, ohne Einheit.</summary>
     public static string Bereich(Spanne s) => $"{Zahl(s.Von!.Value)}–{Zahl(s.Bis!.Value)}";
+
+    /// <summary>Zustandszeichen eines Prüfgrunds: gelb, wenn nur im Bild nicht bestätigt; Betrugsverdacht eigens.</summary>
+    public static string Zeichenart(Verstoss v) =>
+        v.Betrugsverdacht ? "betrug" : v.Kennung == Regeln.NichtImBildBestaetigt.Kennung ? "unsicher" : "verstoss";
 }

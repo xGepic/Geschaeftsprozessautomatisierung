@@ -176,7 +176,7 @@ public sealed class BildabgleichTests(SqlServer sql) : IAsyncLifetime
         _system.Extraktion.Aendern = r => { if ((string)r["kopfdaten"]!["rechnungsnummer"]! == "RE-5") r["kopfdaten"]!["bruttobetrag"] = 191.0; };
         // Gedruckt ist bei RE-2 eigentlich RE-20, bei RE-4 schreibt das Prüfmodell RE-44 ab.
         _system.Extraktion.Abschrift = d => ExtraktionsAttrappe.Gedruckt(ExtraktionsAttrappe.Rechnung(Aufbau.Text(d) switch { "RE-2" => "RE-20", "RE-4" => "RE-44", var nr => nr }));
-        JsonObject Wahrheit(string id, string nummer, string form)
+        static JsonObject Wahrheit(string id, string nummer, string form)
         {
             var w = Aufbau.GroundTruth(id, nummer);
             w["form"] = form;

@@ -1,6 +1,18 @@
 ﻿@inherits LayoutComponentBase
 
-@Body
+<header class="kopfleiste">
+    <a class="markenname" href="/">Eingangsrechnungen</a>
+    <nav aria-label="Hauptnavigation">
+        <NavLink href="/" Match="NavLinkMatch.All">Vorgänge</NavLink>
+        <NavLink href="/pruefung">Prüffälle</NavLink>
+        <NavLink href="/laeufe">Evaluationsläufe</NavLink>
+        <NavLink href="/dashboard">Dashboard</NavLink>
+    </nav>
+</header>
+
+<main class="inhalt">
+    @Body
+</main>
 
 <div id="blazor-error-ui" data-nosnippet>
     Ein unerwarteter Fehler ist aufgetreten.

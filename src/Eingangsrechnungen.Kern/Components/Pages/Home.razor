@@ -7,7 +7,6 @@
 <PageTitle>Eingangsrechnungen</PageTitle>
 
 <h1>Eingangsrechnungen</h1>
-<nav><a href="/pruefung">Offene Prüffälle</a> · <a href="/laeufe">Evaluationsläufe</a> · <a href="/dashboard">Dashboard</a></nav>
 
 <section aria-labelledby="upload-titel">
     <h2 id="upload-titel">Hochladen</h2>
@@ -32,10 +31,10 @@
                 @foreach (var v in _vorgaenge)
                 {
                     <tr>
-                        <td>@v.EingegangenAm.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")</td>
+                        <td class="eingang">@v.EingegangenAm.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")</td>
                         <td>@v.Dateiname <a href="/vorgaenge/@v.Id">Audit-Trail<span class="visuell-versteckt"> zu @v.Dateiname</span></a></td>
                         <td class="zustand zustand-@v.Zustand.ToString().ToLowerInvariant()">@v.Zustand</td>
-                        <td>@v.Buchungsnummer</td>
+                        <td class="buchung">@v.Buchungsnummer</td>
                         <td>
                             @if (v.Betrugsverdacht)
                             {

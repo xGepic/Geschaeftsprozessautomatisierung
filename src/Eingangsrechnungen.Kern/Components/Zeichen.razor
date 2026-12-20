@@ -1,0 +1,26 @@
+@* Zustandszeichen, damit ein Zustand nicht nur über die Farbe ankommt: unsicher (gelb), verstoss (rot), ok (grün). *@
+<svg class="zeichen zeichen-@Art" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+    @switch (Art)
+    {
+        case "unsicher":
+            <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5" />
+            <path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor" />
+            break;
+        case "verstoss":
+            <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5" />
+            <path d="M5.5 5.5l5 5M10.5 5.5l-5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+            break;
+        case "ok":
+            <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5" />
+            <path d="M5 8.25l2 2 4-4.25" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+            break;
+        case "betrug":
+            <path d="M8 1.5l5.5 2.25v4c0 3.2-2.3 5.6-5.5 6.75C4.8 13.35 2.5 10.95 2.5 7.75v-4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+            <path d="M8 5v3.5M8 10.75v.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+            break;
+    }
+</svg>
+
+@code {
+    [Parameter, EditorRequired] public string Art { get; set; } = "";
+}

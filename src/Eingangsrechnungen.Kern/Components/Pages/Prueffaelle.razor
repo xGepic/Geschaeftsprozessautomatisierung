@@ -5,42 +5,44 @@
 
 <PageTitle>Prüffälle</PageTitle>
 
-<nav><a href="/">Alle Vorgänge</a></nav>
-<h1>Offene Prüffälle</h1>
+<div class="seitenkopf">
+    <h1>Offene Prüffälle</h1>
+    <span class="anzahl">@_pruefaelle.Count</span>
+</div>
 
 @if (_meldung is not null)
 {
-    <p role="status">@_meldung</p>
+    <p role="status" class="statusmeldung"><Zeichen Art="ok" /> @_meldung</p>
 }
 @if (_pruefaelle.Count == 0)
 {
-    <p>Keine offenen Prüffälle.</p>
+    <p class="leer">Keine offenen Prüffälle. Neue Rechnungen erscheinen hier, sobald eine Prüfregel oder der Bildabgleich anschlägt.</p>
 }
 else
 {
-    <table>
+    <table class="fallliste">
         <thead>
-            <tr><th scope="col">Eingang</th><th scope="col">Datei</th><th scope="col">Grund</th><th scope="col"><span class="visuell-versteckt">Aktion</span></th></tr>
+            <tr><th scope="col">Eingang</th><th scope="col">Datei</th><th scope="col">Prüfgründe</th><th scope="col"><span class="visuell-versteckt">Aktion</span></th></tr>
         </thead>
         <tbody>
             @foreach (var v in _pruefaelle)
             {
                 <tr>
-                    <td>@v.EingegangenAm.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
-                    <td>@v.Dateiname</td>
+                    <td class="eingang">@v.EingegangenAm.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                    <td class="datei">@v.Dateiname</td>
                     <td>
-                        @if (v.Betrugsverdacht)
-                        {
-                            <strong class="betrugsverdacht">Betrugsverdacht</strong>
-                        }
                         <ul class="gruende">
+                            @if (v.Betrugsverdacht)
+                            {
+                                <li><strong class="betrugsverdacht"><Zeichen Art="betrug" /> Betrugsverdacht</strong></li>
+                            }
                             @foreach (var g in v.Gruende())
                             {
-                                <li>@g.Meldung</li>
+                                <li><Zeichen Art="@Zeichenart(g)" /> <span>@g.Meldung</span></li>
                             }
                         </ul>
                     </td>
-                    <td><a href="/pruefung/@v.Id">Prüfen</a></td>
+                    <td class="aktion"><a class="pruefen" href="/pruefung/@v.Id">Prüfen<span class="visuell-versteckt"> @v.Dateiname</span></a></td>
                 </tr>
             }
         </tbody>

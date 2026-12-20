@@ -13,45 +13,66 @@
 
 <PageTitle>Prüffall</PageTitle>
 
-<nav><a href="/pruefung">Zurück zu den Prüffällen</a> · <a href="/vorgaenge/@Id">Audit-Trail</a></nav>
-
-@if (_vorgang is null || _rechnung is null)
+@if (!_geladen)
 {
-    <p>Vorgang nicht gefunden.</p>
+    <p class="leer" role="status">Prüffall wird geladen …</p>
+}
+else if (_vorgang is null || _rechnung is null)
+{
+    <p class="leer">Vorgang nicht gefunden. <a href="/pruefung">Zu den offenen Prüffällen</a></p>
 }
 else
 {
-    <h1>Prüffall: @_vorgang.Dateiname</h1>
-    @if (_vorgang.Betrugsverdacht)
-    {
-        <div class="warnbanner" role="alert">
-            <strong>Betrugsverdacht.</strong>
-            @string.Join(" ", _gruende.Where(g => g.Betrugsverdacht).Select(g => g.Meldung))
-            Nicht freigeben, bevor die Angaben auf einem bekannten Weg beim Lieferanten bestätigt sind.
+
+    <div class="fallkopf">
+        <div class="falltitel">
+            <div>
+            <h1>@_vorgang.Dateiname</h1>
+            <p class="unterzeile">
+                Eingang @_vorgang.EingegangenAm.ToLocalTime().ToString("dd.MM.yyyy, HH:mm") · @Rechnungsfelder.Text(_rechnung["dokumenttyp"])
+                · @(_vorgang.IstFastPath ? "E-Rechnung, ohne Modell aus dem XML gelesen" : "vom Modell ausgelesen")
+                · <a href="/vorgaenge/@Id">Audit-Trail</a> · <a href="/pruefung">Alle Prüffälle</a>
+            </p>
+            </div>
+            <div class="rueckenschild" aria-label="Beleg">
+                <span class="lieferant">@(Rechnungsfelder.Text(Rechnungsfelder.Wert(_rechnung, "/kopfdaten/lieferant/name")) is { Length: > 0 } l ? l : "Lieferant unbekannt")</span>
+                @if (Rechnungsfelder.Text(Rechnungsfelder.Wert(_rechnung, "/kopfdaten/rechnungsnummer")) is { Length: > 0 } nr)
+                {
+                    <span class="nebenbei">Nr. @nr</span>
+                }
+                <span class="betrag">@Betrag()</span>
+            </div>
         </div>
-    }
-    <ul class="gruende">
-        @foreach (var g in _gruende)
+        @if (_vorgang.Betrugsverdacht)
         {
-            <li>@g.Meldung</li>
+            <div class="warnbanner" role="alert">
+                <Zeichen Art="betrug" />
+                <div>
+                    <strong>Betrugsverdacht.</strong>
+                    @string.Join(" ", _gruende.Where(g => g.Betrugsverdacht).Select(g => g.Meldung))
+                    Nicht freigeben, bevor die Angaben auf einem bekannten Weg beim Lieferanten bestätigt sind.
+                </div>
+            </div>
         }
-    </ul>
-    <p class="legende">
-        @if (_vorgang.IstFastPath)
+        <ul class="gruende" aria-label="Prüfgründe">
+            @foreach (var g in _gruende.Where(g => !g.Betrugsverdacht))
+            {
+                <li class="grund-@Zeichenart(g)"><Zeichen Art="@Zeichenart(g)" /> <span>@g.Meldung</span></li>
+            }
+        </ul>
+        @if (_seitenbilder is not null)
         {
-            <text>E-Rechnung, ohne Modell aus dem XML gelesen.</text>
+            <p class="hinweistext">Ein Feld anklicken: Seine Fundstelle wird im Beleg umrahmt.</p>
         }
-        @if (_unsicher.Count > 0)
-        {
-            <span class="unsicher">Gelb</span><text>: im Bild nicht bestätigt, mit dem Original vergleichen.</text>
-        }
-        <span class="verstoss">Rot</span>: verletzt eine Prüfregel.
-        @if (_seitenbilder is not null) { <text>Ein fokussiertes Feld ist im Original umrahmt, sofern seine Fundstelle bekannt ist.</text> }
-    </p>
+    </div>
 
     <div class="pruefung">
         <section class="original" aria-label="Original">
-            @if (_seitenbilder is { Count: > 0 })
+            @if (_bilderLaden)
+            {
+                <p class="leer" role="status">Beleg wird geladen …</p>
+            }
+            else if (_seitenbilder is { Count: > 0 })
             {
                 @for (var i = 0; i < _seitenbilder.Count; i++)
                 {
@@ -90,16 +111,30 @@ else
                 <label for="feld-dokumenttyp">Dokumenttyp</label>
                 <input id="feld-dokumenttyp" readonly value="@Rechnungsfelder.Text(_rechnung["dokumenttyp"])" />
             </div>
+            <h2 id="kopfdaten">Kopfdaten</h2>
             <fieldset disabled="@(!Bearbeitbar)">
-                <legend>Kopfdaten</legend>
+                <legend class="visuell-versteckt">Kopfdaten</legend>
                 @foreach (var (zeiger, name) in Rechnungsfelder.Kopfdaten)
                 {
                     @Feld(zeiger, name)
                 }
             </fieldset>
+            <h2 id="steuern">Steuern</h2>
             @Tabelle("Steuern", "/kopfdaten/steuern", Rechnungsfelder.Steuerzeile, erweiterbar: false)
+            <h2 id="positionen">Positionen</h2>
             @Tabelle("Positionen", "/positionen", Rechnungsfelder.Position, erweiterbar: true)
         </section>
+
+        <nav class="register" aria-label="Abschnitte">
+            @foreach (var (anker, titel, art, anzahl) in Reiter())
+            {
+                <a class="reiter-@art" href="/pruefung/@Id#@anker">
+                    @if (art is "unsicher" or "verstoss") { <Zeichen Art="@art" /> }
+                    @titel@(anzahl > 0 ? $" {anzahl}" : "")
+                </a>
+            }
+            <a class="reiter-verlauf" href="/vorgaenge/@Id">Audit-Trail</a>
+        </nav>
     </div>
 
     @if (Offen)
@@ -115,38 +150,46 @@ else
                             <li>@v.Meldung</li>
                         }
                     </ul>
-                    <button type="button" @onclick="KorrigierenUndFreigebenAsync" disabled="@_arbeitet">Trotzdem freigeben</button>
-                    <button type="button" @onclick="() => _restverstoesse = null">Weiter bearbeiten</button>
+                    <div class="knoepfe">
+                        <button type="button" class="primaer" @onclick="KorrigierenUndFreigebenAsync" disabled="@_arbeitet">Trotzdem freigeben</button>
+                        <button type="button" @onclick="() => _restverstoesse = null">Weiter bearbeiten</button>
+                    </div>
                 </div>
             }
             else if (_vorgang.Buchbar)
             {
-                <button type="button" @onclick="FreigebenAsync" disabled="@(_arbeitet || _eingabefehler.Count > 0)"
+                <button type="button" class="primaer" @onclick="FreigebenAsync" disabled="@(_arbeitet || _eingabefehler.Count > 0)"
                         aria-describedby="@(_eingabefehler.Count > 0 ? "eingabe-hinweis" : null)">
                     @(Geaendert ? "Korrigieren und freigeben" : "Freigeben")
                 </button>
                 @if (_eingabefehler.Count > 0)
                 {
-                    <span id="eingabe-hinweis">Erst die rot markierten Eingaben berichtigen.</span>
+                    <span id="eingabe-hinweis" class="meldung">Erst die rot markierten Eingaben berichtigen.</span>
                 }
             }
             else
             {
-                <p>Ein Dokument vom Typ @Rechnungsfelder.Text(_rechnung["dokumenttyp"]) wird nie gebucht. Ablehnen bzw. als erledigt ablegen.</p>
+                <p class="hinweistext">Ein Dokument vom Typ @Rechnungsfelder.Text(_rechnung["dokumenttyp"]) wird nie gebucht. Ablehnen bzw. als erledigt ablegen.</p>
             }
-            <label for="begruendung">Begründung der Ablehnung</label>
-            <textarea id="begruendung" @bind="_begruendung" @bind:event="oninput" rows="2" aria-describedby="begruendung-hinweis"></textarea>
-            <button type="button" @onclick="AblehnenAsync" disabled="@(_arbeitet || string.IsNullOrWhiteSpace(_begruendung))">Ablehnen</button>
-            <span id="begruendung-hinweis">Ablehnen geht erst mit Begründung.</span>
+            <div class="ablehnung">
+                <label for="begruendung" class="visuell-versteckt">Begründung der Ablehnung</label>
+                <textarea id="begruendung" @bind="_begruendung" @bind:event="oninput" rows="1" placeholder="Begründung der Ablehnung" aria-describedby="begruendung-hinweis"></textarea>
+                <button type="button" class="ablehnen" @onclick="AblehnenAsync" disabled="@(_arbeitet || string.IsNullOrWhiteSpace(_begruendung))">Ablehnen</button>
+            </div>
+            <span id="begruendung-hinweis" class="visuell-versteckt">Ablehnen geht erst mit Begründung.</span>
+            @if (_fehler is not null)
+            {
+                <p role="alert" class="meldung">@_fehler</p>
+            }
         </section>
     }
     else
     {
-        <p>Dieser Vorgang ist kein offener Prüffall mehr (Zustand @_vorgang.Zustand).</p>
-    }
-    @if (_fehler is not null)
-    {
-        <p role="alert" class="meldung">@_fehler</p>
+        <p class="leer">Dieser Vorgang ist kein offener Prüffall mehr (Zustand @_vorgang.Zustand). <a href="/pruefung">Zu den offenen Prüffällen</a></p>
+        @if (_fehler is not null)
+        {
+            <p role="alert" class="meldung">@_fehler</p>
+        }
     }
 }
 
@@ -159,7 +202,7 @@ else
     private JsonObject? _ausgelesen;  // die geltende Rechnung beim Öffnen; Vergleichsbasis für „geändert“ und „unsicher“
     private JsonObject? _rechnung;    // die Rechnung in Bearbeitung
     private JsonObject _fundstellen = [];
-    private const string NichtBestaetigt = "Im Bild nicht bestätigt: Der Wert steht nicht im Text, den das Prüfmodell vom Original abgeschrieben hat. Mit dem Original vergleichen.";
+    private const string NichtBestaetigt = "Im Bild nicht bestätigt, mit dem Beleg vergleichen.";
     private HashSet<string> _unsicher = [];  // JSON-Pointer der Felder, die der Sachbearbeiter mit dem Original vergleichen soll
     private List<string>? _seitenbilder;
     private string? _fokus;
@@ -169,6 +212,8 @@ else
     private string? _begruendung;
     private string? _fehler;
     private bool _arbeitet;
+    private bool _bilderLaden;
+    private bool _geladen;  // bis dahin „lädt“, nicht „nicht gefunden“: Seitenbilder brauchen einige Sekunden
 
     private bool Offen => _vorgang?.Zustand == Zustand.Prüffall;
     // Mahnung und Sonstiges werden nie gebucht, eine Korrektur hätte keinen Weg ins Zielsystem.
@@ -181,13 +226,21 @@ else
     {
         await using var scope = Scopes.CreateAsyncScope();
         _vorgang = await scope.ServiceProvider.GetRequiredService<VorgangService>().LadenAsync(Id, CancellationToken.None);
-        if (_vorgang?.Extraktion is null) return;
+        if (_vorgang?.Extraktion is null) { _geladen = true; return; }
         _ausgelesen = _vorgang.Rechnung();
         _rechnung = _ausgelesen.DeepClone().AsObject();
         _gruende = _vorgang.Gruende();
         _unsicher = [.. _gruende.Where(g => g.Kennung == Regeln.NichtImBildBestaetigt.Kennung).SelectMany(g => g.Felder)];
         _fundstellen = _vorgang.Fundstellen();
-        if (_fundstellen.Count > 0 && Offen) _seitenbilder = await SeitenbilderAsync(scope.ServiceProvider);
+        _geladen = true;
+        if (_fundstellen.Count > 0 && Offen)
+        {
+            // Felder sofort zeigen, die Seitenbilder (einige Sekunden) kommen nach.
+            _bilderLaden = true;
+            StateHasChanged();
+            _seitenbilder = await SeitenbilderAsync(scope.ServiceProvider);
+            _bilderLaden = false;
+        }
     }
 
     // shortcut: Vorrendern und interaktive Instanz holen die Seitenbilder je einmal; bei großen PDFs per PersistentState oder eigenem Endpunkt mit Cache.
@@ -246,7 +299,7 @@ else
         var id = "feld" + zeiger.Replace('/', '-');
         var unsicher = Unsicher(zeiger);
         <div class="feld @CssKlassen(zeiger, verstoesse.Count > 0)">
-            <label for="@id">@name</label>
+            <label for="@id">@if (unsicher) { <Zeichen Art="unsicher" /> } else if (meldungen.Count > 0) { <Zeichen Art="verstoss" /> }@name</label>
             <input id="@id" value="@Rechnungsfelder.Anzeige(Rechnungsfelder.Wert(_rechnung, zeiger))"
                    @onchange="e => Eingeben(zeiger, e.Value)" @onfocusin="() => _fokus = zeiger"
                    aria-invalid="@(meldungen.Count > 0 ? "true" : null)" aria-describedby="@Beschreibung(id, meldungen.Count > 0, unsicher)" />
@@ -295,7 +348,7 @@ else
         var verstoesse = Verstoesse(zeiger);
         var id = "tabelle" + zeiger.Replace('/', '-');
         <table class="@(verstoesse.Count > 0 ? "verstoss" : "")" aria-describedby="@(verstoesse.Count > 0 ? id + "-meldung" : null)">
-            <caption>@titel</caption>
+            <caption class="visuell-versteckt">@titel</caption>
             <thead>
                 <tr>
                     @foreach (var s in spalten) { <th scope="col">@s.Name</th> }
@@ -329,21 +382,41 @@ else
                         }
                         @if (erweiterbar)
                         {
-                            <td><button type="button" disabled="@(!Bearbeitbar)" @onclick="() => Entfernen(zeiger, zeile)">Entfernen<span class="visuell-versteckt"> Zeile @(zeile + 1)</span></button></td>
+                            <td><button type="button" class="leise" disabled="@(!Bearbeitbar)" @onclick="() => Entfernen(zeiger, zeile)">Entfernen<span class="visuell-versteckt"> Zeile @(zeile + 1)</span></button></td>
                         }
                     </tr>
                 }
             </tbody>
         </table>
-        @if (erweiterbar)
-        {
-            <button type="button" disabled="@(!Bearbeitbar)" @onclick="() => Hinzufuegen(zeiger)">Position hinzufügen</button>
-        }
         @if (verstoesse.Count > 0)
         {
-            <p id="@(id)-meldung" class="meldung">@string.Join(" ", verstoesse.Select(v => v.Meldung))</p>
+            <p id="@(id)-meldung" class="meldung tabellenmeldung"><Zeichen Art="verstoss" /> <span>@string.Join(" ", verstoesse.Select(v => v.Meldung))</span></p>
+        }
+        @if (erweiterbar)
+        {
+            <div class="tabellenfuss"><button type="button" disabled="@(!Bearbeitbar)" @onclick="() => Hinzufuegen(zeiger)">Position hinzufügen</button></div>
         }
     };
+
+    /// <summary>Bruttobetrag mit Währung fürs Rückenschild.</summary>
+    private string Betrag() =>
+        Rechnungsfelder.Wert(_rechnung, "/kopfdaten/bruttobetrag") is JsonValue v && v.TryGetValue<decimal>(out var brutto)
+            ? brutto.ToString("N2", Deutsch) + " " + (Rechnungsfelder.Text(Rechnungsfelder.Wert(_rechnung, "/kopfdaten/waehrung")) is { Length: > 0 } w ? w : "EUR")
+            : "Betrag fehlt";
+
+    /// <summary>Registerreiter je Abschnitt: rot bei Regelverstoß oder Eingabefehler, gelb bei unbestätigtem Feld, sonst neutral.</summary>
+    private IEnumerable<(string Anker, string Titel, string Art, int Anzahl)> Reiter()
+    {
+        static bool Kopf(string f) => f is "/kopfdaten" or "/dokumenttyp" || (f.StartsWith("/kopfdaten/") && !f.StartsWith("/kopfdaten/steuern"));
+        static bool Steuer(string f) => f.StartsWith("/kopfdaten/steuern");
+        static bool Position(string f) => f.StartsWith("/positionen");
+        foreach (var (anker, titel, gehoert) in new (string, string, Func<string, bool>)[] { ("kopfdaten", "Kopfdaten", Kopf), ("steuern", "Steuern", Steuer), ("positionen", "Positionen", Position) })
+        {
+            var rot = _gruende.Count(g => g.Kennung != Regeln.NichtImBildBestaetigt.Kennung && g.Felder.Any(gehoert)) + _eingabefehler.Keys.Count(gehoert);
+            var gelb = _unsicher.Count(z => gehoert(z) && Unsicher(z));
+            yield return (anker, titel, rot > 0 ? "verstoss" : gelb > 0 ? "unsicher" : "neutral", rot + gelb);
+        }
+    }
 
     private void Hinzufuegen(string zeiger)
     {
