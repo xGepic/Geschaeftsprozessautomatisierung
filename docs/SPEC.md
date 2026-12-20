@@ -354,7 +354,7 @@ Siehe [ADR 0003](adr/0003-bildabgleich-statt-confidence-schwellwert.md).
 
 - Fine-Tuning eines Modells. Das wird ein eigenes Lernprojekt.
 - PII-Erkennung und -Schwärzung. Bei B2B-Rechnungen bringt sie wenig, relevant wird sie erst bei Schadensmeldungen oder Bewerbungen.
-- Weitere Dokumentarten (Schadensmeldungen, Lieferscheine, Bewerbungen). Das Schema ist nur so gebaut, dass sie sich später ergänzen lassen.
+- Weitere Dokumentarten (Schadensmeldungen, Lieferscheine, Bewerbungen). Was dafür nötig wäre, beschreibt [neue-dokumentart.md](neue-dokumentart.md).
 - 3-Way-Match mit dem Wareneingang.
 - Cloud-LLMs. Cloud-Kosten werden nur hochgerechnet.
 - Echtes ERP (Odoo, ERPNext). Der Adapter hält diese Möglichkeit offen.
