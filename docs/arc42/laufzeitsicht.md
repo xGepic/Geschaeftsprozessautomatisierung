@@ -1,6 +1,6 @@
 # Laufzeitsicht (arc42, Kapitel 6)
 
-Stand 20.12.2026. Bausteine: [arc42-bausteinsicht.md](arc42-bausteinsicht.md).
+Stand 20.12.2026. Bausteine: [bausteinsicht.md](bausteinsicht.md).
 
 ## Szenario 1: Rechnung bis zur Buchung (Dunkelverarbeitung)
 

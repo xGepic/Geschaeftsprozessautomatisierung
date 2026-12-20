@@ -1,6 +1,6 @@
 # Verteilungssicht (arc42, Kapitel 7)
 
-Stand 20.12.2026. Bausteine: [arc42-bausteinsicht.md](arc42-bausteinsicht.md).
+Stand 20.12.2026. Bausteine: [bausteinsicht.md](bausteinsicht.md).
 
 Alles läuft auf einem Windows-Rechner mit einer NVIDIA-Grafikkarte (24 GB). Gestartet wird mit
 `dotnet run --project src/Eingangsrechnungen.AppHost`; der AppHost (.NET Aspire) startet die Prozesse und den Container.
@@ -58,7 +58,7 @@ flowchart TB
 | Ollama | Auslesemodell `qwen3.6:27b` (16 GB) und Prüfmodell `deepseek-ocr` (7,4 GB) | Beide passen nicht gleichzeitig in 24 GB; Ollama lädt je Vorgang um (rund 12 s). `ModellApiUrl` im AppHost ändert die Adresse |
 | GPU | Ollama und die Docling-Modelle im Extraktionsdienst | Der Extraktionsdienst verarbeitet ein Dokument zur Zeit, Hangfire startet ein Auslesen zur Zeit (`Extraktion:Parallelitaet` = 1) |
 | Ordner `daten/` | `originale/` (Dokumente nach SHA-256), `testdaten/` (Generator), `zugferd/` (Realitätscheck) | Nicht im Repository. Evaluationsläufe lesen nur unterhalb davon |
-| Tesseract | OCR für Scans, mit `deu` aus tessdata_best | Einrichtung in [extraktion/README.md](../extraktion/README.md) |
+| Tesseract | OCR für Scans, mit `deu` aus tessdata_best | Einrichtung in [extraktion/README.md](../../extraktion/README.md) |
 
 Nicht vorgesehen: Betrieb auf einem Server, mehrere Rechner, Login. Die Tests (`dotnet test`) starten einen eigenen
 SQL-Server-Container über Testcontainers und ersetzen Extraktionsdienst und Ollama durch Attrappen.

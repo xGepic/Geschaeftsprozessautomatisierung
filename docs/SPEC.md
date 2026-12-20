@@ -421,7 +421,7 @@ Vorbehalte:
   - XFUND: CC BY-NC-SA
   - SROIE: Lizenz unklar
   - FeRD-Musterpakete: Nutzungsbedingungen unklar, nicht ins Repo legen
-- Die Drittanbieter-Hinweise stehen in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
+- Die Drittanbieter-Hinweise stehen in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - Einen offenen deutschsprachigen Rechnungsdatensatz mit Annotationen gibt es nicht. Deshalb gibt es den eigenen Generator.
 
 ### Verworfene Alternativen

@@ -1,7 +1,7 @@
 # Bausteinsicht (arc42, Kapitel 5)
 
-Stand 20.12.2026. Fachbegriffe: [GLOSSARY.md](GLOSSARY.md). Laufzeit: [arc42-laufzeitsicht.md](arc42-laufzeitsicht.md),
-Verteilung: [arc42-verteilungssicht.md](arc42-verteilungssicht.md).
+Stand 20.12.2026. Fachbegriffe: [GLOSSARY.md](../GLOSSARY.md). Laufzeit: [laufzeitsicht.md](laufzeitsicht.md),
+Verteilung: [verteilungssicht.md](verteilungssicht.md).
 
 ## Ebene 1: System und Umgebung
 
@@ -36,7 +36,7 @@ flowchart LR
 | Baustein | Verantwortung | Code |
 |---|---|---|
 | Kern | Vorgänge vom Eingang bis zur Buchung steuern, Prüfregeln, Bildabgleich entscheiden, Prüfoberfläche, Evaluationsläufe und Dashboard | `src/Eingangsrechnungen.Kern` |
-| Extraktionsdienst | Zustandslos: Dokument zu Text (Docling), Rechnung auslesen (Auslesemodell), Seiten abschreiben (Prüfmodell), Seitenbilder rendern. Kennt keine Regeln und entscheidet nichts ([ADR 0001](adr/0001-dotnet-kern-python-extraktionsdienst.md)) | `extraktion/` |
+| Extraktionsdienst | Zustandslos: Dokument zu Text (Docling), Rechnung auslesen (Auslesemodell), Seiten abschreiben (Prüfmodell), Seitenbilder rendern. Kennt keine Regeln und entscheidet nichts ([ADR 0001](../adr/0001-dotnet-kern-python-extraktionsdienst.md)) | `extraktion/` |
 | ERP-Mock | Stellt das Zielsystem dar: Lieferanten und Bestellungen liefern, Buchungen idempotent anlegen, Dubletten mit 409 ablehnen, auf Wunsch Ausfälle simulieren | `src/Eingangsrechnungen.ErpMock` |
 | Testdatengenerator | Synthetische Rechnungen (digital und Scan) mit Ground Truth und passende Stammdaten; lädt den ZUGFeRD-Realitätscheck | `generator/` |
 | AppHost | Startet alle Bausteine und den SQL-Server-Container (Aspire) | `src/Eingangsrechnungen.AppHost` |
@@ -73,7 +73,7 @@ flowchart TB
 |---|---|
 | Vorgaenge | Ein `Vorgang` je Dokument mit den Zuständen `Eingegangen → Ausgelesen → Gebucht / Prüffall → Freigegeben / Abgelehnt`, dazu `Fehlgeschlagen`. Jeder Wechsel schreibt ein Vorgangsereignis (Audit-Trail). `Schritte` sind die Hangfire-Jobs Auslesen und Buchen. `Originale` speichert Dokumente per SHA-256-Hash. |
 | ERechnung | XRechnung (UBL, CII), ZUGFeRD/Factur-X und ebInterface ohne Modell lesen; Formatfehler machen den Vorgang zum Prüffall. |
-| Pruefung | `Regelpruefung` fasst die auslesebedingten Regeln (Summen, Pflichtangaben, Formate, Datum) und die fachlichen Regeln (Stammdaten, Bestellung, Dublette, Mahnung) zusammen. `Bildabgleich` sucht jeden kritischen Wert im abgeschriebenen Text ([ADR 0003](adr/0003-bildabgleich-statt-confidence-schwellwert.md)). |
+| Pruefung | `Regelpruefung` fasst die auslesebedingten Regeln (Summen, Pflichtangaben, Formate, Datum) und die fachlichen Regeln (Stammdaten, Bestellung, Dublette, Mahnung) zusammen. `Bildabgleich` sucht jeden kritischen Wert im abgeschriebenen Text ([ADR 0003](../adr/0003-bildabgleich-statt-confidence-schwellwert.md)). |
 | Extraktion | Ruft `/auslesen`, `/abschreiben` und `/seitenbilder` des Extraktionsdienstes auf. |
 | Zielsystem | Adapter zum ERP: Lieferanten, Bestellungen, Buchungen. Der ERP-Mock ist die einzige Implementierung. |
 | Evaluation | Läufe über Testdaten mit Ground Truth (eigener Mandant im ERP), Kennzahlen je Feld und Dokumentform, Vorher-Nachher-Rechnung fürs Dashboard. |
