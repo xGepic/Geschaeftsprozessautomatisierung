@@ -16,7 +16,7 @@
 **Status:** erledigt (19.12.2026)
 
 - [x] Statt neu auszulesen: die 35 Vorgänge der Dunkelverarbeitung aus dem Messlauf `01a289cc-cb90-7256-9a5f-698ef057f3b5` (28 digital, 4 Scan leicht, 3 Scan stark) mit der gespeicherten Abschrift des Prüfmodells.
-- [x] Je Vorgang Rechnungsnummer und Rechnungsdatum verfälscht und den Bildabgleich des Kerns erneut über die Abschrift laufen lassen (`spike/bildabgleich_erkennung.cs`).
+- [x] Je Vorgang Rechnungsnummer und Rechnungsdatum verfälscht und den Bildabgleich des Kerns erneut über die Abschrift laufen lassen (Skript `spike/bildabgleich_erkennung.cs`, nach der Messung gelöscht; in der Historie unter Commit `b512a87`).
 - [x] Kontrolle ohne Verfälschung: kein Fehlalarm.
 - [x] Ergebnis in diesem Ticket und im README.
 
