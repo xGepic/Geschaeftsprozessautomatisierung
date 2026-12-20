@@ -31,8 +31,11 @@ namespace Eingangsrechnungen.ErpMock.Migrationen
                     Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
                     IdempotenzKey = table.Column<string>(type: "nvarchar(450)", nullable: false),
-                    Lieferant = table.Column<string>(type: "nvarchar(450)", nullable: true),
+                    Mandant = table.Column<string>(type: "nvarchar(40)", maxLength: 40, nullable: false),
+                    Lieferant = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    LieferantSchluessel = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: true),
                     Rechnungsnummer = table.Column<string>(type: "nvarchar(450)", nullable: true),
+                    Dokumenttyp = table.Column<string>(type: "nvarchar(20)", maxLength: 20, nullable: false),
                     Bruttobetrag = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: true),
                     Rechnung = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     GebuchtAm = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false)
@@ -63,11 +66,11 @@ namespace Eingangsrechnungen.ErpMock.Migrationen
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_Buchungen_Lieferant_Rechnungsnummer",
+                name: "IX_Buchungen_Mandant_LieferantSchluessel_Rechnungsnummer",
                 table: "Buchungen",
-                columns: ["Lieferant", "Rechnungsnummer"],
+                columns: ["Mandant", "LieferantSchluessel", "Rechnungsnummer"],
                 unique: true,
-                filter: "[Lieferant] IS NOT NULL AND [Rechnungsnummer] IS NOT NULL");
+                filter: "[LieferantSchluessel] IS NOT NULL AND [Rechnungsnummer] IS NOT NULL");
         }
 
         /// <inheritdoc />

@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Eingangsrechnungen.ErpMock.Migrationen
 {
     [DbContext(typeof(ErpDb))]
-    [Migration("20261217162700_Mandant")]
-    partial class Mandant
+    [Migration("20261220122807_Anfang")]
+    partial class Anfang
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)

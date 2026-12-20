@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Eingangsrechnungen.Kern.Vorgaenge.Migrationen
 {
     [DbContext(typeof(KernDb))]
-    [Migration("20261217132319_ZustandVorFehler")]
-    partial class ZustandVorFehler
+    [Migration("20261220122805_Anfang")]
+    partial class Anfang
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -24,6 +24,76 @@ namespace Eingangsrechnungen.Kern.Vorgaenge.Migrationen
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+
+            modelBuilder.Entity("Eingangsrechnungen.Kern.Evaluation.Evaluationslauf", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Bezeichnung")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Form")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTimeOffset>("GestartetAm")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("KernVersion")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Konfiguration")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Quelle")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Teil")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Laeufe", (string)null);
+                });
+
+            modelBuilder.Entity("Eingangsrechnungen.Kern.Evaluation.Laufdokument", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("DokumentId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("GroundTruth")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("LaufId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("VorgangId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LaufId");
+
+                    b.ToTable("Laufdokumente", (string)null);
+                });
 
             modelBuilder.Entity("Eingangsrechnungen.Kern.Vorgaenge.Vorgang", b =>
                 {
@@ -56,8 +126,26 @@ namespace Eingangsrechnungen.Kern.Vorgaenge.Migrationen
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("Korrektur")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTimeOffset?>("KorrigiertAm")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("LaufId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Pipeline")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
                     b.Property<string>("Pruefgruende")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
 
                     b.Property<string>("Zustand")
                         .IsRequired()
@@ -70,7 +158,7 @@ namespace Eingangsrechnungen.Kern.Vorgaenge.Migrationen
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Hash")
+                    b.HasIndex("LaufId", "Hash")
                         .IsUnique();
 
                     b.ToTable("Vorgaenge");
@@ -105,6 +193,22 @@ namespace Eingangsrechnungen.Kern.Vorgaenge.Migrationen
                     b.ToTable("Vorgangsereignis");
                 });
 
+            modelBuilder.Entity("Eingangsrechnungen.Kern.Evaluation.Laufdokument", b =>
+                {
+                    b.HasOne("Eingangsrechnungen.Kern.Evaluation.Evaluationslauf", null)
+                        .WithMany("Dokumente")
+                        .HasForeignKey("LaufId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Eingangsrechnungen.Kern.Vorgaenge.Vorgang", b =>
+                {
+                    b.HasOne("Eingangsrechnungen.Kern.Evaluation.Evaluationslauf", null)
+                        .WithMany()
+                        .HasForeignKey("LaufId");
+                });
+
             modelBuilder.Entity("Eingangsrechnungen.Kern.Vorgaenge.Vorgangsereignis", b =>
                 {
                     b.HasOne("Eingangsrechnungen.Kern.Vorgaenge.Vorgang", null)
@@ -112,6 +216,11 @@ namespace Eingangsrechnungen.Kern.Vorgaenge.Migrationen
                         .HasForeignKey("VorgangId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Eingangsrechnungen.Kern.Evaluation.Evaluationslauf", b =>
+                {
+                    b.Navigation("Dokumente");
                 });
 
             modelBuilder.Entity("Eingangsrechnungen.Kern.Vorgaenge.Vorgang", b =>

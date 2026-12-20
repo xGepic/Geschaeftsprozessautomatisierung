@@ -1,6 +1,6 @@
 # Spike: Logprobs bei Schema-Zwang und Bild (Ticket 01)
 
-Stand 2026-12-17 · RTX 4090 (24 GB) · Ollama 0.40.23 nativ unter Windows · Skript: [`spike/logprobs_spike.py`](../spike/logprobs_spike.py)
+Stand 2026-12-17 · RTX 4090 (24 GB) · Ollama 0.40.23 nativ unter Windows
 
 ## Ergebnis
 

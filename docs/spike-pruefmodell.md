@@ -1,7 +1,7 @@
 # Spike: Prüfmodell DeepSeek-OCR (Ticket 22)
 
 Frage: Kann DeepSeek-OCR über Ollama den Bildabgleich leisten, also bestätigen, dass ein ausgelesener Wert so im Dokument
-steht? Skript: [spike/pruefmodell_spike.py](../spike/pruefmodell_spike.py), gemessen am 18.12.2026 auf einer RTX-Karte mit 24 GB.
+steht? Gemessen am 18.12.2026 auf einer RTX-Karte mit 24 GB.
 
 ## Aufbau
 
