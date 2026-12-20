@@ -24,6 +24,10 @@ else if (_vorgang is null || _rechnung is null)
 else
 {
 
+    @if (Erledigt is not null)
+    {
+        <p role="status" class="statusmeldung"><Zeichen Art="ok" /> @Erledigt</p>
+    }
     <div class="fallkopf">
         <div class="falltitel">
             <div>
@@ -195,6 +199,7 @@ else
 
 @code {
     [Parameter] public Guid Id { get; set; }
+    [SupplyParameterFromQuery] public string? Erledigt { get; set; }
 
     // Die Bearbeitungszeit läuft ab dem Öffnen; die vorgerenderte Instanz wird verworfen, gemessen wird die interaktive.
     private readonly long _geoeffnet = Stopwatch.GetTimestamp();
@@ -439,7 +444,7 @@ else
         if (!Geaendert)
         {
             await vorgaenge.FreigebenAsync(Id, Bearbeitungszeit, CancellationToken.None);
-            Navigation.NavigateTo(Erledigt("freigegeben, die Buchung läuft"));
+            await WeiterAsync(vorgaenge, "freigegeben, die Buchung läuft");
             return;
         }
         var verstoesse = (await vorgaenge.KorrekturPruefenAsync(Id, _rechnung!, CancellationToken.None))!;
@@ -457,16 +462,23 @@ else
     private async Task KorrekturFreigebenAsync(VorgangService vorgaenge)
     {
         await vorgaenge.KorrigierenUndFreigebenAsync(Id, _rechnung!, Bearbeitungszeit, CancellationToken.None);
-        Navigation.NavigateTo(Erledigt("korrigiert und freigegeben, die Buchung läuft"));
+        await WeiterAsync(vorgaenge, "korrigiert und freigegeben, die Buchung läuft");
     }
 
     private Task AblehnenAsync() => AusfuehrenAsync(async vorgaenge =>
     {
         await vorgaenge.AblehnenAsync(Id, _begruendung, Bearbeitungszeit, CancellationToken.None);
-        Navigation.NavigateTo(Erledigt("abgelehnt"));
+        await WeiterAsync(vorgaenge, "abgelehnt");
     });
 
-    private string Erledigt(string was) => $"/pruefung?erledigt={Uri.EscapeDataString($"{_vorgang!.Dateiname} {was}.")}";
+    /// <summary>Gleich zum nächsten offenen Prüffall, damit sich die Fälle hintereinander abarbeiten lassen; ohne weiteren zur Liste.</summary>
+    private async Task WeiterAsync(VorgangService vorgaenge, string was)
+    {
+        var meldung = Uri.EscapeDataString($"{_vorgang!.Dateiname} {was}.");
+        var naechster = (await vorgaenge.PrueffaelleAsync(CancellationToken.None)).FirstOrDefault(v => v.Id != Id);
+        // Neu laden statt Komponente wiederverwenden: Bearbeitungszeit und Eingaben beginnen für den nächsten Fall von vorn.
+        Navigation.NavigateTo(naechster is null ? $"/pruefung?erledigt={meldung}" : $"/pruefung/{naechster.Id}?erledigt={meldung}", forceLoad: true);
+    }
 
     private async Task AusfuehrenAsync(Func<VorgangService, Task> aktion)
     {
