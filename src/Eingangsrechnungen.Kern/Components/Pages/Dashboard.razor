@@ -6,24 +6,28 @@
 
 <PageTitle>Dashboard: vorher und nachher</PageTitle>
 
-<h1>Eingangsrechnungen: vorher und nachher</h1>
+<div class="seitenkopf">
+    <h1>Vorher und nachher</h1>
+    @if (_laeufe.Count > 0)
+    {
+        <form method="get" class="befehlsleiste">
+            <label for="lauf">Evaluationslauf</label>
+            <select id="lauf" name="lauf">
+                @foreach (var l in _laeufe)
+                {
+                    <option value="@l.Id" selected="@(l.Id == _lauf?.Lauf.Id)">@l.Bezeichnung (@l.GestartetAm.ToLocalTime().ToString("dd.MM.yyyy HH:mm"))</option>
+                }
+            </select>
+            <button type="submit">Anzeigen</button>
+        </form>
+    }
+</div>
 
 @if (_laeufe.Count == 0)
 {
-    <p>Noch kein Evaluationslauf. Läufe startet die Seite <a href="/laeufe">Evaluationsläufe</a>.</p>
+    <p class="leer">Noch kein Evaluationslauf. Läufe startet die Seite <a href="/laeufe">Evaluationsläufe</a>.</p>
     return;
 }
-
-<form method="get" class="laufwahl">
-    <label for="lauf">Nachher-Werte aus dem Evaluationslauf</label>
-    <select id="lauf" name="lauf">
-        @foreach (var l in _laeufe)
-        {
-            <option value="@l.Id" selected="@(l.Id == _lauf?.Lauf.Id)">@l.Bezeichnung (@l.GestartetAm.ToLocalTime().ToString("dd.MM.yyyy HH:mm"))</option>
-        }
-    </select>
-    <button type="submit">Anzeigen</button>
-</form>
 
 @if (_lauf is not { } lauf || _nachher is not { } nachher)
 {
@@ -32,40 +36,27 @@
 @{ var k = lauf.Kennzahlen; }
 @if (!k.Abgeschlossen)
 {
-    <p role="status">Der Lauf ist noch nicht abgeschlossen: @k.Verteilung.Offen von @k.Dokumente Dokumenten offen.</p>
+    <p role="status" class="statusmeldung warn">Der Lauf ist noch nicht abgeschlossen: @k.Verteilung.Offen von @k.Dokumente Dokumenten offen.</p>
 }
 
 <section aria-labelledby="kacheln-titel">
     <h2 id="kacheln-titel">Pro Rechnung</h2>
     <div class="kacheln">
-        <article class="kachel">
+        <article class="kachel flaeche">
             <h3>Durchlaufzeit</h3>
-            <p class="vorher">Vorher <strong>@Zahl(VorherNachher.DurchlaufzeitVorherTage.Wert) Tage</strong> <span class="spanne">(@Bereich(VorherNachher.DurchlaufzeitVorherTage) Tage)</span> <span class="marke">US-Benchmark</span></p>
-            <p class="nachher">Nachher
-                @if (nachher.DurchlaufzeitTage is { } d)
-                {
-                    <strong>@Tage(d.Wert)</strong> <span class="spanne">(@Tage(d.Von!.Value)–@Tage(d.Bis!.Value))</span>
-                }
-                else
-                {
-                    <strong>–</strong> <span class="spanne">(Prüfminuten noch nicht gemessen)</span>
-                }
-            </p>
+            <Balkenpaar Vorher="VorherNachher.DurchlaufzeitVorherTage.Wert" VorherText="@($"{Zahl(VorherNachher.DurchlaufzeitVorherTage.Wert)} Tage")"
+                        VorherSpanne="@($"{Bereich(VorherNachher.DurchlaufzeitVorherTage)} Tage")" VorherBenchmark="true"
+                        Nachher="nachher.DurchlaufzeitTage?.Wert" NachherText="@(nachher.DurchlaufzeitTage is { } d ? Tage(d.Wert) : "–")"
+                        NachherSpanne="@(nachher.DurchlaufzeitTage is { } sp ? $"{Tage(sp.Von!.Value)}–{Tage(sp.Bis!.Value)}" : "Prüfminuten noch nicht gemessen")" />
             <p class="hinweis">Dunkelverarbeitung gemessen (Ø @Sekunden(k.Messung.DurchlaufzeitDunkelS)); Prüffälle: Annahme @Zahl(VorherNachher.LiegezeitTage.Wert) Arbeitstag Liegezeit (@Bereich(VorherNachher.LiegezeitTage)) plus gemessene Bearbeitungszeit.</p>
         </article>
-        <article class="kachel">
+        <article class="kachel flaeche">
             <h3>Kosten pro Vorgang</h3>
-            <p class="vorher">Vorher <strong>@Euro(VorherNachher.PersonalkostenVorher.Wert)</strong> <span class="spanne">(@EuroSpanne(VorherNachher.PersonalkostenVorher.Von!.Value, VorherNachher.PersonalkostenVorher.Bis!.Value))</span></p>
-            <p class="nachher">Nachher
-                @if (nachher.Personalkosten is { } p)
-                {
-                    <strong>@Euro(p.Wert + nachher.Rechenkosten)</strong> <span class="spanne">(@EuroSpanne(p.Von!.Value + nachher.Rechenkosten, p.Bis!.Value + nachher.Rechenkosten))</span>
-                }
-                else
-                {
-                    <strong>–</strong> <span class="spanne">(Prüfminuten noch nicht gemessen)</span>
-                }
-            </p>
+            <Balkenpaar Vorher="VorherNachher.PersonalkostenVorher.Wert" VorherText="@Euro(VorherNachher.PersonalkostenVorher.Wert)"
+                        VorherSpanne="@EuroSpanne(VorherNachher.PersonalkostenVorher.Von!.Value, VorherNachher.PersonalkostenVorher.Bis!.Value)"
+                        Nachher="@(nachher.Personalkosten is { } p ? p.Wert + nachher.Rechenkosten : null)"
+                        NachherText="@(nachher.Personalkosten is { } p2 ? Euro(p2.Wert + nachher.Rechenkosten) : "–")"
+                        NachherSpanne="@(nachher.Personalkosten is { } p3 ? EuroSpanne(p3.Von!.Value + nachher.Rechenkosten, p3.Bis!.Value + nachher.Rechenkosten) : "Prüfminuten noch nicht gemessen")" />
             <dl class="hinweis">
                 <dt>Personal</dt>
                 <dd>@(nachher.Personalkosten is { } pk ? $"{Euro(pk.Wert)} ({EuroSpanne(pk.Von!.Value, pk.Bis!.Value)})" : "–"): @Prozent(nachher.Prueffallanteil) Prüffälle × Prüfminuten × @Zahl(VorherNachher.Stundensatz.Wert) €/h (@Bereich(VorherNachher.Stundensatz) €/h)</dd>
@@ -75,26 +66,53 @@
                 <dd>@Klein(nachher.CloudUsd, "$"): dieselben Tokens über @VorherNachher.CloudModell (@VorherNachher.CloudPreisStand), hochgerechnet, nie aufgerufen</dd>
             </dl>
         </article>
-        <article class="kachel">
-            <h3>Fehlerquote</h3>
-            <p class="vorher">Vorher <strong>@Prozent(VorherNachher.FehlerquoteVorher.Wert)</strong> der Felder <span class="spanne">(@Prozent(VorherNachher.FehlerquoteVorher.Von)–@Prozent(VorherNachher.FehlerquoteVorher.Bis))</span></p>
-            <p class="nachher">Nachher <strong>@Prozent(k.Fehlerquote.Felder)</strong> der Felder in der Dunkelverarbeitung</p>
+        <article class="kachel flaeche">
+            <h3>Fehlerquote der Felder</h3>
+            <Balkenpaar Vorher="VorherNachher.FehlerquoteVorher.Wert" VorherText="@Prozent(VorherNachher.FehlerquoteVorher.Wert)"
+                        VorherSpanne="@($"{Prozent(VorherNachher.FehlerquoteVorher.Von)}–{Prozent(VorherNachher.FehlerquoteVorher.Bis)}")"
+                        Nachher="k.Fehlerquote.Felder" NachherText="@Prozent(k.Fehlerquote.Felder)" NachherSpanne="in der Dunkelverarbeitung" />
             <p class="hinweis">@Prozent(k.Fehlerquote.Vorgaenge) der @k.Fehlerquote.Gebucht dunkel gebuchten Vorgänge haben mindestens ein falsches Feld.</p>
             @if (k.Fehlerquote.ProFeld.Where(f => f.Value > 0).ToList() is { Count: > 0 } falsch)
             {
                 <p class="hinweis">Pro Feld: @string.Join(", ", falsch.Select(f => $"{f.Key} {Prozent(f.Value)}"))</p>
             }
         </article>
-        <article class="kachel">
+        <article class="kachel flaeche">
             <h3>Automatisierungsquote</h3>
-            <p class="vorher">Vorher <strong>0 %</strong>, jede Rechnung von Hand; davon 18 % Ausnahmen <span class="marke">US-Benchmark</span></p>
-            <p class="nachher">Nachher <strong>@Prozent(k.Automatisierungsquote)</strong> Dunkelverarbeitung</p>
+            <Balkenpaar Vorher="0" VorherText="0 %" VorherSpanne="jede Rechnung von Hand; davon 18 % Ausnahmen" VorherBenchmark="true"
+                        Nachher="k.Automatisierungsquote" NachherText="@Prozent(k.Automatisierungsquote)" NachherSpanne="Dunkelverarbeitung" />
             <p class="hinweis">Fast-Path (E-Rechnung ohne Modell): @Prozent(k.FastPathAnteil) der Vorgänge.</p>
         </article>
     </div>
 </section>
 
-<section aria-labelledby="annahmen-titel">
+<div class="raster-2">
+<section aria-labelledby="verteilung-titel" class="flaeche">
+    <h2 id="verteilung-titel">Wohin die Vorgänge gehen</h2>
+    <Ring Teile="Verteilungsteile(k.Verteilung)" Mitte="@Prozent(k.Automatisierungsquote)" Unter="dunkel"
+          Beschriftung="@($"{Prozent(k.Automatisierungsquote)} Dunkelverarbeitung von {k.Dokumente} Dokumenten")" />
+    <details class="tabellenansicht">
+        <summary>Als Tabelle</summary>
+        <table>
+            <thead><tr><th scope="col">Weg</th><th scope="col" class="zahl">Vorgänge</th><th scope="col" class="zahl">Anteil</th></tr></thead>
+            <tbody>
+                @foreach (var (name, anzahl) in Wege)
+                {
+                    <tr><td>@name</td><td class="zahl">@anzahl(k.Verteilung)</td><td class="zahl">@Prozent(k.Dokumente == 0 ? null : (double)anzahl(k.Verteilung) / k.Dokumente)</td></tr>
+                }
+            </tbody>
+        </table>
+    </details>
+</section>
+
+<section aria-labelledby="form-diagramm-titel" class="flaeche">
+    <h2 id="form-diagramm-titel">Je Dokumentform</h2>
+    <p class="hinweis">Anteil der Wege je Form: Scans landen häufiger beim Menschen.</p>
+    <Stapel Normiert="true" Zeilen="Formzeilen(k)" />
+</section>
+</div>
+
+<section aria-labelledby="annahmen-titel" class="flaeche">
     <h2 id="annahmen-titel">Annahmen und Spannen</h2>
     <ul>
         <li>Stundensatz @Zahl(VorherNachher.Stundensatz.Wert) €/h, Spanne @Bereich(VorherNachher.Stundensatz) €/h.</li>
@@ -113,21 +131,9 @@
     </ul>
 </section>
 
-<section aria-labelledby="verteilung-titel">
-    <h2 id="verteilung-titel">Wohin die Vorgänge gehen</h2>
-    <table>
-        <thead><tr><th scope="col">Weg</th><th scope="col">Vorgänge</th><th scope="col">Anteil</th></tr></thead>
-        <tbody>
-            @foreach (var (name, anzahl) in Wege)
-            {
-                <tr><td>@name</td><td>@anzahl(k.Verteilung)</td><td>@Prozent(k.Dokumente == 0 ? null : (double)anzahl(k.Verteilung) / k.Dokumente)</td></tr>
-            }
-        </tbody>
-    </table>
-</section>
-
-<section aria-labelledby="bildabgleich-titel">
+<section aria-labelledby="bildabgleich-titel" class="flaeche">
     <h2 id="bildabgleich-titel">Bildabgleich</h2>
+    <Stapel Zeilen="Abgleichzeilen(k)" />
     <p class="hinweis">Je kritischem Feld gegen die Ground Truth: <em>erkannt</em> falsch gelesen und nicht bestätigt (Prüffall),
         <em>übersehen</em> falsch gelesen und bestätigt (falsch gebucht), <em>Fehlalarm</em> richtig gelesen und nicht bestätigt.
         Nur @k.Bildabgleich.Vorgaenge Vorgänge ohne Regelverstoß haben einen Bildabgleich; Lesefehler in den übrigen fangen die Prüfregeln ab.</p>
@@ -142,7 +148,7 @@
     </table>
 </section>
 
-<section aria-labelledby="form-titel">
+<section aria-labelledby="form-titel" class="flaeche">
     <h2 id="form-titel">Nach Dokumentform</h2>
     <table>
         <thead><tr><th scope="col">Form</th><th scope="col">Dokumente</th><th scope="col">Dunkelverarbeitung</th><th scope="col">Prüffall</th><th scope="col">Falsche Felder dunkel</th><th scope="col">Erkennungsrate</th><th scope="col">Fehlalarmquote</th></tr></thead>
@@ -155,13 +161,15 @@
     </table>
 </section>
 
-<section aria-labelledby="felder-titel">
+<section aria-labelledby="felder-titel" class="flaeche">
     <h2 id="felder-titel">Precision und Recall pro Feld</h2>
-    <Feldtabelle Titel="Kopfdaten" Felder="k.Felder" />
-    <Feldtabelle Titel="Positionen (nach Reihenfolge zugeordnet)" Felder="k.Positionen" />
+    <div class="raster-2">
+        <Feldtabelle Titel="Kopfdaten" Felder="k.Felder" />
+        <Feldtabelle Titel="Positionen (nach Reihenfolge zugeordnet)" Felder="k.Positionen" />
+    </div>
 </section>
 
-<section aria-labelledby="ausgangslage-titel">
+<section aria-labelledby="ausgangslage-titel" class="flaeche">
     <h2 id="ausgangslage-titel">Ausgangslage aus Studien</h2>
     <table>
         <thead><tr><th scope="col">Größe</th><th scope="col">Basiswert</th><th scope="col">Spanne</th><th scope="col">Quelle</th></tr></thead>
@@ -207,6 +215,26 @@
             _nachher = VorherNachher.Berechnen(lauf.Kennzahlen, await Vorgaenge.BearbeitungszeitenAsync(CancellationToken.None));
 
     }
+
+    private static IReadOnlyList<Segment> Verteilungsteile(Verteilung v) =>
+    [
+        new("Dunkelverarbeitung", v.Dunkelverarbeitung, "gut"), new("Prüffall", v.Prueffall, "warn"),
+        new("Fehlgeschlagen", v.Fehlgeschlagen, "schlecht"), new("Noch offen", v.Offen, "neutral"),
+    ];
+
+    private static List<(string, IReadOnlyList<Segment>, string)> Formzeilen(Kennzahlen k) =>
+        [.. (k.NachForm ?? []).Select(f => (Form(f.Key), (IReadOnlyList<Segment>)
+            [new("Dunkelverarbeitung", f.Value.Verteilung.Dunkelverarbeitung, "gut"), new("Prüffall", f.Value.Verteilung.Prueffall, "warn"),
+             new("Fehlgeschlagen", f.Value.Verteilung.Fehlgeschlagen, "schlecht")],
+            $"{Prozent(f.Value.Automatisierungsquote)} dunkel"))];
+
+    // Gemeinsamer Maßstab: die Balkenlänge ist die Zahl der Lesefehler je Feld.
+    private static List<(string, IReadOnlyList<Segment>, string)> Abgleichzeilen(Kennzahlen k) =>
+        [.. k.BildabgleichProFeld.Where(f => f.Value.Erkannt + f.Value.Uebersehen + f.Value.VonRegelnAbgefangen > 0)
+            .Select(f => (f.Key.Split('/')[^1], (IReadOnlyList<Segment>)
+                [new("Vom Bildabgleich erkannt", f.Value.Erkannt, "gut"), new("Übersehen", f.Value.Uebersehen, "schlecht"),
+                 new("Von Prüfregeln abgefangen", f.Value.VonRegelnAbgefangen, "info")],
+                $"{f.Value.Erkannt + f.Value.Uebersehen + f.Value.VonRegelnAbgefangen} Lesefehler"))];
 
     private static string Form(string form) => form switch { "digital" => "Digital", "scan_leicht" => "Scan leicht", "scan_stark" => "Scan stark", _ => form };
     private static string Euro(double wert) => wert.ToString("N2", Deutsch) + " €";

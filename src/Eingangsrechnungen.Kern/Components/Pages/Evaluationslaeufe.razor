@@ -5,9 +5,12 @@
 
 <PageTitle>Evaluationsläufe</PageTitle>
 
-<h1>Evaluationsläufe</h1>
+<div class="seitenkopf">
+    <h1>Evaluationsläufe</h1>
+    <span class="anzahl">@_laeufe.Count</span>
+</div>
 
-<section aria-labelledby="start-titel">
+<section aria-labelledby="start-titel" class="flaeche">
     <h2 id="start-titel">Batch-Import</h2>
     <form @onsubmit="StartenAsync" class="laufstart">
         <label for="ordner">Ordner unter dem Datenpfad</label>
@@ -30,16 +33,16 @@
             <input id="jedes" type="number" min="1" @bind="_anfrage.Jedes" />
             <label><input type="checkbox" @bind="_anfrage.FastPath" /> E-Rechnungen über den Fast-Path (aus: wie gewöhnliche PDFs lesen)</label>
         }
-        <button type="submit" disabled="@_laeuft">@(_evaluation ? "Lauf starten" : "Importieren")</button>
+        <button type="submit" class="primaer" disabled="@_laeuft">@(_evaluation ? "Lauf starten" : "Importieren")</button>
     </form>
-    <p role="status">@_meldung</p>
+    <p role="status" class="hinweistext">@_meldung</p>
 </section>
 
 <section aria-labelledby="liste-titel">
     <h2 id="liste-titel">Läufe</h2>
     @if (_laeufe.Count == 0)
     {
-        <p>Noch keine Läufe.</p>
+        <p class="leer">Noch keine Läufe.</p>
     }
     else
     {
@@ -74,12 +77,14 @@
 
 @if (_laeufe.Count >= 2)
 {
-    <section aria-labelledby="vergleich-titel">
+    <section aria-labelledby="vergleich-titel" class="flaeche">
         <h2 id="vergleich-titel">Zwei Läufe vergleichen</h2>
-        <label for="lauf-a">Lauf A</label>
-        <select id="lauf-a" @bind="_a">@Optionen()</select>
-        <label for="lauf-b">Lauf B</label>
-        <select id="lauf-b" @bind="_b">@Optionen()</select>
+        <div class="vergleichswahl">
+            <label for="lauf-a">Lauf A</label>
+            <select id="lauf-a" @bind="_a">@Optionen()</select>
+            <label for="lauf-b">Lauf B</label>
+            <select id="lauf-b" @bind="_b">@Optionen()</select>
+        </div>
         @if (Gewaehlt(_a) is { } a && Gewaehlt(_b) is { } b)
         {
             <table>
@@ -91,8 +96,10 @@
                     }
                 </tbody>
             </table>
-            <Feldtabelle Titel="Kopfdaten" Felder="a.Kennzahlen.Felder" Vergleich="b.Kennzahlen.Felder" />
-            <Feldtabelle Titel="Positionen" Felder="a.Kennzahlen.Positionen" Vergleich="b.Kennzahlen.Positionen" />
+            <div class="raster-2" style="margin-top:1rem">
+                <Feldtabelle Titel="Kopfdaten" Felder="a.Kennzahlen.Felder" Vergleich="b.Kennzahlen.Felder" />
+                <Feldtabelle Titel="Positionen" Felder="a.Kennzahlen.Positionen" Vergleich="b.Kennzahlen.Positionen" />
+            </div>
         }
     </section>
 }

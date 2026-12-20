@@ -1,0 +1,33 @@
+@* Gestapelte Balken je Zeile. Normiert: jede Zeile füllt die Bahn (Anteile); sonst ein gemeinsamer Maßstab (Anzahlen). *@
+<figure class="stapel">
+    <ul class="legende">
+        @foreach (var (name, art) in Zeilen.SelectMany(z => z.Teile).Select(t => (t.Name, t.Art)).Distinct())
+        {
+            <li><span class="punkt art-@art"></span>@name</li>
+        }
+    </ul>
+    @{ var maximum = Math.Max(Zeilen.Select(z => z.Teile.Sum(t => t.Wert)).DefaultIfEmpty(0).Max(), 1e-9); }
+    @foreach (var (name, teile, text) in Zeilen)
+    {
+        var summe = teile.Sum(t => t.Wert);
+        <div class="stapel-zeile">
+            <span class="stapel-name">@name</span>
+            <div class="bahn">
+                <div class="stapel-spur" style="width:@Css(Normiert ? (summe > 0 ? 100 : 0) : summe / maximum * 100)%">
+                    @foreach (var t in teile.Where(t => t.Wert > 0))
+                    {
+                        <span class="stapel-teil art-@t.Art" style="flex:@Css(t.Wert) 1 0" title="@Titel(t, summe)"></span>
+                    }
+                </div>
+            </div>
+            <span class="stapel-wert">@text</span>
+        </div>
+    }
+</figure>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<(string Name, IReadOnlyList<Segment> Teile, string Text)> Zeilen { get; set; } = [];
+    [Parameter] public bool Normiert { get; set; }
+
+    private string Titel(Segment t, double summe) => $"{t.Name}: {t.Wert.ToString("0.#", Deutsch)}" + (Normiert ? $" ({Prozent(t.Wert / summe)})" : "");
+}

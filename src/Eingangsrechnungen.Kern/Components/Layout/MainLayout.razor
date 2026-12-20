@@ -1,21 +1,47 @@
 ﻿@inherits LayoutComponentBase
+@using Eingangsrechnungen.Kern.Vorgaenge
+@inject IServiceScopeFactory Scopes
 
-<header class="kopfleiste">
-    <a class="markenname" href="/">Eingangsrechnungen</a>
-    <nav aria-label="Hauptnavigation">
-        <NavLink href="/" Match="NavLinkMatch.All">Vorgänge</NavLink>
-        <NavLink href="/pruefung">Prüffälle</NavLink>
-        <NavLink href="/laeufe">Evaluationsläufe</NavLink>
-        <NavLink href="/dashboard">Dashboard</NavLink>
+<div class="rahmen">
+    <header class="appleiste">
+        <a class="markenname" href="/">
+            <svg class="marke-zeichen" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false">
+                <rect x="2" y="2" width="7" height="7" rx="1.5" fill="#4ba3f5" /><rect x="11" y="2" width="7" height="7" rx="1.5" fill="#fff" />
+                <rect x="2" y="11" width="7" height="7" rx="1.5" fill="#fff" /><rect x="11" y="11" width="7" height="7" rx="1.5" fill="#7cc58a" />
+            </svg>
+            Eingangsrechnungen
+        </a>
+        <span class="appleiste-zusatz">Lokal ausgelesen, ohne Cloud</span>
+    </header>
+
+    <nav class="navleiste" aria-label="Hauptnavigation">
+        <NavLink href="/" Match="NavLinkMatch.All"><Symbol Name="start" />Start</NavLink>
+        <NavLink href="/vorgaenge"><Symbol Name="vorgaenge" />Vorgänge</NavLink>
+        <NavLink href="/pruefung"><Symbol Name="pruefung" />Prüffälle
+            @if (_offen > 0) { <span class="zaehler" aria-label="@_offen offen">@_offen</span> }
+        </NavLink>
+        <NavLink href="/laeufe"><Symbol Name="laeufe" />Evaluationsläufe</NavLink>
+        <NavLink href="/dashboard"><Symbol Name="dashboard" />Dashboard</NavLink>
     </nav>
-</header>
 
-<main class="inhalt">
-    @Body
-</main>
+    <main class="inhalt">
+        @Body
+    </main>
+</div>
 
 <div id="blazor-error-ui" data-nosnippet>
     Ein unerwarteter Fehler ist aufgetreten.
     <a href="." class="reload">Neu laden</a>
     <span class="dismiss">🗙</span>
 </div>
+
+@code {
+    private int _offen;
+
+    // Das Layout rendert statisch je Seitenaufruf; nach einer Entscheidung lädt die Prüfseite neu, die Zahl stimmt dann wieder.
+    protected override async Task OnInitializedAsync()
+    {
+        await using var scope = Scopes.CreateAsyncScope();
+        _offen = (await scope.ServiceProvider.GetRequiredService<VorgangService>().PrueffaelleAsync(CancellationToken.None)).Count;
+    }
+}

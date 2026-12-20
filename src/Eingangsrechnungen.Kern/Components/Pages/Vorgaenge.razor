@@ -1,25 +1,26 @@
-@page "/"
+@page "/vorgaenge"
 @rendermode InteractiveServer
 @implements IDisposable
 @using Eingangsrechnungen.Kern.Vorgaenge
 @inject IServiceScopeFactory Scopes
 
-<PageTitle>Eingangsrechnungen</PageTitle>
+<PageTitle>Vorgänge</PageTitle>
 
-<h1>Eingangsrechnungen</h1>
+<div class="seitenkopf">
+    <h1>Vorgänge</h1>
+    <span class="anzahl">@_vorgaenge.Count</span>
+</div>
 
-<section aria-labelledby="upload-titel">
+<section aria-labelledby="upload-titel" class="flaeche hochladen">
     <h2 id="upload-titel">Hochladen</h2>
-    <label for="dokumente">PDF oder Scan, mehrere Dateien möglich (je höchstens 20 MB)</label>
-    <InputFile id="dokumente" OnChange="HochladenAsync" multiple accept=".pdf,image/*" disabled="@_laedt" />
-    <p role="status">@_meldung</p>
+    <Hochladen />
 </section>
 
 <section aria-labelledby="liste-titel">
-    <h2 id="liste-titel">Vorgänge</h2>
+    <h2 id="liste-titel" class="visuell-versteckt">Alle Vorgänge</h2>
     @if (_vorgaenge.Count == 0)
     {
-        <p>Noch keine Vorgänge.</p>
+        <p class="leer">Noch keine Vorgänge. Hochgeladene Rechnungen erscheinen hier und laufen sofort durch.</p>
     }
     else
     {
@@ -32,13 +33,13 @@
                 {
                     <tr>
                         <td class="eingang">@v.EingegangenAm.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")</td>
-                        <td>@v.Dateiname <a href="/vorgaenge/@v.Id">Audit-Trail<span class="visuell-versteckt"> zu @v.Dateiname</span></a></td>
-                        <td class="zustand zustand-@v.Zustand.ToString().ToLowerInvariant()">@v.Zustand</td>
+                        <td class="datei"><a href="/vorgaenge/@v.Id">@v.Dateiname<span class="visuell-versteckt">, Audit-Trail</span></a></td>
+                        <td><span class="zustand zustand-@v.Zustand.ToString().ToLowerInvariant()">@v.Zustand</span></td>
                         <td class="buchung">@v.Buchungsnummer</td>
                         <td>
                             @if (v.Betrugsverdacht)
                             {
-                                <strong class="betrugsverdacht">Betrugsverdacht</strong>
+                                <strong class="betrugsverdacht"><Zeichen Art="betrug" /> Betrugsverdacht</strong>
                             }
                             @if (v.Gruende() is { Count: > 0 } gruende)
                             {
@@ -58,10 +59,7 @@
 </section>
 
 @code {
-    private const long MaxGroesse = 20 * 1024 * 1024;
     private List<Vorgang> _vorgaenge = [];
-    private string? _meldung;
-    private bool _laedt;
     private readonly CancellationTokenSource _ende = new();
 
     protected override async Task OnInitializedAsync()
@@ -70,7 +68,7 @@
         _ = AktualisierenAsync();
     }
 
-    // Die Schritte laufen im Hintergrund; die Liste fragt den Zustand alle zwei Sekunden neu ab.
+    // Die Schritte laufen im Hintergrund; die Liste fragt den Zustand alle zwei Sekunden neu ab, auch nach dem Hochladen.
     private async Task AktualisierenAsync()
     {
         using var takt = new PeriodicTimer(TimeSpan.FromSeconds(2));
@@ -86,38 +84,6 @@
     {
         await using var scope = Scopes.CreateAsyncScope();
         _vorgaenge = await scope.ServiceProvider.GetRequiredService<VorgangService>().ListeAsync(_ende.Token);
-    }
-
-    private async Task HochladenAsync(InputFileChangeEventArgs e)
-    {
-        _laedt = true;
-        int neu = 0, bestehend = 0;
-        var fehler = new List<string>();
-        try
-        {
-            foreach (var datei in e.GetMultipleFiles(maximumFileCount: 50))
-            {
-                try
-                {
-                    await using var scope = Scopes.CreateAsyncScope();
-                    using var puffer = new MemoryStream();
-                    await datei.OpenReadStream(MaxGroesse, _ende.Token).CopyToAsync(puffer, _ende.Token);
-                    var (_, schonDa) = await scope.ServiceProvider.GetRequiredService<VorgangService>()
-                        .EinreichenAsync(datei.Name, datei.ContentType, puffer.ToArray(), null, _ende.Token);
-                    if (schonDa) bestehend++; else neu++;
-                }
-                catch (IOException ex)
-                {
-                    fehler.Add($"{datei.Name}: {ex.Message}");
-                }
-            }
-            _meldung = $"{neu} neu, {bestehend} bereits vorhanden." + (fehler.Count > 0 ? " Nicht hochgeladen: " + string.Join("; ", fehler) : "");
-        }
-        finally
-        {
-            _laedt = false;
-        }
-        await LadenAsync();
     }
 
     public void Dispose()

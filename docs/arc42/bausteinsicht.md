@@ -47,7 +47,7 @@ flowchart LR
 ```mermaid
 flowchart TB
     subgraph kern [Kern]
-        ui["Components<br/>Blazor-Seiten: Vorgänge, Prüffälle,<br/>Prüffall, Läufe, Dashboard"]
+        ui["Components<br/>Blazor-Seiten: Start, Vorgänge, Prüffälle,<br/>Prüffall, Läufe, Dashboard"]
         api["Program.cs<br/>HTTP-API /api/vorgaenge, /api/laeufe"]
         vorg["Vorgaenge<br/>Vorgang (Zustandsautomat), VorgangService,<br/>Schritte (Hangfire-Jobs), KernDb, Originale"]
         erech["ERechnung<br/>Fast-Path: XML erkennen, XSD prüfen,<br/>auf das Rechnungsschema abbilden"]

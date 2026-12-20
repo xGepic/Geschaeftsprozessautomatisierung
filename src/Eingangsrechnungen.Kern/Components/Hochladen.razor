@@ -1,0 +1,69 @@
+@using Eingangsrechnungen.Kern.Vorgaenge
+@implements IDisposable
+@inject IServiceScopeFactory Scopes
+
+@* Ablagefeld: die Dateiauswahl liegt unsichtbar über der ganzen Fläche, so gehen Klicken und Hineinziehen. *@
+<div class="ablage @(_laedt ? "laedt" : "")">
+    <InputFile id="dokumente" class="ablage-eingabe" OnChange="HochladenAsync" multiple accept=".pdf,image/*" disabled="@_laedt" />
+    <Symbol Name="hochladen" />
+    <label for="dokumente">
+        <strong>@(_laedt ? "Wird hochgeladen …" : "PDF oder Scan auswählen")</strong>
+        <span>oder hierher ziehen · mehrere Dateien, je höchstens 20&nbsp;MB</span>
+    </label>
+</div>
+<p role="status" class="ablage-meldung">
+    @_meldung
+    @if (_neu > 0 && Weiterleiten)
+    {
+        <a href="/vorgaenge">Zu den Vorgängen</a>
+    }
+</p>
+
+@code {
+    /// <summary>Link „Zu den Vorgängen“ nach dem Hochladen; auf der Vorgangsliste selbst überflüssig.</summary>
+    [Parameter] public bool Weiterleiten { get; set; }
+
+    private const long MaxGroesse = 20 * 1024 * 1024;
+    private string? _meldung;
+    private int _neu;
+    private bool _laedt;
+    private readonly CancellationTokenSource _ende = new();
+
+    private async Task HochladenAsync(InputFileChangeEventArgs e)
+    {
+        _laedt = true;
+        int neu = 0, bestehend = 0;
+        var fehler = new List<string>();
+        try
+        {
+            foreach (var datei in e.GetMultipleFiles(maximumFileCount: 50))
+            {
+                try
+                {
+                    await using var scope = Scopes.CreateAsyncScope();
+                    using var puffer = new MemoryStream();
+                    await datei.OpenReadStream(MaxGroesse, _ende.Token).CopyToAsync(puffer, _ende.Token);
+                    var (_, schonDa) = await scope.ServiceProvider.GetRequiredService<VorgangService>()
+                        .EinreichenAsync(datei.Name, datei.ContentType, puffer.ToArray(), null, _ende.Token);
+                    if (schonDa) bestehend++; else neu++;
+                }
+                catch (IOException ex)
+                {
+                    fehler.Add($"{datei.Name}: {ex.Message}");
+                }
+            }
+            _neu = neu;
+            _meldung = $"{neu} neu, {bestehend} bereits vorhanden." + (fehler.Count > 0 ? " Nicht hochgeladen: " + string.Join("; ", fehler) : "");
+        }
+        finally
+        {
+            _laedt = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        _ende.Cancel();
+        _ende.Dispose();
+    }
+}

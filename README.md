@@ -44,7 +44,8 @@ Aspire-Dashboard mit Logs und Traces.
 
 | Was | Adresse |
 |---|---|
-| Oberfläche: hochladen, Vorgänge ansehen | https://localhost:7258 |
+| Startseite: Überblick, Rechnung hochladen | https://localhost:7258 |
+| Alle Vorgänge | https://localhost:7258/vorgaenge |
 | Prüffälle bearbeiten | https://localhost:7258/pruefung |
 | Evaluationsläufe | https://localhost:7258/laeufe |
 | Dashboard (Vorher-Nachher) | https://localhost:7258/dashboard |

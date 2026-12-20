@@ -17,6 +17,12 @@ public static class Anzeige
     /// <summary>Von–Bis einer Spanne, ohne Einheit.</summary>
     public static string Bereich(Spanne s) => $"{Zahl(s.Von!.Value)}–{Zahl(s.Bis!.Value)}";
 
+    /// <summary>Zahl für SVG- und CSS-Werte: Punkt als Dezimaltrenner.</summary>
+    public static string Css(double wert) => wert.ToString("0.###", CultureInfo.InvariantCulture);
+
+    /// <summary>Ein Teil eines Ring- oder Stapeldiagramms; Art wählt die Farbe (Klasse art-…).</summary>
+    public sealed record Segment(string Name, double Wert, string Art);
+
     /// <summary>Zustandszeichen eines Prüfgrunds: gelb, wenn nur im Bild nicht bestätigt; Betrugsverdacht eigens.</summary>
     public static string Zeichenart(Verstoss v) =>
         v.Betrugsverdacht ? "betrug" : v.Kennung == Regeln.NichtImBildBestaetigt.Kennung ? "unsicher" : "verstoss";

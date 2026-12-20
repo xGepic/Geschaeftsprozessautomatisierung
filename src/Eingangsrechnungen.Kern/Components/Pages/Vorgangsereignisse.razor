@@ -7,12 +7,15 @@
 
 @if (_vorgang is null)
 {
-    <p>Vorgang nicht gefunden.</p>
+    <p class="leer">Vorgang nicht gefunden. <a href="/vorgaenge">Alle Vorgänge</a></p>
 }
 else
 {
-    <h1>Audit-Trail: @_vorgang.Dateiname</h1>
-    <p>Zustand: <strong>@_vorgang.Zustand</strong> · Vorgang @_vorgang.Id</p>
+    <div class="seitenkopf">
+        <h1>Audit-Trail: @_vorgang.Dateiname</h1>
+        <span class="zustand zustand-@_vorgang.Zustand.ToString().ToLowerInvariant()">@_vorgang.Zustand</span>
+    </div>
+    <p class="hinweistext">Vorgang @_vorgang.Id · @_vorgang.Ereignisse.Count Ereignisse · <a href="/vorgaenge">Alle Vorgänge</a>@if (_vorgang.Zustand == Zustand.Prüffall) { <text> · </text><a href="/pruefung/@_vorgang.Id">Prüfen</a> }</p>
     <table class="audit">
         <thead>
             <tr><th scope="col">Zeitpunkt</th><th scope="col">Ereignis</th><th scope="col">Daten</th></tr>

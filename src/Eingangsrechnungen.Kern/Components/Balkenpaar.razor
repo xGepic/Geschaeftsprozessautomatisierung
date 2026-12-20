@@ -1,0 +1,31 @@
+@* Vorher und nachher im selben Maßstab auf derselben Grundlinie. *@
+<div class="paar">
+    @foreach (var (name, wert, text, spanne, benchmark) in new[] { ("Vorher", Vorher, VorherText, VorherSpanne, VorherBenchmark), ("Nachher", Nachher, NachherText, NachherSpanne, false) })
+    {
+        <div class="paar-zeile @name.ToLowerInvariant()">
+            <span class="paar-name">@name</span>
+            <div class="bahn"><span class="paar-balken" style="width:@Css(Breite(wert))%"></span></div>
+            <span class="paar-wert">
+                <strong>@text</strong>
+                @if (spanne is not null) { <span class="spanne">(@spanne)</span> }
+                @if (benchmark) { <span class="marke">US-Benchmark</span> }
+            </span>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public double? Vorher { get; set; }
+    [Parameter] public double? Nachher { get; set; }
+    [Parameter, EditorRequired] public string VorherText { get; set; } = "";
+    [Parameter, EditorRequired] public string NachherText { get; set; } = "";
+    [Parameter] public string? VorherSpanne { get; set; }
+    [Parameter] public string? NachherSpanne { get; set; }
+    [Parameter] public bool VorherBenchmark { get; set; }
+
+    private double Breite(double? wert)
+    {
+        var maximum = Math.Max(Vorher ?? 0, Nachher ?? 0);
+        return wert is not { } w || maximum <= 0 ? 0 : Math.Max(w / maximum * 100, w > 0 ? 1 : 0);
+    }
+}

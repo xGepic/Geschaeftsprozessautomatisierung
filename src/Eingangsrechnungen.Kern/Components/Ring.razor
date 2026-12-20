@@ -1,0 +1,38 @@
+@* Ringdiagramm mit Wert in der Mitte; die Legende nennt jeden Teil mit Anzahl und Anteil, die Farbe trägt nie allein. *@
+<figure class="ring">
+    <svg viewBox="0 0 120 120" role="img" aria-label="@Beschriftung">
+        <circle class="ring-grund" cx="60" cy="60" r="@Css(R)" />
+        @{ var start = 0.0; }
+        @foreach (var s in Teile.Where(s => s.Wert > 0))
+        {
+            var laenge = s.Wert / Summe * Umfang;
+            var strich = Math.Max(laenge - (Teile.Count(t => t.Wert > 0) > 1 ? 2 : 0), 0.5);
+            <circle class="ring-teil art-@s.Art" cx="60" cy="60" r="@Css(R)" transform="rotate(-90 60 60)"
+                    stroke-dasharray="@Css(strich) @Css(Umfang - strich)" stroke-dashoffset="@Css(-start)">
+                <title>@s.Name: @s.Wert.ToString("0", Deutsch) (@Prozent(s.Wert / Summe))</title>
+            </circle>
+            start += laenge;
+        }
+        <text class="ring-mitte" x="60" y="61">@Mitte</text>
+        <text class="ring-unter" x="60" y="77">@Unter</text>
+    </svg>
+    <figcaption>
+        <ul class="legende">
+            @foreach (var s in Teile)
+            {
+                <li><span class="punkt art-@s.Art"></span>@s.Name <span class="legende-wert">@s.Wert.ToString("0", Deutsch) · @Prozent(Summe == 0 ? null : s.Wert / Summe)</span></li>
+            }
+        </ul>
+    </figcaption>
+</figure>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Segment> Teile { get; set; } = [];
+    [Parameter, EditorRequired] public string Mitte { get; set; } = "";
+    [Parameter] public string? Unter { get; set; }
+    [Parameter, EditorRequired] public string Beschriftung { get; set; } = "";
+
+    private const double R = 48;
+    private static readonly double Umfang = 2 * Math.PI * R;
+    private double Summe => Math.Max(Teile.Sum(t => t.Wert), 1e-9);
+}

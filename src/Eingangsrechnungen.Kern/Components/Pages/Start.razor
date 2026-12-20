@@ -1,0 +1,129 @@
+@page "/"
+@using Eingangsrechnungen.Kern.Evaluation
+@using Eingangsrechnungen.Kern.Vorgaenge
+@inject Laeufe LaeufeDienst
+@inject VorgangService Vorgaenge
+
+<PageTitle>Eingangsrechnungen: lesen, prüfen, buchen</PageTitle>
+
+<section class="start-kopf" aria-labelledby="start-titel">
+    <div class="start-text">
+        <h1 id="start-titel">Eingangsrechnungen lesen, prüfen und buchen. Lokal, ohne Cloud.</h1>
+        <p class="einleitung">
+            Ein lokales Sprachmodell liest PDF, Scan und E-Rechnung aus. Prüfregeln und ein Bildabgleich gegen das Original
+            entscheiden, ob die Rechnung gleich ins ERP gebucht wird oder ein Mensch sie prüft. Jeder Schritt steht im Audit-Trail.
+        </p>
+        <div class="knopfreihe">
+            <a class="knopf primaer" href="/pruefung">Prüffälle öffnen @if (_offen > 0) { <span class="zaehler">@_offen</span> }</a>
+            <a class="knopf" href="/dashboard">Messergebnisse ansehen <Symbol Name="pfeil" /></a>
+        </div>
+    </div>
+    <div class="start-upload flaeche">
+        <h2>Rechnung einreichen</h2>
+        <Hochladen @rendermode="InteractiveServer" Weiterleiten="true" />
+    </div>
+</section>
+
+<section class="flaeche ablauf" aria-labelledby="ablauf-titel">
+    <h2 id="ablauf-titel">So läuft eine Rechnung durch</h2>
+    <ol class="prozessleiste">
+        @foreach (var (name, beschreibung, anzahl, was, link) in Stufen)
+        {
+            <li class="@(name == "Prüffall" && anzahl > 0 ? "aktiv" : "")">
+                <span class="stufe-name">@name</span>
+                <span class="stufe-text">@beschreibung</span>
+                @if (link is not null)
+                {
+                    <a class="stufe-zahl" href="@link"><strong>@anzahl</strong> @was</a>
+                }
+                else
+                {
+                    <span class="stufe-zahl"><strong>@anzahl</strong> @was</span>
+                }
+            </li>
+        }
+    </ol>
+    <p class="hinweistext">Stand aller Vorgänge im Betrieb. Außerdem @Anzahl(Zustand.Abgelehnt) abgelehnt und @Anzahl(Zustand.Fehlgeschlagen) fehlgeschlagen.</p>
+</section>
+
+@if (_lauf is not { } lauf || _nachher is not { } nachher)
+{
+    <p class="leer">Noch kein abgeschlossener Evaluationslauf. Die gemessenen Werte erscheinen hier nach dem ersten Lauf auf der Seite <a href="/laeufe">Evaluationsläufe</a>.</p>
+}
+else
+{
+    var k = lauf.Kennzahlen;
+    var bild = k.Bildabgleich;
+    <section class="messung" aria-labelledby="messung-titel">
+        <div class="abschnittskopf">
+            <h2 id="messung-titel">Gemessen an @k.Dokumente synthetischen Testrechnungen</h2>
+            <a href="/dashboard?lauf=@lauf.Lauf.Id">Alle Kennzahlen im Dashboard <Symbol Name="pfeil" /></a>
+        </div>
+        <div class="diagrammreihe">
+            <article class="flaeche">
+                <h3>Wohin die Rechnungen gehen</h3>
+                <Ring Teile="Verteilung(k.Verteilung)" Mitte="@Prozent(k.Automatisierungsquote)" Unter="ohne Mensch"
+                      Beschriftung="@($"{Prozent(k.Automatisierungsquote)} der Rechnungen ohne Mensch gebucht")" />
+            </article>
+            <article class="flaeche">
+                <h3>Kosten je Rechnung</h3>
+                <Balkenpaar Vorher="VorherNachher.PersonalkostenVorher.Wert" VorherText="@Euro(VorherNachher.PersonalkostenVorher.Wert)" VorherBenchmark="true"
+                            Nachher="Kosten(nachher)" NachherText="@(Kosten(nachher) is { } kosten ? Euro(kosten) : "–")" />
+                <h3>Falsche Felder</h3>
+                <Balkenpaar Vorher="VorherNachher.FehlerquoteVorher.Wert" VorherText="@Prozent(VorherNachher.FehlerquoteVorher.Wert)" VorherBenchmark="true"
+                            Nachher="k.Fehlerquote.Felder" NachherText="@Prozent(k.Fehlerquote.Felder)" NachherSpanne="ohne Mensch gebucht" />
+                <p class="hinweistext">Vorher: Handerfassung laut Studien. Nachher: gemessen, Prüfminuten mit eingerechnet.</p>
+            </article>
+            <article class="flaeche">
+                <h3>Lesefehler abgefangen</h3>
+                <p class="grosszahl"><strong>@(bild.VonRegelnAbgefangen + bild.Erkannt)</strong> von @(bild.VonRegelnAbgefangen + bild.Erkannt + bild.Uebersehen)</p>
+                <p>falsch gelesenen Werten in kritischen Feldern wie IBAN und Betrag wurden abgefangen, bevor sie gebucht wurden: von den Prüfregeln oder vom Bildabgleich gegen das Original.</p>
+                <Stapel Normiert="true" Zeilen="Lesefehler(bild)" />
+                <p class="hinweistext">Fehlalarme: @Prozent(bild.Fehlalarmquote) der richtig gelesenen Werte.</p>
+            </article>
+        </div>
+    </section>
+}
+
+@code {
+    private List<Vorgang> _vorgaenge = [];
+    private int _offen;
+    private (Evaluationslauf Lauf, Kennzahlen Kennzahlen, List<Dokumentergebnis> Dokumente)? _lauf;
+    private VorherNachher.Nachher? _nachher;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _vorgaenge = await Vorgaenge.ListeAsync(CancellationToken.None);
+        _offen = Anzahl(Zustand.Prüffall);
+        // Der jüngste abgeschlossene Lauf; die Liste ist nach Start absteigend sortiert.
+        foreach (var l in await LaeufeDienst.ListeAsync(CancellationToken.None))
+            if (await LaeufeDienst.LadenAsync(l.Id, CancellationToken.None) is { Kennzahlen.Abgeschlossen: true } g) { _lauf = g; break; }
+        if (_lauf is { } lauf)
+            _nachher = VorherNachher.Berechnen(lauf.Kennzahlen, await Vorgaenge.BearbeitungszeitenAsync(CancellationToken.None));
+    }
+
+    private int Anzahl(params Zustand[] zustaende) => _vorgaenge.Count(v => zustaende.Contains(v.Zustand));
+
+    private IEnumerable<(string Name, string Beschreibung, int Anzahl, string Was, string? Link)> Stufen =>
+    [
+        ("Eingang", "PDF, Scan oder E-Rechnung kommt an", _vorgaenge.Count, "insgesamt", "/vorgaenge"),
+        ("Auslesen", "Lokales Modell liest die Felder; E-Rechnungen ohne Modell aus dem XML", Anzahl(Zustand.Eingegangen), "in Arbeit", null),
+        ("Prüfen", "Prüfregeln gegen Stammdaten, Bildabgleich gegen das Original", Anzahl(Zustand.Ausgelesen), "in Arbeit", null),
+        ("Prüffall", "Ein Mensch vergleicht, korrigiert, gibt frei oder lehnt ab", Anzahl(Zustand.Prüffall), "offen", "/pruefung"),
+        ("Buchung", "Die Rechnung steht im ERP", Anzahl(Zustand.Gebucht, Zustand.Freigegeben), "gebucht", null),
+    ];
+
+    private static IReadOnlyList<Segment> Verteilung(Verteilung v) =>
+    [
+        new("Ohne Mensch gebucht", v.Dunkelverarbeitung, "gut"), new("Prüffall", v.Prueffall, "warn"),
+        new("Fehlgeschlagen", v.Fehlgeschlagen, "schlecht"),
+    ];
+
+    private static List<(string, IReadOnlyList<Segment>, string)> Lesefehler(Abgleichbilanz b) =>
+        [("Lesefehler", [new("Von Prüfregeln abgefangen", b.VonRegelnAbgefangen, "info"), new("Vom Bildabgleich erkannt", b.Erkannt, "gut"),
+            new("Übersehen", b.Uebersehen, "schlecht")],
+          b.VonRegelnAbgefangen + b.Erkannt + b.Uebersehen is > 0 and var n ? Prozent((double)(b.VonRegelnAbgefangen + b.Erkannt) / n) : "–")];
+
+    private static double? Kosten(VorherNachher.Nachher n) => n.Personalkosten is { } p ? p.Wert + n.Rechenkosten : null;
+    private static string Euro(double wert) => wert.ToString("N2", Deutsch) + " €";
+}

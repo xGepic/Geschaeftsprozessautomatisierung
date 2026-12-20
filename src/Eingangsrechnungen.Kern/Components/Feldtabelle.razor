@@ -8,7 +8,7 @@
             <th scope="col">Feld</th>
             @if (Vergleich is null)
             {
-                <th scope="col">Precision</th><th scope="col">Recall</th><th scope="col">Vorhanden</th>
+                <th scope="col">Precision</th><th scope="col">Recall</th><th scope="col" class="zahl">Vorhanden</th>
             }
             else
             {
@@ -24,12 +24,12 @@
                 <th scope="row"><code>@feld</code></th>
                 @if (Vergleich is null)
                 {
-                    <td>@Prozent(a?.Precision)</td><td>@Prozent(a?.Recall)</td><td>@a?.Vorhanden</td>
+                    <td>@Anteil(a?.Precision)</td><td>@Anteil(a?.Recall)</td><td class="zahl">@a?.Vorhanden</td>
                 }
                 else
                 {
                     var b = Vergleich.GetValueOrDefault(feld);
-                    <td>@Prozent(a?.Precision)</td><td>@Prozent(b?.Precision)</td><td>@Prozent(a?.Recall)</td><td>@Prozent(b?.Recall)</td>
+                    <td>@Anteil(a?.Precision)</td><td>@Anteil(b?.Precision)</td><td>@Anteil(a?.Recall)</td><td>@Anteil(b?.Recall)</td>
                 }
             </tr>
         }
@@ -40,5 +40,11 @@
     [Parameter, EditorRequired] public string Titel { get; set; } = "";
     [Parameter, EditorRequired] public IReadOnlyDictionary<string, Feldbilanz> Felder { get; set; } = new Dictionary<string, Feldbilanz>();
     [Parameter] public IReadOnlyDictionary<string, Feldbilanz>? Vergleich { get; set; }
+
+    // Wert mit Datenbalken in der Zelle; die Zahl steht immer daneben.
+    private static RenderFragment Anteil(double? wert) => __builder =>
+    {
+        <span class="zellbalken"><span style="width:@Css((wert ?? 0) * 100)%"></span></span>@Prozent(wert)
+    };
 
 }
