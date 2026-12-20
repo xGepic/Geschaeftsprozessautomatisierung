@@ -4,12 +4,12 @@
 
 **Blocked by:** 26 (Prüfoberfläche, Kennzahlen und Dashboard zum Bildabgleich)
 
-**Status:** gemessen, Auslese-Prompt geschärft und neu gemessen; offen sind nur die Prüfminuten (Entwickler)
+**Status:** erledigt (20.12.2026)
 
 - [x] Lauf über den Testteil: Automatisierungsquote, falsche Felder in der Dunkelverarbeitung, Erkennungsrate und Fehlalarmquote des Bildabgleichs, Laufzeit, je Dokumentform
 - [x] ZUGFeRD-Realitätscheck mit `fastPath: false`
 - [x] Ergebnis mit Bewertung in diesem Ticket und im README; Abweichungen vom Ziel begründet
-- [ ] Prüfminuten aus rund 30 Prüffällen im Dashboard hinterlegt
+- [x] Prüfminuten aus rund 30 Prüffällen im Dashboard hinterlegt
 
 ## Ergebnis (18.12.2026)
 
@@ -112,3 +112,29 @@ fehlgeschlagenen Versuch (gestern 18 Minuten). Die Ursache ist nicht untersucht.
 
 Die Läufe stehen in der Datenbank: `01a28895…` (V3, nach 72 Dokumenten abgebrochen, die übrigen Jobs entfernt) und
 `01a289cc…` (V5 mit Feldlänge, vollständig).
+
+## Prüfminuten (20.12.2026)
+
+Der Entwickler hat in der neu gestalteten Prüfoberfläche (Kern `ffce76d`) 36 Prüffälle hintereinander entschieden:
+34 aus 56 Dokumenten des Testteils (`daten/pruefminuten/`, Index mod 5 = 2, also nicht die Stichprobe oben) und zwei
+ältere Einzelvorgänge. Gemessen wird vom Öffnen des Prüffalls bis zur Entscheidung.
+
+| | Anzahl | Bearbeitungszeit |
+|---|---|---|
+| Alle | 36 | **Ø 39,7 s (0,66 min)**, Median 21,8 s, Spanne 4,5–165,2 s |
+| Freigegeben (davon ein Teil mit Korrektur) | 14 | |
+| Abgelehnt | 22 | |
+
+Ablehnungsgründe: kein Rechnungsdokument (Lieferschein, Gutschrift, Zahlungserinnerung; 8), Scan unlesbar (6), IBAN
+weicht ab (3), Pflichtangabe fehlt (4, darunter zweimal die fehlende UID des Lieferanten), Dublette (1). Fälle, die
+schon auf den ersten Blick entschieden sind, dauern 5–20 s; die langen (über 2 Minuten) sind Korrekturen mehrerer Felder
+am Beleg und unlesbare Scans, bei denen erst versucht wurde zu korrigieren.
+
+**Bewertung.** Das Dashboard rechnet mit diesen Werten: Prüfkosten rund 0,28 € je Rechnung (56,3 % Prüffälle ×
+0,66 min × 45 €/h). Die Zahl ist eine Untergrenze: Der Entwickler kennt die Testdaten und musste nicht bei
+Fachabteilung oder Lieferant nachfragen. Rückfragen, Unterbrechungen und Einarbeitung eines echten Sachbearbeiters
+fehlen.
+
+Beobachtung: Fehlt die UID des Lieferanten (Fehler `pflichtangabe_fehlt`), trägt das Auslesemodell die UID des
+Empfängers ins Feld ein. Der Vorgang wird trotzdem Prüffall, aber mit dem irreführenden Grund `ust_idnr_abweichend`
+statt „Pflichtangabe fehlt“. Wie oft das vorkommt, ist nicht gezählt.
