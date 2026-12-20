@@ -326,19 +326,6 @@ Siehe [ADR 0003](adr/0003-bildabgleich-statt-confidence-schwellwert.md).
   - Spannen für die Annahmen
   - US-Werte als „US-Benchmark“ gekennzeichnet
 
-### Umsetzungsreihenfolge (Vorschlag zum Ableiten der Tickets)
-
-1. **Spike Logprobs:** Liefert Ollama mit Schema-Zwang, Bild und `think: false` Logprobs, die richtige und falsche Feldwerte unterscheiden? Ein, zwei Testrechnungen mit `qwen3.5:4b`, sonst dasselbe mit llama.cpp. Gleichzeitig Laufzeit, VRAM und Bildtokens pro A4-Seite messen. Das Ergebnis legt die Fallback-Stufe fest.
-2. Rechnungsschema (JSON-Schema), Testdatengenerator mit Stammdaten.
-3. ERP-Mock mit Adapter-Schnittstelle.
-4. Python-Extraktionsdienst.
-5. Kern: Eingang, Vorgangssteuerung, Prüfregeln, Stammdatenabgleich, Routing, Buchung, Aspire-AppHost.
-6. E-Rechnungs-Fast-Path.
-7. Prüfoberfläche.
-8. Lernschleife.
-9. Evaluationslauf, Dashboard.
-10. Umbau auf Bildabgleich (ADR 0003): Spike Prüfmodell, ein Auslese-Weg, `/abschreiben`, Routing im Kern, Prüfoberfläche und Kennzahlen, Messung.
-
 ## Testing Decisions
 
 - **Ein guter Test prüft äußeres Verhalten an einer Teststelle**, nicht die Implementierung. Er reicht ein Dokument ein und prüft, wo der Vorgang landet und was gebucht wurde. Ob eine bestimmte Regelklasse aufgerufen wurde, prüft er nicht. Interne Umbauten dürfen keine Tests brechen.
@@ -437,13 +424,6 @@ Vorbehalte:
 - Für Apache-2.0- und CC-BY-Quellen eine Datei mit Drittanbieter-Hinweisen anlegen.
 - Einen offenen deutschsprachigen Rechnungsdatensatz mit Annotationen gibt es nicht. Deshalb gibt es den eigenen Generator.
 
-### Erwartungen aus Studien zum Pipeline-Vergleich
-
-- Laut arXiv 2509.04469 schneidet der Vision-Pfad bei Scans 28–40 Punkte besser ab. Bei sauberen PDFs und kleinen Modellen gewinnt dagegen der Docling-Pfad deutlich: Gemma 3 4B erreicht 84,6 % über Docling und 45,7 % nativ.
-- Laut arXiv 2608.18289 erreicht die beste OCR+LLM-Pipeline mit offenen Modellen das Niveau der besten Vision-Modelle.
-- **Risiko für Scans:** Laut der ersten Studie verliert ein Docling-Pfad auf Scans deutlich gegen Vision. Seit ADR 0003 liest das Auslesemodell auch Scans über Docling-OCR; ob das reicht, zeigt die Messung getrennt nach Dokumentform.
-- Das stützte die frühere Voreinstellung `auto`. Seit ADR 0003 liest das Auslesemodell immer Docling-Text; das Bild prüft ein zweites Modell.
-
 ### Verworfene Alternativen
 
 - **Temporal:** stärkeres Schaufenster, aber ein zusätzlicher Container und Regeln für deterministischen Code.
@@ -455,7 +435,7 @@ Vorbehalte:
 
 ### Offene Risiken
 
-- ~~Ob Ollama Logprobs vor oder nach der Schema-Maske liefert~~: geklärt, vor der Maske ([Spike](spike-logprobs.md)).
+- **Scans über Docling-OCR:** Laut arXiv 2509.04469 liest ein Docling-Pfad Scans 28–40 Punkte schlechter als ein Vision-Pfad. Gemessen ([Ticket 27](TICKETS.md#27-messung-mit-bildabgleich)): Scans laufen seltener dunkel (7 von 28) als digitale Rechnungen (28 von 52), die falschen Felder in der Dunkelverarbeitung bleiben aber unter 1 %.
 - Gemessen: `qwen3.6:27b` liest eine Rechnung in rund 11 s, DeepSeek-OCR schreibt eine Seite in rund 17 s ab, dazu rund 12 s Umladen ([Spike](spike-pruefmodell.md)).
 - **Starke Scans:** Im Spike bestätigte das Prüfmodell dort nur 22 von 32 richtigen Werten (Fehlalarme). Wie viel Dunkelverarbeitung das kostet, misst der Evaluationslauf.
 - **Werte, die auf dem Dokument stehen, aber ins falsche Feld gelesen wurden** (UID des Empfängers als UID des Lieferanten), bestätigt der Bildabgleich. Abgefangen werden sie von den Stammdatenregeln.
