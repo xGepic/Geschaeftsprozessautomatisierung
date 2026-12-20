@@ -1,7 +1,7 @@
 # Spezifikation: Eingangsrechnungen automatisiert verarbeiten
 
-Status: ready-for-agent
-Stand: 2026-12-18
+Status: umgesetzt
+Stand: 2026-12-20
 Fachsprache: [GLOSSARY.md](GLOSSARY.md) · Architekturentscheidungen: [docs/adr/](adr/)
 
 ## Problem Statement
@@ -189,13 +189,13 @@ Eine lokal laufende Anwendung nimmt Eingangsrechnungen als PDF, Scan oder E-Rech
 
 - **`POST /auslesen`:** Die Anfrage enthält Dokument und Modellname. Die Antwort enthält:
   - Dokumenttyp, Felder und Positionen nach dem Rechnungsschema
-  - je Feld die Modell-Wahrscheinlichkeit (nur gespeichert und angezeigt, nicht zur Entscheidung genutzt) und die Fundstelle im Docling-Text
+  - je Feld die Modell-Wahrscheinlichkeit (nur gespeichert, nicht zur Entscheidung genutzt) und die Fundstelle im Docling-Text
   - Modell, Laufzeit, Ausgabetokens, Eingabetokens und GPU-Sekunden
 - **`POST /abschreiben`:** Die Anfrage enthält Dokument und Prüfmodell. Der Dienst rendert jede Seite mit 150 dpi, schneidet sie in fünf überlappende Streifen (je 30 % der Seitenhöhe, versetzt um 17,5 %) und lässt jeden Streifen vom Prüfmodell abschreiben (`Free OCR.`, höchstens 800 Tokens, `temperature: 0`). Die Antwort enthält je Streifen Seite, oben, unten (Anteile der Seite) und den Text, dazu Modell, Digest, Laufzeit und GPU-Sekunden. Das Prüfmodell bekommt keinen Wert vorgegeben; **ob ein Feld bestätigt ist, entscheidet der Kern** ([Spike](spike-pruefmodell.md)).
 - Ein Endpunkt für Seitenbilder: dasselbe Rendering wie im Bildabgleich, damit die Prüfoberfläche Fundstellen über dem Original einzeichnen kann. Zustandslos, ohne Fachlogik.
 - **Wer welches Modell wann aufruft, entscheidet der Kern.** Pro Vorgang ruft er `/auslesen` und danach, wenn nötig, `/abschreiben` auf.
 - **Text aus dem Dokument:** Docling (MIT, Version gepinnt) mit `do_table_structure` und TableFormer `ACCURATE`, OCR-Engine Tesseract CLI mit `deu` aus `tessdata_best`, Layout-Modell auf CUDA. Digitale PDFs nutzen die Textschicht, Scans und Bildbereiche gehen in die OCR. Ans Auslesemodell geht Docling-Markdown, die Fundstellen kommen aus dem DoclingDocument-JSON. Einen Vision-Pfad, bei dem das Auslesemodell das Bild bekommt, gibt es nicht.
-- **Seitenbilder** für den Bildabgleich werden mit 150–200 dpi gerendert.
+- **Seitenbilder** für den Bildabgleich und die Prüfoberfläche werden mit 150 dpi gerendert.
 - **Modellaufruf:** Ollama über die OpenAI-kompatible API, damit ein Wechsel zu llama.cpp `llama-server` nur eine Konfigurationsänderung ist. Das Auslesen setzt Schema-Zwang (`format` bzw. `response_format`), `reasoning_effort: "none"` (Ollama ignoriert `think: false` über `/v1`, siehe [Spike](spike-logprobs.md)), `temperature: 0` und `logprobs: true`. Das Abschreiben läuft über Ollamas native API `/api/generate` mit `images` und `temperature: 0`: Über die OpenAI-kompatible API gehen die Steuerzeichen von DeepSeek-OCR verloren ([Spike](spike-pruefmodell.md)).
 - **Modelle:** Auslesen mit `qwen3.6:27b` (`Extraktion:Modell`), Bildabgleich mit DeepSeek-OCR (`Extraktion:Pruefmodell`, `deepseek-ocr:latest`, 3,3B, F16). Beide passen nicht gleichzeitig in 24 GB; Ollama lädt je Vorgang um (rund 12 s). Alle Tags sind per Digest gepinnt: `qwen3.6:27b` `bcbdbd4bcf86…` (volle Digests im [Spike](spike-logprobs.md)), `deepseek-ocr:latest` `0e7b018b8a22…` ([Spike](spike-pruefmodell.md)). Für die Entwicklung kann ein kleineres Auslesemodell eingestellt werden.
 - Die Modell-Wahrscheinlichkeit pro Feld ist die kleinste Token-Wahrscheinlichkeit innerhalb des Feldwerts.
@@ -236,7 +236,7 @@ Siehe [ADR 0003](adr/0003-bildabgleich-statt-confidence-schwellwert.md).
 
 - Leere kritische Felder werden nicht abgeglichen; fehlende Pflichtangaben fangen die Prüfregeln.
 - Nach einer Korrektur in der Prüfoberfläche laufen die Prüfregeln erneut, der Bildabgleich nicht: Der Sachbearbeiter hat das Original gesehen.
-- Es gibt **keine Eskalation, keine Schwellwerte und keine Kalibrierung**. Die Modell-Wahrscheinlichkeiten werden gespeichert und angezeigt, entscheiden aber nichts.
+- Es gibt **keine Eskalation, keine Schwellwerte und keine Kalibrierung**. Die Modell-Wahrscheinlichkeiten werden gespeichert, entscheiden aber nichts.
 - Fast-Path-Vorgänge haben keinen Bildabgleich: Das XML ist maßgeblich. Sie unterliegen denselben Prüfregeln. Einzige Ausnahme: Eine E-Rechnung ohne Positionen (nur Summen je Steuersatz, Rechnungsdatum bis 31.12.2027) wird ohne die Positionsregeln geprüft. Bei ZUGFeRD MINIMUM und BASIC WL kommen nur die Positionen aus dem Auslesen; abgeglichen werden nur kritische Felder, die nicht aus dem XML stammen.
 
 ### ERP-Mock und Adapter
@@ -348,7 +348,7 @@ Siehe [ADR 0003](adr/0003-bildabgleich-statt-confidence-schwellwert.md).
   - Fehlerverhalten
 - **Modellqualität wird nicht in Tests gemessen**, sondern im **Evaluationslauf** gegen die Ground Truth. Das ist eine Messung, kein Bestanden/Nicht-bestanden-Test.
 - **Testdatengenerator:** ein eingebauter Selbstcheck pro erzeugtem Dokument. Er stellt sicher, dass die Summen der Ground Truth konsistent sind (außer bei absichtlichen Summenfehlern) und die erwarteten Regelverstöße zu den eingebauten Fehlern passen.
-- **Vorhandene Tests:** keine, das Repository ist leer. Teststelle 1 nutzt ASP.NET-Integrationstests (WebApplicationFactory) mit Testcontainers für SQL Server. Teststelle 2 nutzt pytest mit dem FastAPI-TestClient.
+- **Werkzeuge:** Teststelle 1 nutzt ASP.NET-Integrationstests (WebApplicationFactory) mit Testcontainers für SQL Server. Teststelle 2 nutzt pytest mit dem FastAPI-TestClient.
 
 ## Out of Scope
 
@@ -409,11 +409,11 @@ Vorbehalte:
   - FactoorSharp ist kommerziell.
   - International.EInvoicing (MIT) und pax.XRechnung.NET (MIT) sind sehr jung.
 
-  Vor der Umsetzung sollte die Lage erneut geprüft werden. Python-Referenz für die Erkennung: `factur-x` (Akretion, BSD).
+  Python-Referenz für die Erkennung: `factur-x` (Akretion, BSD).
 
 ### Testdaten-Quellen und Lizenzen
 
-- **ZUGFeRD/corpus** (Apache-2.0, ca. 150 PDFs): Vor der Auswahl prüfen, dass keine echten Firmendaten enthalten sind, denn laut README enthält der Corpus auch „real“ Rechnungen. Die absichtlich fehlerhaften Dateien taugen nur als Testfälle für die Prüfregeln, nicht als Ground Truth.
+- **ZUGFeRD/corpus** (Apache-2.0, ca. 150 PDFs): Laut README enthält der Corpus auch echte Rechnungen; die Auswahl ist auf echte Firmendaten geprüft ([ZUGFeRD-Realitätscheck](zugferd-realitaetscheck.md)). Die absichtlich fehlerhaften Dateien taugen nur als Testfälle für die Prüfregeln, nicht als Ground Truth.
 - **KoSIT xrechnung-testsuite** (Apache-2.0): nur für den Fast-Path.
 - **Nicht verwenden:**
   - DocILE: nur auf Antrag und nur für Forschung
@@ -421,7 +421,7 @@ Vorbehalte:
   - XFUND: CC BY-NC-SA
   - SROIE: Lizenz unklar
   - FeRD-Musterpakete: Nutzungsbedingungen unklar, nicht ins Repo legen
-- Für Apache-2.0- und CC-BY-Quellen eine Datei mit Drittanbieter-Hinweisen anlegen.
+- Die Drittanbieter-Hinweise stehen in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 - Einen offenen deutschsprachigen Rechnungsdatensatz mit Annotationen gibt es nicht. Deshalb gibt es den eigenen Generator.
 
 ### Verworfene Alternativen
@@ -437,7 +437,7 @@ Vorbehalte:
 
 - **Scans über Docling-OCR:** Laut arXiv 2509.04469 liest ein Docling-Pfad Scans 28–40 Punkte schlechter als ein Vision-Pfad. Gemessen ([Ticket 27](TICKETS.md#27-messung-mit-bildabgleich)): Scans laufen seltener dunkel (7 von 28) als digitale Rechnungen (28 von 52), die falschen Felder in der Dunkelverarbeitung bleiben aber unter 1 %.
 - Gemessen: `qwen3.6:27b` liest eine Rechnung in rund 11 s, DeepSeek-OCR schreibt eine Seite in rund 17 s ab, dazu rund 12 s Umladen ([Spike](spike-pruefmodell.md)).
-- **Starke Scans:** Im Spike bestätigte das Prüfmodell dort nur 22 von 32 richtigen Werten (Fehlalarme). Wie viel Dunkelverarbeitung das kostet, misst der Evaluationslauf.
+- **Starke Scans:** Im Spike bestätigte das Prüfmodell dort nur 22 von 32 richtigen Werten. In der Messung (Ticket 27) liefen 3 von 13 starken Scans dunkel; Fehlalarme des Bildabgleichs gab es keine, die übrigen wurden schon wegen Regelverstößen Prüffall, meist durch Lesefehler der OCR.
 - **Werte, die auf dem Dokument stehen, aber ins falsche Feld gelesen wurden** (UID des Empfängers als UID des Lieferanten), bestätigt der Bildabgleich. Abgefangen werden sie von den Stammdatenregeln.
 - Die Modell-Benchmarks stammen von den Herstellern, Belege für deutsche Rechnungen gibt es nicht. Genau das misst der Evaluationslauf.
 - Tesseract kann auf Scans ohne Vorverarbeitung schwanken. RapidOCR ist eine GPU-Alternative, die Erkennung deutscher Umlaute ist ungetestet.

@@ -2,6 +2,8 @@
 
 Stand 2026-12-17 · RTX 4090 (24 GB) · Ollama 0.40.23 nativ unter Windows
 
+> Überholt durch [ADR 0003](adr/0003-bildabgleich-statt-confidence-schwellwert.md): Die Wahrscheinlichkeiten werden nur noch gespeichert und entscheiden nichts; Eskalation und Schwellwerte gibt es nicht. Gültig bleiben die Befunde 1–3 und die Messwerte.
+
 ## Ergebnis
 
 **Fallback-Stufe 1 (Ollama-Logprobs) gilt.** Ollama liefert über die OpenAI-kompatible API mit Schema-Zwang, Bild und abgeschaltetem Thinking Logprobs pro Token. Die kleinste Token-Wahrscheinlichkeit im Feldwert trennt zufällige Lesefehler gut. Systematische Fehler, die das Modell mit hoher Sicherheit macht, trennt sie nicht. Die fängt aber nicht das Modellsignal, sondern die auslesebedingten Prüfregeln.
@@ -38,6 +40,6 @@ Volle Digests: `qwen3.5:4b` `d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574b
 
 ## Grenzen
 
-- Drei synthetische Seiten mit Unschärfe, 26 Felder je Seite. Das zeigt, dass das Signal funktioniert, ist aber keine Kalibrierung. Schwellwerte bestimmt Ticket 17 auf dem Kalibrierungsteil.
+- Drei synthetische Seiten mit Unschärfe, 26 Felder je Seite. Das zeigt, dass das Signal funktioniert, ist aber keine Kalibrierung.
 - Während der Messung liefen andere GPU-Programme. Die Laufzeiten sind deshalb eher zu hoch.
 - Die kleine Stichprobe stützt den Befund der ConfBench-Studie (arXiv 2608.01792, AUROC 0,62 für Logprobs bei Qwen 3.6-27B): Das Modellsignal allein reicht nicht, erst mit Formatprüfung und Regeln wird daraus eine brauchbare Confidence.

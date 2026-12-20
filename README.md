@@ -1,88 +1,109 @@
 # Eingangsrechnungen automatisiert verarbeiten
 
-Lokale Demo: Eingangsrechnungen hochladen, mit einem lokalen Modell auslesen und im ERP-Mock buchen.
-Fachsprache: [docs/GLOSSARY.md](docs/GLOSSARY.md) · Spezifikation: [docs/SPEC.md](docs/SPEC.md) · Lizenzen Dritter: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+Eine lokale Demo: Rechnungen hochladen, von einem KI-Modell auf dem eigenen Rechner auslesen lassen, automatisch prüfen
+und in einem Test-ERP buchen. Nur unklare Rechnungen landen bei einem Menschen.
+
+Mehr dazu: [Spezifikation](docs/SPEC.md) · [Fachbegriffe](docs/GLOSSARY.md) · [Tickets](docs/TICKETS.md) ·
+[Lizenzen Dritter](THIRD_PARTY_NOTICES.md)
+
+## So funktioniert es
+
+1. **Hochladen:** Eine Rechnung kommt als PDF, Scan oder E-Rechnung (XML) herein.
+2. **Auslesen:** E-Rechnungen liest das System direkt aus dem XML, ohne Modell. Alle anderen Dokumente macht Docling zu
+   Text (bei Scans per Texterkennung), und das Modell `qwen3.6:27b` liest daraus die Rechnungsfelder aus.
+3. **Prüfen:** Feste Regeln prüfen die Rechnung: Stimmen die Summen? Fehlen Pflichtangaben? Ist der Lieferant bekannt?
+   Passt die Bestellung? Wurde die Rechnung schon gebucht?
+4. **Bildabgleich:** Ist keine Regel verletzt, schreibt ein zweites Modell (`deepseek-ocr`) das Dokument ab. Das System
+   sucht jeden wichtigen Wert (Lieferant, Rechnungsnummer, Datum, Beträge, IBAN usw.) in diesem Text.
+5. **Buchen oder vorlegen:** Ist alles bestätigt, bucht das System die Rechnung selbst. Sonst wird sie ein **Prüffall**:
+   Ein Mensch sieht das Original neben den ausgelesenen Feldern und gibt frei, korrigiert oder lehnt ab.
+
+Mahnungen und andere Dokumente (z. B. Lieferscheine) werden nie automatisch gebucht. Das System lehnt auch nie selbst ab.
 
 ## Starten
 
-Voraussetzungen: .NET SDK 10+, Docker Desktop (SQL Server), [uv](https://docs.astral.sh/uv/), Ollama nativ unter Windows mit
-`ollama pull qwen3.6:27b` und `ollama pull deepseek-ocr`, Tesseract für gescannte Dokumente und eine NVIDIA-GPU
-(Einrichtung: [extraktion/README.md](extraktion/README.md)).
+Du brauchst:
+
+- .NET SDK 10 oder neuer
+- Docker Desktop (für SQL Server)
+- [uv](https://docs.astral.sh/uv/) (für die Python-Teile)
+- Ollama mit den beiden Modellen: `ollama pull qwen3.6:27b` und `ollama pull deepseek-ocr`
+- eine NVIDIA-Grafikkarte mit 24 GB
+- Tesseract für Scans (Einrichtung: [extraktion/README.md](extraktion/README.md))
+
+Testdaten und Stammdaten einmal erzeugen, dann alles starten:
 
 ```sh
+cd generator && uv run playwright install chromium && uv run testdaten && cd ..
 dotnet run --project src/Eingangsrechnungen.AppHost
 ```
 
-Der AppHost startet SQL Server, ERP-Mock, Kern und den Python-Extraktionsdienst; die Konsole zeigt den Link zum Aspire-Dashboard.
+Der zweite Befehl startet SQL Server, Test-ERP, Kern und Extraktionsdienst. Die Konsole zeigt den Link zum
+Aspire-Dashboard mit Logs und Traces.
 
-| | Adresse |
+| Was | Adresse |
 |---|---|
-| Oberfläche (Upload, Vorgänge) | https://localhost:7258 |
-| Prüfoberfläche (offene Prüffälle) | https://localhost:7258/pruefung |
-| Vorgangs-API (dazu `POST {id}/freigabe`, `POST {id}/ablehnung` mit `{"begruendung"}`, `POST {id}/korrektur/pruefung` und `POST {id}/korrektur` mit `{"rechnung"}`, jeweils optional `"bearbeitungszeitSekunden"`, `GET {id}/original`) | https://localhost:7258/api/vorgaenge |
-| Hangfire-Dashboard | https://localhost:7258/hangfire |
-| ERP-Mock-Buchungen | http://localhost:5103/buchungen |
+| Oberfläche: hochladen, Vorgänge ansehen | https://localhost:7258 |
+| Prüffälle bearbeiten | https://localhost:7258/pruefung |
+| Evaluationsläufe | https://localhost:7258/laeufe |
+| Dashboard (Vorher-Nachher) | https://localhost:7258/dashboard |
+| Hangfire (Hintergrundjobs) | https://localhost:7258/hangfire |
+| Buchungen im Test-ERP | http://localhost:5103/buchungen |
+| API der Vorgänge | https://localhost:7258/api/vorgaenge |
 
-Eine andere Modell-API (z. B. llama.cpp) setzt `ModellApiUrl` in `src/Eingangsrechnungen.AppHost/appsettings.json`.
-**Auslesen:** Jedes PDF und jeder Scan nimmt denselben Weg (ADR 0003): Docling macht das Dokument zu Text (Textschicht, sonst
-Tesseract-OCR), das Modell `Extraktion:Modell` (Voreinstellung `qwen3.6:27b`) liest daraus die Rechnung aus. Die
-Modell-Wahrscheinlichkeiten werden gespeichert, entscheiden aber nichts.
-**Routing:** Mit einem Verstoß gegen eine Prüfregel wird der Vorgang sofort Prüffall. Sonst folgt der **Bildabgleich**: Das
-Prüfmodell `Extraktion:Pruefmodell` (Voreinstellung `deepseek-ocr`) schreibt das Dokument in Streifen ab, der Kern sucht
-jedes kritische Feld darin (Schreibweise an Wortgrenzen, ohne Leerraum, ohne Groß-/Kleinschreibung). Sind alle bestätigt,
-wird gebucht, sonst Prüffall mit `nicht_im_bild_bestaetigt` je unbestätigtem Feld. Ereignisse „Geprüft“ (Modell,
-Verstöße) und „Abgeglichen“ (je Feld Wert, Zeile, Fundstelle; dazu der abgeschriebene Text). Kein Abgleich im Fast-Path und
-nach einer Korrektur; die Kopfdaten aus dem XML eines ZUGFeRD-Teilprofils gleicht er nicht ab. Ollama tauscht dafür je
-Dokument das Modell (einige Sekunden).
-**Fast-Path:** XRechnung (UBL, CII), ZUGFeRD/Factur-X-PDFs und ebInterface 6.0/6.1 liest der Kern ohne Python-Dienst direkt aus dem XML (Pipeline
-`fastpath`, dieselben Regeln). Geprüft wird gegen die XSD von CII D16B, UBL 2.1 und ebInterface
-(`src/Eingangsrechnungen.Kern/ERechnung/xsd`). Ungültiges XML, Schemaverstöße und unbekannte Profile werden Prüffall
-(`e_rechnung_ungueltig`). Bei ZUGFeRD MINIMUM und BASIC WL gelten die Kopfdaten (BASIC WL: auch die Steuerzeilen) aus dem XML, die Positionen liest der
-Extraktionsdienst. Reine XML-Rechnungen zeigt die Prüfoberfläche statt des Originals als lesbare Felder.
-Originaldokumente liegen unter `daten/originale/`, benannt nach ihrem SHA-256-Hash.
+Die API kann dasselbe wie die Prüfoberfläche: `POST /api/vorgaenge/{id}/freigabe`, `/ablehnung` (mit `{"begruendung"}`) und
+`/korrektur` (mit `{"rechnung"}`).
 
-**Stammdaten:** Der ERP-Mock importiert beim Start `daten/testdaten/stammdaten.json` (vorher `cd generator && uv run testdaten`),
-aber nur in eine leere Datenbank. Ersetzen: `curl -X PUT http://localhost:5103/stammdaten -H "Content-Type: application/json" --data-binary @daten/testdaten/stammdaten.json`.
-Ohne Stammdaten ist jeder Lieferant unbekannt und jeder Vorgang ein Prüffall.
+## Gut zu wissen
 
-**Prüfregeln:** Die Regel „Datum plausibel“ (nicht in der Zukunft, nicht älter als 12 Monate) misst am heutigen Tag.
-Für die erzeugten Testdaten muss der Kern den Stichtag des Datensatzes nutzen: `Pruefung__Stichtag=2026-12-15`
-(Einstellung `Pruefung:Stichtag`), sonst veralten die Rechnungsdaten.
+- **Stammdaten:** Das Test-ERP lädt beim ersten Start `daten/testdaten/stammdaten.json`. Ohne Stammdaten ist jeder
+  Lieferant unbekannt und jede Rechnung ein Prüffall. Neu laden:
+  `curl -X PUT http://localhost:5103/stammdaten -H "Content-Type: application/json" --data-binary @daten/testdaten/stammdaten.json`
+- **Datum der Testdaten:** Rechnungen älter als 12 Monate gelten als verdächtig. Die Testdaten sind auf den 15.12.2026
+  datiert. Damit sie später nicht veralten, die Einstellung `Pruefung__Stichtag=2026-12-15` setzen.
+- **Originale** liegen unter `daten/originale/`, benannt nach ihrem SHA-256-Hash. Lädt man dieselbe Datei zweimal hoch,
+  entsteht kein zweiter Vorgang.
+- **Anderes Modell-Backend** (z. B. llama.cpp): `ModellApiUrl` in `src/Eingangsrechnungen.AppHost/appsettings.json`.
+- **E-Rechnungen:** XRechnung (UBL, CII), ZUGFeRD/Factur-X und ebInterface 6.0/6.1. Ungültige Dateien werden Prüffall.
 
-**Dokumenttypen:** Rechnungen und Gutschriften werden geprüft und gebucht; der ERP-Mock speichert den Dokumenttyp.
-Mahnungen und Sonstiges werden nie gebucht, sondern Prüffall (`mahnung` mit Hinweis, ob die gemahnte Rechnung
-gebucht ist, bzw. `kein_rechnungsdokument`).
+## Messen
 
-**Evaluationsläufe** (Seite `/laeufe`, Dashboard unter `/dashboard`): Ein Lauf liest einen Ordner unter `daten/` mit Ground
-Truth je Dokument ein, etwa `curl -X POST <kern>/api/laeufe -H "Content-Type: application/json" -d '{"ordner":"testdaten/dokumente","teil":"kalibrierung","jedes":3}'`
-(dazu optional `"modell"`, `"pruefmodell"`, `"fastPath": false`, `"korrekturen": true` für das Korrektur-Testset).
-Jeder Lauf bucht in einen eigenen Mandanten des ERP-Mocks und nutzt den Stichtag seiner Ground Truth; in der Prüfoberfläche
-erscheinen nur Vorgänge ohne Lauf. `POST /api/vorgaenge/import` mit `{"ordner": ...}` reicht einen Ordner als gewöhnliche Vorgänge ein.
-Korrigierte Vorgänge des Betriebs bilden das Korrektur-Testset; als Beispiele gehen sie an kein Modell.
-Je kritischem Feld zählt der Lauf erkannte, übersehene und fälschlich gemeldete Lesefehler des Bildabgleichs
-(Erkennungsrate, Fehlalarmquote) und die Lesefehler, die schon die Prüfregeln abgefangen haben; alle Kennzahlen auch je
-Dokumentform (`nachForm`). Die Prüfoberfläche markiert im Bild nicht bestätigte Felder gelb.
-**Messung (Ticket 27, 80 Dokumente des Testteils):** Mit dem am Kalibrierungsteil geschärften Auslese-Prompt 43,8 %
-Dunkelverarbeitung (vorher 27,5 %), 0,6 % falsche Felder darin (keines davon kritisch), kein Fehlalarm des Bildabgleichs.
-Für Rechnungsnummer und Rechnungsdatum ist er die einzige Absicherung: Von 173 absichtlich verfälschten Werten erkennt er
-171; übersehen hat er nur zwei Daten, die als Leistungsdatum auf derselben Rechnung stehen
-([Ticket 28](docs/TICKETS.md#28-erkennungsrate-des-bildabgleichs-belegen)).
-Ein Prüffall dauerte im Mittel 40 Sekunden (Median 22 s, gemessen an 36 vom Entwickler selbst entschiedenen Fällen, ohne
-Rückfragen); das Dashboard rechnet daraus Prüfkosten von rund 0,28 € je Rechnung.
-Jedes Textfeld ist für das Modell auf 300 Zeichen begrenzt, jede Antwort auf 4096 Tokens: Das verhindert
-Wiederholungsschleifen. Details und Bewertung in [Ticket 27](docs/TICKETS.md#27-messung-mit-bildabgleich).
+Ein **Evaluationslauf** verarbeitet Testrechnungen, deren richtige Werte bekannt sind, und vergleicht das Ergebnis. Start
+über die Seite `/laeufe` oder per API:
 
-**ERP-Ausfälle vorführen:** Der ERP-Mock stört auf Wunsch die Aufrufe des Kerns (nicht den Stammdatenimport):
-`Stoerung__Fehlerquote` (Anteil 0–1 mit 503 vor der Verarbeitung), `Stoerung__AntwortVerloren` (Anteil 0–1: gebucht,
-aber 503 zurück) und `Stoerung__VerzoegerungMs` (ab 10 000 ms bricht der Kern jeden Aufruf ab). Hangfire wiederholt gescheiterte Schritte (`Hangfire__Wiederholungen`,
-Standard 10, mit wachsenden Abständen; `Hangfire__WartezeitSekunden` setzt einen festen Abstand). Scheitert auch der
-letzte Versuch, wird der Vorgang `Fehlgeschlagen`; „Requeue“ im Hangfire-Dashboard (Failed Jobs) nimmt ihn
-wieder auf (mit genau einem Versuch, Hangfire zählt die Wiederholungen weiter). Dank Idempotenz-Key (Vorgangs-ID) entsteht trotzdem genau eine Buchung je Vorgang.
+```sh
+curl -X POST https://localhost:7258/api/laeufe -H "Content-Type: application/json" -d '{"ordner":"testdaten/dokumente","teil":"test","jedes":5}'
+```
+
+Jeder Lauf bucht getrennt vom normalen Betrieb und erscheint nicht bei den Prüffällen. Die Ergebnisse zeigt das Dashboard.
+
+**Ergebnis** (80 Testrechnungen, Details in [Ticket 27](docs/TICKETS.md#27-messung-mit-bildabgleich)):
+
+- 44 % der Rechnungen liefen ganz ohne Menschen durch.
+- Davon waren 0,6 % der Felder falsch, keines davon ein wichtiges Feld. Ziel war höchstens 1 %, so viel wie beim Abtippen
+  von Hand.
+- Der Bildabgleich hat keinen Fehlalarm ausgelöst. Von 173 absichtlich verfälschten Rechnungsnummern und -daten hat er
+  171 erkannt ([Ticket 28](docs/TICKETS.md#28-erkennungsrate-des-bildabgleichs-belegen)).
+- Ein Prüffall dauerte im Mittel 40 Sekunden (gemessen an 36 Fällen). Das kostet rund 0,28 € je Rechnung.
+
+## Ausfälle des ERP vorführen
+
+Das Test-ERP kann absichtlich Fehler erzeugen:
+
+| Einstellung | Wirkung |
+|---|---|
+| `Stoerung__Fehlerquote` (0–1) | Anteil der Aufrufe, die mit Fehler 503 scheitern |
+| `Stoerung__AntwortVerloren` (0–1) | Anteil der Buchungen, die gelingen, aber trotzdem 503 melden |
+| `Stoerung__VerzoegerungMs` | Verzögerung je Aufruf; ab 10 000 ms bricht der Kern ab |
+
+Hangfire wiederholt gescheiterte Schritte bis zu 10-mal (`Hangfire__Wiederholungen`). Scheitert auch der letzte Versuch,
+wird der Vorgang `Fehlgeschlagen`. Im Hangfire-Dashboard lässt er sich unter „Failed Jobs“ mit „Requeue“ neu starten.
+Jede Rechnung wird trotzdem nur einmal gebucht, weil jede Buchung die Vorgangs-ID als Schlüssel mitschickt.
 
 ## Tests
 
 ```sh
-dotnet test                       # Teststelle 1: Kern + ERP-Mock, SQL Server per Testcontainers (Docker nötig)
-cd extraktion && uv run pytest    # Teststelle 2: Python-Extraktionsdienst
-cd generator && uv run pytest     # Testdatengenerator (Testdaten erzeugen: siehe generator/README.md)
+dotnet test                       # Kern und Test-ERP, SQL Server per Testcontainers (Docker nötig)
+cd extraktion && uv run pytest    # Extraktionsdienst
+cd generator && uv run pytest     # Testdatengenerator
 ```

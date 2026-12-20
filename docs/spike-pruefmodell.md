@@ -86,5 +86,6 @@ nur ein Drittel der richtigen Werte und braucht viermal so lange; der Kern-Vergl
 Nicht übernommen: Rechtecke je Wert. Die Fundstelle eines bestätigten Werts ist der Streifen (Seite, oben, unten); die
 genaue Fundstelle für die Prüfoberfläche liefert weiter Docling.
 
-Offen für die Messung (Ticket 27): die Fehlalarmquote auf dem Testteil, vor allem bei starken Scans, und ob die
-Erkennungsrate bei echten Lesefehlern des Auslesemodells so hoch bleibt wie bei den absichtlich verfälschten Werten.
+Beantwortet in [Ticket 27 und 28](TICKETS.md#27-messung-mit-bildabgleich): Auf dem Testteil gab es keinen Fehlalarm (349 bestätigte
+Felder), von 173 absichtlich verfälschten Rechnungsnummern und -daten erkannte der Abgleich 171. Echte Lesefehler des
+Auslesemodells erreichten den Abgleich nicht, die Prüfregeln fingen sie vorher ab.
