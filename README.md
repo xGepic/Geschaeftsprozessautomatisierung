@@ -66,11 +66,11 @@ Dokumentform (`nachForm`). Die Prüfoberfläche markiert im Bild nicht bestätig
 Dunkelverarbeitung (vorher 27,5 %), 0,6 % falsche Felder darin (keines davon kritisch), kein Fehlalarm des Bildabgleichs.
 Für Rechnungsnummer und Rechnungsdatum ist er die einzige Absicherung: Von 173 absichtlich verfälschten Werten erkennt er
 171; übersehen hat er nur zwei Daten, die als Leistungsdatum auf derselben Rechnung stehen
-([Ticket 28](docs/issues/28-erkennungsrate-bildabgleich.md)).
+([Ticket 28](docs/TICKETS.md#28-erkennungsrate-des-bildabgleichs-belegen)).
 Ein Prüffall dauerte im Mittel 40 Sekunden (Median 22 s, gemessen an 36 vom Entwickler selbst entschiedenen Fällen, ohne
 Rückfragen); das Dashboard rechnet daraus Prüfkosten von rund 0,28 € je Rechnung.
 Jedes Textfeld ist für das Modell auf 300 Zeichen begrenzt, jede Antwort auf 4096 Tokens: Das verhindert
-Wiederholungsschleifen. Details und Bewertung in [docs/issues/27-messung-bildabgleich.md](docs/issues/27-messung-bildabgleich.md).
+Wiederholungsschleifen. Details und Bewertung in [Ticket 27](docs/TICKETS.md#27-messung-mit-bildabgleich).
 
 **ERP-Ausfälle vorführen:** Der ERP-Mock stört auf Wunsch die Aufrufe des Kerns (nicht den Stammdatenimport):
 `Stoerung__Fehlerquote` (Anteil 0–1 mit 503 vor der Verarbeitung), `Stoerung__AntwortVerloren` (Anteil 0–1: gebucht,
