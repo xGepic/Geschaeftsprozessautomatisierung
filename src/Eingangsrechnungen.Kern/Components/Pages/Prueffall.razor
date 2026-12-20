@@ -141,7 +141,14 @@ else
         </nav>
     </div>
 
-    @if (Offen)
+    @if (Offen && Vorfuehrung.Ist(_vorgang))
+    {
+        <section class="aktionen" aria-label="Entscheidung">
+            <p class="hinweistext"><strong>Vorführfall.</strong> @(_gruende.Count == 0 ? "Alle Felder sind richtig ausgelesen." : "Die Rechnung enthält einen eingebauten Fehler.")
+                Felder lassen sich anklicken und ändern; Freigeben und Ablehnen sind gesperrt, damit der Fall offen bleibt.</p>
+        </section>
+    }
+    else if (Offen)
     {
         <section class="aktionen" aria-label="Entscheidung">
             @if (_restverstoesse is { } rest)

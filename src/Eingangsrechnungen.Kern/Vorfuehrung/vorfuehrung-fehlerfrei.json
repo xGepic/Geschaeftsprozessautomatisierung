@@ -1,0 +1,293 @@
+{
+ "extraktion": {
+  "rechnung": {
+   "dokumenttyp": "Rechnung",
+   "kopfdaten": {
+    "lieferant": {
+     "name": "Landl & Pfeiffer AG",
+     "anschrift": "Daniel-Hörmann-Ring 533, 2586 Groß-Enzersdorf"
+    },
+    "ust_idnr": "ATU11280594",
+    "steuernummer": null,
+    "empfaenger": {
+     "name": "Engel & Baldauf e.V.",
+     "anschrift": "Jasper-Hafner-Platz 838, 7379 Altheim",
+     "uid": "ATU43321810"
+    },
+    "rechnungsnummer": "R202600111",
+    "rechnungsdatum": "2026-11-22",
+    "leistungszeitraum": {
+     "von": "2026-11-22",
+     "bis": "2026-11-22"
+    },
+    "bestellnummer": "45000106",
+    "waehrung": "EUR",
+    "steuern": [
+     {
+      "steuersatz": 20.0,
+      "nettobetrag": 1572.98,
+      "steuerbetrag": 314.6
+     }
+    ],
+    "bruttobetrag": 1887.58,
+    "iban": "AT402260256342160733",
+    "faelligkeitsdatum": "2026-12-22"
+   },
+   "positionen": [
+    {
+     "beschreibung": "Toner schwarz",
+     "menge": 18.0,
+     "einheit": "Stk",
+     "einzelpreis_netto": 86.01,
+     "steuersatz": 20.0,
+     "betrag_netto": 1548.18
+    },
+    {
+     "beschreibung": "Schutzhandschuhe",
+     "menge": 4.0,
+     "einheit": "Paar",
+     "einzelpreis_netto": 6.2,
+     "steuersatz": 20.0,
+     "betrag_netto": 24.8
+    }
+   ]
+  },
+  "wahrscheinlichkeiten": {
+   "/dokumenttyp": 0.9673649676359501,
+   "/kopfdaten/lieferant/name": 0.9840282793139394,
+   "/kopfdaten/lieferant/anschrift": 0.9950218202577754,
+   "/kopfdaten/ust_idnr": 0.9980134963134762,
+   "/kopfdaten/steuernummer": 0.9826573733483941,
+   "/kopfdaten/empfaenger/name": 0.9995405674099672,
+   "/kopfdaten/empfaenger/anschrift": 0.999813020235385,
+   "/kopfdaten/empfaenger/uid": 0.9995873570469435,
+   "/kopfdaten/rechnungsnummer": 0.9999530315406621,
+   "/kopfdaten/rechnungsdatum": 0.9995007514805884,
+   "/kopfdaten/leistungszeitraum/von": 0.999876856805092,
+   "/kopfdaten/leistungszeitraum/bis": 0.999876976014259,
+   "/kopfdaten/bestellnummer": 0.999835729603233,
+   "/kopfdaten/waehrung": 0.9991210102844065,
+   "/kopfdaten/steuern/0/steuersatz": 0.6087055886311982,
+   "/kopfdaten/steuern/0/nettobetrag": 0.9858810901011275,
+   "/kopfdaten/steuern/0/steuerbetrag": 0.47996364886595694,
+   "/kopfdaten/bruttobetrag": 0.9990887641903359,
+   "/kopfdaten/iban": 0.9992239475267773,
+   "/kopfdaten/faelligkeitsdatum": 0.9998167157230212,
+   "/positionen/0/beschreibung": 0.9996470212939861,
+   "/positionen/0/menge": 0.5035447960092215,
+   "/positionen/0/einheit": 0.9998548030918321,
+   "/positionen/0/einzelpreis_netto": 0.9998991489409557,
+   "/positionen/0/steuersatz": 0.9998537302045333,
+   "/positionen/0/betrag_netto": 0.999767720701074,
+   "/positionen/1/beschreibung": 0.9999964237213419,
+   "/positionen/1/menge": 0.9999599456769135,
+   "/positionen/1/einheit": 0.9993756413433478,
+   "/positionen/1/einzelpreis_netto": 0.9548764814206581,
+   "/positionen/1/steuersatz": 0.9999823570243526,
+   "/positionen/1/betrag_netto": 0.9998468160679403
+  },
+  "fundstellen": {
+   "/dokumenttyp": {
+    "seite": 1,
+    "links": 0.0957,
+    "oben": 0.2836,
+    "rechts": 0.2269,
+    "unten": 0.3012
+   },
+   "/kopfdaten/lieferant/name": {
+    "seite": 1,
+    "links": 0.2776,
+    "oben": 0.0759,
+    "rechts": 0.723,
+    "unten": 0.1053
+   },
+   "/kopfdaten/lieferant/anschrift": {
+    "seite": 1,
+    "links": 0.2776,
+    "oben": 0.0759,
+    "rechts": 0.723,
+    "unten": 0.1053
+   },
+   "/kopfdaten/empfaenger/name": {
+    "seite": 1,
+    "links": 0.0957,
+    "oben": 0.1862,
+    "rechts": 0.3838,
+    "unten": 0.2279
+   },
+   "/kopfdaten/rechnungsnummer": {
+    "seite": 1,
+    "links": 0.6408,
+    "oben": 0.165,
+    "rechts": 0.9024,
+    "unten": 0.176
+   },
+   "/kopfdaten/rechnungsdatum": {
+    "seite": 1,
+    "links": 0.6408,
+    "oben": 0.1846,
+    "rechts": 0.8915,
+    "unten": 0.1956
+   },
+   "/kopfdaten/leistungszeitraum/von": {
+    "seite": 1,
+    "links": 0.6408,
+    "oben": 0.1846,
+    "rechts": 0.8915,
+    "unten": 0.1956
+   },
+   "/kopfdaten/leistungszeitraum/bis": {
+    "seite": 1,
+    "links": 0.6408,
+    "oben": 0.1846,
+    "rechts": 0.8915,
+    "unten": 0.1956
+   },
+   "/kopfdaten/bestellnummer": {
+    "seite": 1,
+    "links": 0.8088,
+    "oben": 0.2237,
+    "rechts": 0.8834,
+    "unten": 0.2324
+   },
+   "/kopfdaten/steuern/0/steuersatz": {
+    "seite": 1,
+    "links": 0.7095,
+    "oben": 0.3589,
+    "rechts": 0.7477,
+    "unten": 0.3678
+   },
+   "/kopfdaten/steuern/0/nettobetrag": {
+    "seite": 1,
+    "links": 0.8231,
+    "oben": 0.4318,
+    "rechts": 0.9024,
+    "unten": 0.4421
+   },
+   "/kopfdaten/steuern/0/steuerbetrag": {
+    "seite": 1,
+    "links": 0.8371,
+    "oben": 0.4541,
+    "rechts": 0.9024,
+    "unten": 0.4644
+   },
+   "/kopfdaten/bruttobetrag": {
+    "seite": 1,
+    "links": 0.8231,
+    "oben": 0.4754,
+    "rechts": 0.9024,
+    "unten": 0.4859
+   },
+   "/kopfdaten/iban": {
+    "seite": 1,
+    "links": 0.0957,
+    "oben": 0.5804,
+    "rechts": 0.6624,
+    "unten": 0.5999
+   },
+   "/kopfdaten/faelligkeitsdatum": {
+    "seite": 1,
+    "links": 0.0957,
+    "oben": 0.5058,
+    "rechts": 0.3652,
+    "unten": 0.5168
+   },
+   "/positionen/0/beschreibung": {
+    "seite": 1,
+    "links": 0.1733,
+    "oben": 0.359,
+    "rechts": 0.2815,
+    "unten": 0.3676
+   },
+   "/positionen/0/menge": {
+    "seite": 1,
+    "links": 0.4287,
+    "oben": 0.359,
+    "rechts": 0.4473,
+    "unten": 0.3676
+   },
+   "/positionen/0/einheit": {
+    "seite": 1,
+    "links": 0.4663,
+    "oben": 0.3589,
+    "rechts": 0.4906,
+    "unten": 0.3676
+   },
+   "/positionen/0/einzelpreis_netto": {
+    "seite": 1,
+    "links": 0.62,
+    "oben": 0.3589,
+    "rechts": 0.676,
+    "unten": 0.3692
+   },
+   "/positionen/0/steuersatz": {
+    "seite": 1,
+    "links": 0.7095,
+    "oben": 0.3589,
+    "rechts": 0.7477,
+    "unten": 0.3678
+   },
+   "/positionen/0/betrag_netto": {
+    "seite": 1,
+    "links": 0.8161,
+    "oben": 0.3589,
+    "rechts": 0.8954,
+    "unten": 0.3692
+   },
+   "/positionen/1/beschreibung": {
+    "seite": 1,
+    "links": 0.1733,
+    "oben": 0.3864,
+    "rechts": 0.3161,
+    "unten": 0.3952
+   },
+   "/positionen/1/menge": {
+    "seite": 1,
+    "links": 0.438,
+    "oben": 0.3866,
+    "rechts": 0.4473,
+    "unten": 0.3951
+   },
+   "/positionen/1/einheit": {
+    "seite": 1,
+    "links": 0.4663,
+    "oben": 0.3866,
+    "rechts": 0.5018,
+    "unten": 0.3952
+   },
+   "/positionen/1/einzelpreis_netto": {
+    "seite": 1,
+    "links": 0.6294,
+    "oben": 0.3864,
+    "rechts": 0.676,
+    "unten": 0.3968
+   },
+   "/positionen/1/steuersatz": {
+    "seite": 1,
+    "links": 0.7095,
+    "oben": 0.3589,
+    "rechts": 0.7477,
+    "unten": 0.3678
+   },
+   "/positionen/1/betrag_netto": {
+    "seite": 1,
+    "links": 0.8394,
+    "oben": 0.3864,
+    "rechts": 0.8954,
+    "unten": 0.3968
+   }
+  },
+  "modell": "qwen3.6:27b",
+  "modell_digest": "bcbdbd4bcf86f2c4a56cd1698fb31f9434f7dd99752f71b636c750aaa67a49a5",
+  "versionen": {
+   "extraktion": "0.1.0",
+   "docling": "2.159.1"
+  },
+  "laufzeit_s": 7.817677600018214,
+  "ladezeit_s": 0.27353930001845583,
+  "eingabetokens": 750,
+  "ausgabetokens": 594,
+  "gpu_sekunden": 7.04361550003523
+ },
+ "pruefgruende": []
+}

@@ -65,6 +65,9 @@ Die API kann dasselbe wie die Prüfoberfläche: `POST /api/vorgaenge/{id}/freiga
   datiert. Damit sie später nicht veralten, die Einstellung `Pruefung__Stichtag=2026-12-15` setzen.
 - **Originale** liegen unter `daten/originale/`, benannt nach ihrem SHA-256-Hash. Lädt man dieselbe Datei zweimal hoch,
   entsteht kein zweiter Vorgang.
+- **Vorführfälle:** Beim Start legt der Kern zwei offene Prüffälle an, wenn sie fehlen: eine fehlerfreie Rechnung und
+  eine mit Summenfehler (`src/Eingangsrechnungen.Kern/Vorfuehrung/`, Ausleseergebnis gespeichert, ohne GPU). Freigeben
+  und Ablehnen sind bei ihnen gesperrt. Abschalten mit `Vorfuehrung__Anlegen=false`.
 - **Anderes Modell-Backend** (z. B. llama.cpp): `ModellApiUrl` in `src/Eingangsrechnungen.AppHost/appsettings.json`.
 - **E-Rechnungen:** XRechnung (UBL, CII), ZUGFeRD/Factur-X und ebInterface 6.0/6.1. Ungültige Dateien werden Prüffall.
 

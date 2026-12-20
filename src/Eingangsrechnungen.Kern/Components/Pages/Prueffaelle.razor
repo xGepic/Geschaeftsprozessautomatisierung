@@ -32,6 +32,10 @@ else
                     <td class="datei">@v.Dateiname</td>
                     <td>
                         <ul class="gruende">
+                            @if (Vorfuehrung.Ist(v))
+                            {
+                                <li><span class="marke">Vorführfall</span>@(v.Gruende().Count == 0 ? " alle Felder richtig ausgelesen" : "")</li>
+                            }
                             @if (v.Betrugsverdacht)
                             {
                                 <li><strong class="betrugsverdacht"><Zeichen Art="betrug" /> Betrugsverdacht</strong></li>

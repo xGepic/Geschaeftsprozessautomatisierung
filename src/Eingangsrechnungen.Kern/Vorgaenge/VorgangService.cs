@@ -47,6 +47,7 @@ public sealed class VorgangService(KernDb db, IBackgroundJobClient jobs, Origina
     public async Task<Vorgang?> FreigebenAsync(Guid id, TimeSpan? bearbeitungszeit, CancellationToken ct)
     {
         if (await db.Vorgaenge.SingleOrDefaultAsync(v => v.Id == id, ct) is not { } vorgang) return null;
+        Vorfuehrung.NichtEntscheiden(vorgang);
         vorgang.Freigeben(bearbeitungszeit);
         await FreigegebenSpeichernAsync(vorgang, ct);
         return vorgang;
@@ -65,6 +66,7 @@ public sealed class VorgangService(KernDb db, IBackgroundJobClient jobs, Origina
     public async Task<Vorgang?> KorrigierenUndFreigebenAsync(Guid id, JsonObject rechnung, TimeSpan? bearbeitungszeit, CancellationToken ct)
     {
         if (await db.Vorgaenge.SingleOrDefaultAsync(v => v.Id == id, ct) is not { } vorgang) return null;
+        Vorfuehrung.NichtEntscheiden(vorgang);
         var verstoesse = await RegelnAsync(vorgang, rechnung, ct);
         vorgang.Korrigieren(rechnung, verstoesse);
         vorgang.Freigeben(bearbeitungszeit);
@@ -94,6 +96,7 @@ public sealed class VorgangService(KernDb db, IBackgroundJobClient jobs, Origina
     public async Task<Vorgang?> AblehnenAsync(Guid id, string? begruendung, TimeSpan? bearbeitungszeit, CancellationToken ct)
     {
         if (await db.Vorgaenge.SingleOrDefaultAsync(v => v.Id == id, ct) is not { } vorgang) return null;
+        Vorfuehrung.NichtEntscheiden(vorgang);
         vorgang.Ablehnen(begruendung, bearbeitungszeit);
         await SpeichernAsync(ct);
         return vorgang;

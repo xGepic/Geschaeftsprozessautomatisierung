@@ -76,7 +76,12 @@ builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 
 var app = builder.Build();
 await using (var scope = app.Services.CreateAsyncScope())
-    await scope.ServiceProvider.GetRequiredService<KernDb>().Database.MigrateAsync();
+{
+    var db = scope.ServiceProvider.GetRequiredService<KernDb>();
+    await db.Database.MigrateAsync();
+    if (app.Configuration.GetValue("Vorfuehrung:Anlegen", true))
+        await Vorfuehrung.AnlegenAsync(db, scope.ServiceProvider.GetRequiredService<Originale>(), CancellationToken.None);
+}
 
 if (!app.Environment.IsDevelopment())
 {

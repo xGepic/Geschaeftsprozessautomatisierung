@@ -21,6 +21,7 @@
     <!-- Dasselbe Schema wie im Extraktionsdienst und im Generator: Korrekturen kommen von außen und werden dagegen geprüft. -->
     <EmbeddedResource Include="..\..\schema\rechnung.schema.json" LogicalName="rechnung.schema.json" />
     <None Update="ERechnung\xsd\**\*.xsd" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Vorfuehrung\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <PropertyGroup>

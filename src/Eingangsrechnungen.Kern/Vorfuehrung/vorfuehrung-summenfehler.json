@@ -1,0 +1,396 @@
+{
+ "extraktion": {
+  "rechnung": {
+   "dokumenttyp": "Rechnung",
+   "kopfdaten": {
+    "lieferant": {
+     "name": "Plath Mentzel AG",
+     "anschrift": "Imke-Schüler-Gasse 2105, 47382 Gifhorn"
+    },
+    "ust_idnr": "DE431509839",
+    "steuernummer": null,
+    "empfaenger": {
+     "name": "Dowerg",
+     "anschrift": "Domenico-Harloff-Platz 8, 86379 Altötting",
+     "uid": "DE143321819"
+    },
+    "rechnungsnummer": "000111",
+    "rechnungsdatum": "2026-11-23",
+    "leistungszeitraum": {
+     "von": "2026-11-17",
+     "bis": "2026-11-17"
+    },
+    "bestellnummer": "45000198",
+    "waehrung": "EUR",
+    "steuern": [
+     {
+      "steuersatz": 19.0,
+      "nettobetrag": 324.27,
+      "steuerbetrag": 61.61
+     },
+     {
+      "steuersatz": 7.0,
+      "nettobetrag": 18.45,
+      "steuerbetrag": 1.29
+     }
+    ],
+    "bruttobetrag": 395.62,
+    "iban": "DE05763116566701065133",
+    "faelligkeitsdatum": "2026-12-07"
+   },
+   "positionen": [
+    {
+     "beschreibung": "Druckerpapier A3",
+     "menge": 8.0,
+     "einheit": "Pkg",
+     "einzelpreis_netto": 13.62,
+     "steuersatz": 19.0,
+     "betrag_netto": 108.96
+    },
+    {
+     "beschreibung": "Montagearbeiten",
+     "menge": 3.0,
+     "einheit": "Std",
+     "einzelpreis_netto": 71.77,
+     "steuersatz": 19.0,
+     "betrag_netto": 215.31
+    },
+    {
+     "beschreibung": "Schutzhandschuhe",
+     "menge": 3.0,
+     "einheit": "Paar",
+     "einzelpreis_netto": 6.15,
+     "steuersatz": 7.0,
+     "betrag_netto": 18.45
+    }
+   ]
+  },
+  "wahrscheinlichkeiten": {
+   "/dokumenttyp": 0.9209601910834302,
+   "/kopfdaten/lieferant/name": 0.9179627274132678,
+   "/kopfdaten/lieferant/anschrift": 0.9959867597554761,
+   "/kopfdaten/ust_idnr": 0.9956889748403117,
+   "/kopfdaten/steuernummer": 0.9938503504833953,
+   "/kopfdaten/empfaenger/name": 0.9944717884980675,
+   "/kopfdaten/empfaenger/anschrift": 0.9974285959744297,
+   "/kopfdaten/empfaenger/uid": 0.9998993873573441,
+   "/kopfdaten/rechnungsnummer": 0.9996427297707294,
+   "/kopfdaten/rechnungsdatum": 0.9980736970420413,
+   "/kopfdaten/leistungszeitraum/von": 0.9992617964943562,
+   "/kopfdaten/leistungszeitraum/bis": 0.9996645450499938,
+   "/kopfdaten/bestellnummer": 0.999889612201081,
+   "/kopfdaten/waehrung": 0.9996303320013673,
+   "/kopfdaten/steuern/0/steuersatz": 0.645192925371112,
+   "/kopfdaten/steuern/0/nettobetrag": 0.9985184073770719,
+   "/kopfdaten/steuern/0/steuerbetrag": 0.9999755620959383,
+   "/kopfdaten/steuern/1/steuersatz": 0.9999232292177938,
+   "/kopfdaten/steuern/1/nettobetrag": 0.9999871253968429,
+   "/kopfdaten/steuern/1/steuerbetrag": 0.9999649524682327,
+   "/kopfdaten/bruttobetrag": 0.9996236562692394,
+   "/kopfdaten/iban": 0.9994638562237895,
+   "/kopfdaten/faelligkeitsdatum": 0.9998708963357645,
+   "/positionen/0/beschreibung": 0.9997518658623161,
+   "/positionen/0/menge": 0.9997572302875384,
+   "/positionen/0/einheit": 0.9993547796974954,
+   "/positionen/0/einzelpreis_netto": 0.9994897842345389,
+   "/positionen/0/steuersatz": 0.9820711012439736,
+   "/positionen/0/betrag_netto": 0.9999510049817567,
+   "/positionen/1/beschreibung": 0.9999624490730773,
+   "/positionen/1/menge": 0.9999953508376009,
+   "/positionen/1/einheit": 0.9999650716769892,
+   "/positionen/1/einzelpreis_netto": 0.9999434947961594,
+   "/positionen/1/steuersatz": 0.9999829530713756,
+   "/positionen/1/betrag_netto": 0.999972343445286,
+   "/positionen/2/beschreibung": 0.9999984502791861,
+   "/positionen/2/menge": 0.9999982118606638,
+   "/positionen/2/einheit": 0.9995536208206051,
+   "/positionen/2/einzelpreis_netto": 0.9999538660032217,
+   "/positionen/2/steuersatz": 0.9999743700019635,
+   "/positionen/2/betrag_netto": 0.9999531507479974
+  },
+  "fundstellen": {
+   "/dokumenttyp": {
+    "seite": 1,
+    "links": 0.0957,
+    "oben": 0.2498,
+    "rechts": 0.2269,
+    "unten": 0.2674
+   },
+   "/kopfdaten/lieferant/name": {
+    "seite": 1,
+    "links": 0.5322,
+    "oben": 0.059,
+    "rechts": 0.9049,
+    "unten": 0.0874
+   },
+   "/kopfdaten/lieferant/anschrift": {
+    "seite": 1,
+    "links": 0.5322,
+    "oben": 0.059,
+    "rechts": 0.9049,
+    "unten": 0.0874
+   },
+   "/kopfdaten/empfaenger/name": {
+    "seite": 1,
+    "links": 0.0957,
+    "oben": 0.1526,
+    "rechts": 0.1535,
+    "unten": 0.1636
+   },
+   "/kopfdaten/empfaenger/anschrift": {
+    "seite": 1,
+    "links": 0.0957,
+    "oben": 0.1693,
+    "rechts": 0.4031,
+    "unten": 0.1805
+   },
+   "/kopfdaten/rechnungsnummer": {
+    "seite": 1,
+    "links": 0.6517,
+    "oben": 0.1312,
+    "rechts": 0.8731,
+    "unten": 0.1422
+   },
+   "/kopfdaten/rechnungsdatum": {
+    "seite": 1,
+    "links": 0.6517,
+    "oben": 0.1508,
+    "rechts": 0.9024,
+    "unten": 0.1618
+   },
+   "/kopfdaten/leistungszeitraum/von": {
+    "seite": 1,
+    "links": 0.6517,
+    "oben": 0.1703,
+    "rechts": 0.9024,
+    "unten": 0.1813
+   },
+   "/kopfdaten/leistungszeitraum/bis": {
+    "seite": 1,
+    "links": 0.6517,
+    "oben": 0.1703,
+    "rechts": 0.9024,
+    "unten": 0.1813
+   },
+   "/kopfdaten/bestellnummer": {
+    "seite": 1,
+    "links": 0.8197,
+    "oben": 0.1899,
+    "rechts": 0.8943,
+    "unten": 0.1986
+   },
+   "/kopfdaten/steuern/0/steuersatz": {
+    "seite": 1,
+    "links": 0.7095,
+    "oben": 0.3259,
+    "rechts": 0.7477,
+    "unten": 0.3349
+   },
+   "/kopfdaten/steuern/0/nettobetrag": {
+    "seite": 1,
+    "links": 0.8371,
+    "oben": 0.4247,
+    "rechts": 0.9024,
+    "unten": 0.435
+   },
+   "/kopfdaten/steuern/0/steuerbetrag": {
+    "seite": 1,
+    "links": 0.8464,
+    "oben": 0.4469,
+    "rechts": 0.9024,
+    "unten": 0.4573
+   },
+   "/kopfdaten/steuern/1/steuersatz": {
+    "seite": 1,
+    "links": 0.7188,
+    "oben": 0.3793,
+    "rechts": 0.7477,
+    "unten": 0.3883
+   },
+   "/kopfdaten/steuern/1/nettobetrag": {
+    "seite": 1,
+    "links": 0.8394,
+    "oben": 0.3793,
+    "rechts": 0.8954,
+    "unten": 0.3896
+   },
+   "/kopfdaten/steuern/1/steuerbetrag": {
+    "seite": 1,
+    "links": 0.8557,
+    "oben": 0.4905,
+    "rechts": 0.9024,
+    "unten": 0.5009
+   },
+   "/kopfdaten/bruttobetrag": {
+    "seite": 1,
+    "links": 0.8371,
+    "oben": 0.5128,
+    "rechts": 0.9024,
+    "unten": 0.5233
+   },
+   "/kopfdaten/iban": {
+    "seite": 1,
+    "links": 0.0957,
+    "oben": 0.6177,
+    "rechts": 0.6162,
+    "unten": 0.6373
+   },
+   "/kopfdaten/faelligkeitsdatum": {
+    "seite": 1,
+    "links": 0.0957,
+    "oben": 0.5432,
+    "rechts": 0.3652,
+    "unten": 0.5542
+   },
+   "/positionen/0/beschreibung": {
+    "seite": 1,
+    "links": 0.1733,
+    "oben": 0.326,
+    "rechts": 0.303,
+    "unten": 0.3369
+   },
+   "/positionen/0/menge": {
+    "seite": 1,
+    "links": 0.438,
+    "oben": 0.326,
+    "rechts": 0.4473,
+    "unten": 0.3347
+   },
+   "/positionen/0/einheit": {
+    "seite": 1,
+    "links": 0.4663,
+    "oben": 0.3261,
+    "rechts": 0.4952,
+    "unten": 0.3371
+   },
+   "/positionen/0/einzelpreis_netto": {
+    "seite": 1,
+    "links": 0.62,
+    "oben": 0.3259,
+    "rechts": 0.676,
+    "unten": 0.3362
+   },
+   "/positionen/0/steuersatz": {
+    "seite": 1,
+    "links": 0.7095,
+    "oben": 0.3259,
+    "rechts": 0.7477,
+    "unten": 0.3349
+   },
+   "/positionen/0/betrag_netto": {
+    "seite": 1,
+    "links": 0.8301,
+    "oben": 0.3259,
+    "rechts": 0.8954,
+    "unten": 0.3362
+   },
+   "/positionen/1/beschreibung": {
+    "seite": 1,
+    "links": 0.1733,
+    "oben": 0.3528,
+    "rechts": 0.2993,
+    "unten": 0.3638
+   },
+   "/positionen/1/menge": {
+    "seite": 1,
+    "links": 0.438,
+    "oben": 0.3527,
+    "rechts": 0.4473,
+    "unten": 0.3614
+   },
+   "/positionen/1/einheit": {
+    "seite": 1,
+    "links": 0.4663,
+    "oben": 0.3526,
+    "rechts": 0.4915,
+    "unten": 0.3614
+   },
+   "/positionen/1/einzelpreis_netto": {
+    "seite": 1,
+    "links": 0.62,
+    "oben": 0.3526,
+    "rechts": 0.676,
+    "unten": 0.3629
+   },
+   "/positionen/1/steuersatz": {
+    "seite": 1,
+    "links": 0.7095,
+    "oben": 0.3259,
+    "rechts": 0.7477,
+    "unten": 0.3349
+   },
+   "/positionen/1/betrag_netto": {
+    "seite": 1,
+    "links": 0.8301,
+    "oben": 0.3526,
+    "rechts": 0.8954,
+    "unten": 0.3629
+   },
+   "/positionen/2/beschreibung": {
+    "seite": 1,
+    "links": 0.1733,
+    "oben": 0.3793,
+    "rechts": 0.3161,
+    "unten": 0.3881
+   },
+   "/positionen/2/menge": {
+    "seite": 1,
+    "links": 0.438,
+    "oben": 0.3527,
+    "rechts": 0.4473,
+    "unten": 0.3614
+   },
+   "/positionen/2/einheit": {
+    "seite": 1,
+    "links": 0.4663,
+    "oben": 0.3795,
+    "rechts": 0.5018,
+    "unten": 0.3881
+   },
+   "/positionen/2/einzelpreis_netto": {
+    "seite": 1,
+    "links": 0.6294,
+    "oben": 0.3793,
+    "rechts": 0.676,
+    "unten": 0.3896
+   },
+   "/positionen/2/steuersatz": {
+    "seite": 1,
+    "links": 0.7188,
+    "oben": 0.3793,
+    "rechts": 0.7477,
+    "unten": 0.3883
+   },
+   "/positionen/2/betrag_netto": {
+    "seite": 1,
+    "links": 0.8394,
+    "oben": 0.3793,
+    "rechts": 0.8954,
+    "unten": 0.3896
+   }
+  },
+  "modell": "qwen3.6:27b",
+  "modell_digest": "bcbdbd4bcf86f2c4a56cd1698fb31f9434f7dd99752f71b636c750aaa67a49a5",
+  "versionen": {
+   "extraktion": "0.1.0",
+   "docling": "2.159.1"
+  },
+  "laufzeit_s": 8.896484799974132,
+  "ladezeit_s": 0.2706535000470467,
+  "eingabetokens": 828,
+  "ausgabetokens": 701,
+  "gpu_sekunden": 8.09594329999527
+ },
+ "pruefgruende": [
+  {
+   "kennung": "summe",
+   "art": "auslesebedingt",
+   "felder": [
+    "/kopfdaten/bruttobetrag",
+    "/kopfdaten/steuern"
+   ],
+   "meldung": "Netto plus Steuer ergibt 405,62 €, ausgewiesen sind 395,62 € brutto.",
+   "betrugsverdacht": false
+  }
+ ]
+}

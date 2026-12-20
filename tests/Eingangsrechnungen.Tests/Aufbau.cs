@@ -17,6 +17,8 @@ public sealed class Aufbau(SqlServer sql) : IAsyncLifetime
     public const string Stichtag = "2026-12-15";
 
     public ExtraktionsAttrappe Extraktion { get; } = new();
+    /// <summary>Die beiden Vorführfälle beim Start anlegen; sonst aus, damit die Vorgangsliste leer beginnt.</summary>
+    public bool Vorfuehrung { get; init; }
     public HttpClient Kern { get; private set; } = null!;
     public HttpClient Erp { get; private set; } = null!;
 
@@ -41,7 +43,8 @@ public sealed class Aufbau(SqlServer sql) : IAsyncLifetime
             b.UseSetting("Evaluation:Datenpfad", _daten);
             b.UseSetting("services:extraktion:http:0", "http://extraktion");
             b.UseSetting("services:erp:http:0", "http://erp");
-            b.UseSetting("Pruefung:Stichtag", Stichtag);  // Bezugsdatum für „Datum plausibel“, fest statt heute
+            b.UseSetting("Pruefung:Stichtag", Stichtag);
+            b.UseSetting("Vorfuehrung:Anlegen", Vorfuehrung ? "true" : "false");  // Bezugsdatum für „Datum plausibel“, fest statt heute
             // Kurze Wiederholungen: ein Fehlschlag wird nach einer Wiederholung zu Fehlgeschlagen.
             // Hangfire hält die Retry-Einstellung prozessweit, daher für alle Tests gleich.
             b.UseSetting("Hangfire:Wiederholungen", "1");
