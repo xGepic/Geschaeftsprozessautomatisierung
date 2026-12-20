@@ -4,7 +4,8 @@ Eine lokale Demo: Rechnungen hochladen, von einem KI-Modell auf dem eigenen Rech
 und in einem Test-ERP buchen. Nur unklare Rechnungen landen bei einem Menschen.
 
 Mehr dazu: [Spezifikation](docs/SPEC.md) · [Fachbegriffe](docs/GLOSSARY.md) · [Tickets](docs/TICKETS.md) ·
-[Lizenzen Dritter](THIRD_PARTY_NOTICES.md)
+Architektur ([Bausteine](docs/arc42-bausteinsicht.md), [Abläufe](docs/arc42-laufzeitsicht.md),
+[Verteilung](docs/arc42-verteilungssicht.md)) · [Lizenzen Dritter](THIRD_PARTY_NOTICES.md)
 
 ## So funktioniert es
 
