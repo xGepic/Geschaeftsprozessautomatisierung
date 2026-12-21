@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="de">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Die Website ersetzt base durch den absoluten Ordner der Demo; en/index.html setzt "../". -->
+  <base href="./">
+  <title>Eingangsrechnungen · Rundgang</title>
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="rundgang.css">
+  <script src="rundgang.js" defer></script>
+</head>
+
+<body>
+  <div class="rahmen">
+    <header class="appleiste">
+      <span class="markenname">
+        <svg class="marke-zeichen" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false">
+          <rect x="2" y="2" width="7" height="7" rx="1.5" fill="#4ba3f5" />
+          <rect x="11" y="2" width="7" height="7" rx="1.5" fill="#fff" />
+          <rect x="2" y="11" width="7" height="7" rx="1.5" fill="#fff" />
+          <rect x="11" y="11" width="7" height="7" rx="1.5" fill="#7cc58a" />
+        </svg>
+        <span id="marke">Eingangsrechnungen</span>
+      </span>
+      <span class="appleiste-zusatz" id="zusatz">Aufgezeichnete Fälle, ohne Server</span>
+    </header>
+    <nav class="navleiste" id="navleiste" aria-label="Fälle"></nav>
+    <main class="inhalt">
+      <div id="ansicht">
+        <noscript>Der Rundgang braucht JavaScript. / The walkthrough needs JavaScript.</noscript>
+      </div>
+      <footer class="hinweistext fuss" id="fuss"></footer>
+    </main>
+  </div>
+</body>
+
+</html>

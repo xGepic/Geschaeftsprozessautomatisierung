@@ -106,6 +106,19 @@ Hangfire wiederholt gescheiterte Schritte bis zu 10-mal (`Hangfire__Wiederholung
 wird der Vorgang `Fehlgeschlagen`. Im Hangfire-Dashboard lässt er sich unter „Failed Jobs“ mit „Requeue“ neu starten.
 Jede Rechnung wird trotzdem nur einmal gebucht, weil jede Buchung die Vorgangs-ID als Schlüssel mitschickt.
 
+## Rundgang ohne Server
+
+`src/Eingangsrechnungen.Demo` schreibt einen statischen Rundgang (HTML, JSON, Seitenbilder) nach `demo/`, den jeder
+Webserver ausliefern kann, ohne Modell und Datenbank. Gezeigt werden die Kennzahlen des letzten Messlaufs und 8 Fälle aus
+der Datenbank, Deutsch und Englisch (`demo/en/`):
+
+```
+dotnet run --project src/Eingangsrechnungen.Demo -- --db "<Verbindungszeichenfolge der Kern-Datenbank>"
+```
+
+Die Vorgangs-IDs der Fälle und des Messlaufs stehen in `Rundgang.cs` und gelten nur für diese eine Datenbank. Für die
+Seitenbilder braucht der Befehl `uv` und den Dienst `extraktion`.
+
 ## Tests
 
 ```sh

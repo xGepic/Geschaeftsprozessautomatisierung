@@ -27,6 +27,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Eingangsrechnungen.Kern\Eingangsrechnungen.Kern.csproj" />
     <ProjectReference Include="..\..\src\Eingangsrechnungen.ErpMock\Eingangsrechnungen.ErpMock.csproj" />
+    <ProjectReference Include="..\..\src\Eingangsrechnungen.Demo\Eingangsrechnungen.Demo.csproj" />
   </ItemGroup>
 
 </Project>
