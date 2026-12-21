@@ -7,24 +7,24 @@ const SPRACHE = EN ? 'en-GB' : 'de-DE';
 
 const TEXTE = {
   de: {
-    titel: 'Eingangsrechnungen · Rundgang', marke: 'Eingangsrechnungen', zusatz: 'Aufgezeichnete Fälle, ohne Server',
+    titel: 'Eingangsrechnungen · Rundgang', marke: 'Eingangsrechnungen', zusatz: 'Demo mit aufgezeichneten Beispielen',
     nav: 'Fälle', ueberblick: 'Überblick',
-    h1: 'Eingangsrechnungen lesen, prüfen und buchen. Lokal, ohne Cloud.',
-    einleitung: 'Ein lokales Sprachmodell liest PDF, Scan und E-Rechnung aus. Prüfregeln und ein Bildabgleich gegen das Original entscheiden, ob die Rechnung gleich ins ERP gebucht wird oder ein Mensch sie prüft. Diese Seite zeigt acht echte Vorgänge, so wie das System sie gespeichert hat. Es läuft dafür kein Modell und kein Server.',
-    starten: 'Rundgang starten',
+    h1: 'Rechnungen, die sich selbst erfassen.',
+    einleitung: 'Eine Rechnung kommt herein, als PDF, Scan oder E-Rechnung. Das System liest sie aus, prüft sie und bucht sie selbst in die Buchhaltung. Stimmt etwas nicht, legt es sie einem Menschen vor. Die KI läuft auf einem eigenen Rechner, keine Rechnung geht in eine Cloud.',
+    einleitung2: 'Hier sehen Sie acht Beispiele, genau so, wie das System sie bearbeitet hat.',
+    starten: 'Beispiele ansehen',
     stufen: [
-      ['Eingang', 'PDF, Scan oder E-Rechnung'],
-      ['Auslesen', 'E-Rechnung aus dem XML, sonst lokales Modell'],
-      ['Prüfen', 'Summen, Pflichtangaben, Lieferant, Bestellung, Dubletten'],
-      ['Bildabgleich', 'Zweites Modell schreibt ab, jeder wichtige Wert muss darin stehen'],
-      ['Buchen oder Prüffall', 'Nur Unklares landet bei einem Menschen'],
+      ['Rechnung kommt an', 'als PDF, Scan oder E-Rechnung'],
+      ['KI liest aus', 'Lieferant, Betrag, IBAN und mehr'],
+      ['Regeln prüfen', 'Stimmt die Summe? Ist der Lieferant bekannt? Schon einmal gebucht?'],
+      ['Zweiter Blick', 'Eine zweite KI liest gegen: Steht das wirklich auf der Rechnung?'],
+      ['Gebucht oder Mensch', 'Nur Unklares landet auf einem Schreibtisch'],
     ],
-    gemessen: n => `Gemessen an ${n} synthetischen Testrechnungen`,
-    kOhneMensch: 'Ohne Mensch gebucht', kOhneMenschText: (d, n, f) => `${d} von ${n}. Digital ${f.digital}, Scan leicht ${f.scan_leicht}, Scan stark ${f.scan_stark}.`,
-    kFalsch: 'Falsche Felder beim Buchen', kFalschText: 'Ziel: höchstens 1 %, so viel wie beim Abtippen. Kein kritisches Feld wie IBAN, Betrag oder Rechnungsnummer war falsch.',
-    kFaelschung: 'Verfälschungen erkannt', kFaelschungText: f => `Versuch an allen gebuchten Rechnungen: Rechnungsnummer oder -datum verfälscht. ${f} Fehlalarme.`,
-    kKosten: 'Prüfkosten je Rechnung', kKostenText: (vorher, min) => `Vorher etwa ${vorher} für das Abtippen (Studien). Gemessen: ${min} je Prüffall.`,
-    quelle: (b, d) => `Messlauf „${b}“ vom ${d}: qwen3.6:27b und deepseek-ocr lokal auf einer Grafikkarte mit 24 GB.`,
+    gemessen: n => `Ergebnis aus ${n} Testrechnungen`,
+    kOhneMensch: 'Ohne Menschen erledigt', kOhneMenschText: (d, n) => `${d} von ${n} Rechnungen wurden ohne einen Handgriff gebucht.`,
+    kFalsch: 'Falsche Angaben', kFalschText: 'der gebuchten Angaben waren falsch, beim Abtippen von Hand ist es etwa 1 %. Betrag, IBAN und Rechnungsnummer stimmten immer.',
+    kKosten: 'Kosten pro Rechnung', kKostenText: (vorher, min) => `im Schnitt, statt etwa ${vorher} fürs Abtippen. Eine unklare Rechnung prüft ein Mensch in rund ${min}.`,
+    quelle: (b, d) => `Gemessen am ${d} an erfundenen Rechnungen, mit den KI-Modellen qwen3.6:27b und deepseek-ocr auf einer Grafikkarte mit 24 GB.`,
     von: (i, n) => `Fall ${i} von ${n}`, nr: 'Nr.', zurueck: 'Zurück', weiter: 'Weiter',
     ausLauf: d => `Aufgezeichnet im Messlauf vom ${d}`, einzeln: d => `Einzeln hochgeladen am ${d}`,
     versuchKopf: 'Versuch, nicht im Betrieb aufgezeichnet',
@@ -47,26 +47,27 @@ const TEXTE = {
     nichtImBild: w => `Im Bild nicht bestätigt: „${w}“ steht nicht im Text, den das Prüfmodell vom Dokument abgeschrieben hat.`,
     fuss: 'Alle Rechnungen sind erfunden, erzeugt vom Testdatengenerator des Projekts. Die E-Rechnung stammt aus der öffentlichen Testsuite der KoSIT (Apache-2.0).',
     fehler: 'Die Daten des Rundgangs konnten nicht geladen werden.',
+    sprache: 'Sprache', zuHell: 'Zum hellen Design wechseln', zuDunkel: 'Zum dunklen Design wechseln',
   },
   en: {
-    titel: 'Incoming invoices · Walkthrough', marke: 'Incoming invoices', zusatz: 'Recorded cases, no server',
+    titel: 'Incoming invoices · Walkthrough', marke: 'Incoming invoices', zusatz: 'Demo with recorded examples',
     nav: 'Cases', ueberblick: 'Overview',
-    h1: 'Read, check and book incoming invoices. Locally, without a cloud.',
-    einleitung: 'A local language model reads PDFs, scans and e-invoices. Check rules and an image comparison against the original decide whether the invoice is booked into the ERP straight away or a person checks it. This page shows eight real cases exactly as the system stored them. No model and no server run for it. The invoices and the system are German, so field values and the original messages stay in German.',
-    starten: 'Start the walkthrough',
+    h1: 'Invoices that enter themselves.',
+    einleitung: 'An invoice comes in, as a PDF, a scan or an e-invoice. The system reads it, checks it and books it into the accounts on its own. If something is off, it hands the invoice to a person. The AI runs on a computer of its own; no invoice goes to a cloud.',
+    einleitung2: 'Here are eight examples, exactly as the system handled them. The invoices and the system are German, so the invoices\' contents stay in German.',
+    starten: 'See the examples',
     stufen: [
-      ['Receipt', 'PDF, scan or e-invoice'],
-      ['Reading', 'E-invoices from the XML, everything else by a local model'],
-      ['Checking', 'Totals, mandatory details, supplier, order, duplicates'],
-      ['Image check', 'A second model transcribes, every key value must be in it'],
-      ['Book or review', 'Only unclear invoices reach a person'],
+      ['An invoice arrives', 'as a PDF, a scan or an e-invoice'],
+      ['AI reads it', 'supplier, amount, IBAN and more'],
+      ['Rules check it', 'Does the total add up? Is the supplier known? Booked before?'],
+      ['A second look', 'A second AI reads it again: is that really on the invoice?'],
+      ['Booked, or a person', 'Only unclear invoices land on a desk'],
     ],
-    gemessen: n => `Measured on ${n} synthetic test invoices`,
-    kOhneMensch: 'Booked without a person', kOhneMenschText: (d, n, f) => `${d} of ${n}. Digital ${f.digital}, light scans ${f.scan_leicht}, heavy scans ${f.scan_stark}.`,
-    kFalsch: 'Wrong fields when booked', kFalschText: 'Target: at most 1 %, as much as manual typing. No critical field such as IBAN, amount or invoice number was wrong.',
-    kFaelschung: 'Falsifications caught', kFaelschungText: f => `Test on all booked invoices: invoice number or date falsified. ${f} false alarms.`,
-    kKosten: 'Review cost per invoice', kKostenText: (vorher, min) => `Before: about ${vorher} for typing it in (studies). Measured: ${min} per review case.`,
-    quelle: (b, d) => `Test run “${b}” of ${d}: qwen3.6:27b and deepseek-ocr running locally on one 24 GB graphics card.`,
+    gemessen: n => `Results from ${n} test invoices`,
+    kOhneMensch: 'Done without a person', kOhneMenschText: (d, n) => `${d} of ${n} invoices were booked without anyone touching them.`,
+    kFalsch: 'Wrong details', kFalschText: 'of the booked details were wrong; typing by hand gets about 1 % wrong. Amount, IBAN and invoice number were always right.',
+    kKosten: 'Cost per invoice', kKostenText: (vorher, min) => `on average, instead of about ${vorher} for typing it in. A person checks an unclear invoice in about ${min}.`,
+    quelle: (b, d) => `Measured on ${d} on invented invoices, with the AI models qwen3.6:27b and deepseek-ocr on one 24 GB graphics card.`,
     von: (i, n) => `Case ${i} of ${n}`, nr: 'No.', zurueck: 'Back', weiter: 'Next',
     ausLauf: d => `Recorded in the test run of ${d}`, einzeln: d => `Uploaded on its own on ${d}`,
     versuchKopf: 'Experiment, not recorded in operation',
@@ -89,6 +90,7 @@ const TEXTE = {
     nichtImBild: w => `Not confirmed in the image: “${w}” is not in the text the checking model transcribed from the document.`,
     fuss: 'All invoices are fictional, made by the project\'s test data generator. The e-invoice comes from the public KoSIT test suite (Apache-2.0).',
     fehler: 'Could not load the walkthrough data.',
+    sprache: 'Language', zuHell: 'Switch to the light theme', zuDunkel: 'Switch to the dark theme',
   },
 };
 const T = TEXTE[EN ? 'en' : 'de'];
@@ -184,22 +186,21 @@ const regel = g => EN ? (REGELN_EN[g.kennung] ?? g.kennung) : g.meldung;
 let daten;
 
 function ueberblick() {
-  const k = daten.kennzahlen, n = daten.nachher, v = daten.versuch28;
-  const form = Object.fromEntries(Object.entries(k.nachForm).map(([f, x]) => [f, prozent(x.automatisierungsquote, 0)]));
+  const k = daten.kennzahlen, n = daten.nachher;
   return [
     el('section', { class: 'start-kopf rundgang-kopf' },
       el('div', { class: 'start-text' },
         el('h1', {}, T.h1),
         el('p', { class: 'einleitung' }, T.einleitung),
+        el('p', { class: 'einleitung' }, T.einleitung2),
         el('div', { class: 'knopfreihe' }, el('a', { class: 'knopf primaer', href: `?fall=${daten.faelle[0].id}`, onclick: gehe(daten.faelle[0].id) }, T.starten)))),
     el('section', { class: 'flaeche ablauf' },
       el('ol', { class: 'prozessleiste' }, T.stufen.map(([name, t]) => el('li', {}, el('span', { class: 'stufe-name' }, name), el('span', { class: 'stufe-text' }, t))))),
     el('section', { class: 'messung' },
       el('div', { class: 'abschnittskopf' }, el('h2', {}, T.gemessen(k.dokumente))),
       el('div', { class: 'kacheln' },
-        kachel(T.kOhneMensch, prozent(k.automatisierungsquote), T.kOhneMenschText(k.verteilung.dunkelverarbeitung, k.dokumente, form)),
+        kachel(T.kOhneMensch, prozent(k.automatisierungsquote), T.kOhneMenschText(k.verteilung.dunkelverarbeitung, k.dokumente)),
         kachel(T.kFalsch, prozent(k.fehlerquote.felder), T.kFalschText),
-        kachel(T.kFaelschung, `${v.erkannt} / ${v.verfaelscht}`, T.kFaelschungText(v.fehlalarme)),
         kachel(T.kKosten, euro(n.personalkosten.wert), T.kKostenText(euro(daten.vorher.personalkosten), `${zahl(n.pruefminuten.wert * 60, 0)} s`))),
       el('p', { class: 'hinweistext' }, T.quelle(daten.messlauf.bezeichnung, datum(daten.messlauf.gestartet)))),
   ];
@@ -323,6 +324,41 @@ function tabelle(titel, zeilen, spalten) {
     el('tbody', {}, zeilen.map(z => el('tr', {}, spalten.map(([feld]) => el('td', {}, text(z[feld]))))))))];
 }
 
+// ---------- Sprache und Thema ----------
+// Ohne gespeicherte Wahl folgt das Thema dem System (rundgang.css); der Schalter legt es fest.
+// shortcut: die Wahl wird erst mit diesem (defer-)Skript gesetzt, wer gegen sein System gewählt hat, sieht kurz das andere Thema.
+const THEMA = 'demo-thema';
+const html = document.documentElement;
+try { const t = localStorage.getItem(THEMA); if (t === 'hell' || t === 'dunkel') html.dataset.thema = t; } catch { /* kein Speicher, dann wie das System */ }
+const dunkel = () => (html.dataset.thema ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dunkel' : 'hell')) === 'dunkel';
+
+function symbol(d) {
+  const s = document.createElementNS(SVG, 'svg');
+  Object.entries({ viewBox: '0 0 20 20', width: 18, height: 18, 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }).forEach(([k, v]) => s.setAttribute(k, v));
+  const p = document.createElementNS(SVG, 'path'); p.setAttribute('d', d); s.append(p);
+  return s;
+}
+const MOND = 'M16 12.5A6.5 6.5 0 0 1 7.5 4a6.5 6.5 0 1 0 8.5 8.5z';
+const SONNE = 'M10 6.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM10 2v1.5M10 16.5V18M2 10h1.5M16.5 10H18M4.3 4.3l1.1 1.1M14.6 14.6l1.1 1.1M4.3 15.7l1.1-1.1M14.6 5.4l1.1-1.1';
+
+function schalter() {
+  // Die Links gelten relativ zu base (dem Ordner der Demo); der gewählte Fall bleibt.
+  const sprache = (code, ziel, aktiv) => el('a', { href: ziel, hreflang: code, lang: code, 'aria-current': aktiv ? 'true' : null,
+    onclick: e => { e.currentTarget.href = ziel + location.search; } }, code.toUpperCase());
+  const knopf = el('button', { type: 'button', class: 'thema-knopf' });
+  const zeige = () => { const d = dunkel(); knopf.replaceChildren(symbol(d ? SONNE : MOND)); knopf.setAttribute('aria-label', d ? T.zuHell : T.zuDunkel); knopf.title = knopf.getAttribute('aria-label'); };
+  knopf.addEventListener('click', () => {
+    html.dataset.thema = dunkel() ? 'hell' : 'dunkel';
+    try { localStorage.setItem(THEMA, html.dataset.thema); } catch { /* gilt dann nur für diese Seite */ }
+    zeige();
+  });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', zeige);
+  zeige();
+  return el('div', { class: 'schalter' },
+    el('nav', { 'aria-label': T.sprache }, sprache('de', './', !EN), el('span', { class: 'trenner', 'aria-hidden': 'true' }, '/'), sprache('en', 'en/', EN)),
+    knopf);
+}
+
 // ---------- Navigation ----------
 function gehe(id) {
   return e => { e.preventDefault(); history.pushState(null, '', location.pathname + (id ? `?fall=${id}` : '')); zeichne(); window.scrollTo(0, 0); };
@@ -341,6 +377,7 @@ function zeichne() {
 
 $('marke').textContent = T.marke;
 $('zusatz').textContent = T.zusatz;
+$('zusatz').after(schalter());
 $('navleiste').setAttribute('aria-label', T.nav);
 $('fuss').prepend(el('p', {}, T.fuss));
 document.title = T.titel;
