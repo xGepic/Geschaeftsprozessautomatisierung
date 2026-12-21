@@ -580,3 +580,55 @@ Stufe, die Fundstelle mit der Bezeichnung davor zu vergleichen (etwa „Rechnung
   Versuch nicht; Ticket 27 zeigt dazu nur, dass es richtige Werte ohne Fehlalarm bestätigt.
 
 **Aufwand:** keine GPU, weil die Abschriften des Messlaufs gespeichert sind.
+
+## 29: Dokumenttyp richtig erkennen
+
+**What to build:** Im Messlauf V5 (Ticket 27) las das Auslesemodell alle 8 Mahnungen und alle 6 Lieferscheine der Stichprobe als Rechnung. Gebucht wurde keines davon, weil andere Prüfregeln anschlugen (fehlendes Leistungsdatum, fehlende Bestellnummer), aber aus dem falschen Grund: Die Regel `mahnung`, die die gemahnte Rechnung im ERP sucht, lief nie. Der Auslese-Prompt soll den Dokumenttyp nach Überschrift und Zweck bestimmen, nicht danach, ob Rechnungsnummer und Betrag vorkommen.
+
+**Blocked by:** 27 (Messung mit Bildabgleich)
+
+**Status:** erledigt (21.12.2026)
+
+- [x] Prompt um einen Absatz zum Dokumenttyp ergänzt (Mahnung, Gutschrift, Sonstiges, Rechnung), in `extraktion/src/extraktion/app.py` („V6“)
+- [x] Kalibrierungsteil, alle 200 Dokumente, im Kern
+- [x] Testteil, jedes 5. Dokument (dieselben 80 wie in Ticket 27), im Kern
+- [x] Rundgang auf den neuen Messlauf umgestellt; der Fall „Mahnung“ zeigt jetzt die Regel `mahnung`
+
+### Ergebnis (21.12.2026)
+
+Kern `3bdfd6c` mit dem Prompt V6 (im Arbeitsstand, mit diesem Ticket committet), `qwen3.6:27b` (`bcbdbd4bcf86…`) und
+`deepseek-ocr` (`0e7b018b8a22…`), GPU mit 24 GB.
+
+**Kalibrierungsteil, 200 Dokumente.** Dokumenttyp richtig: Mahnung 13 von 14, Sonstiges 10 von 10, Gutschrift 16 von 16,
+Rechnung 157 von 160. Alle vier Fehlgriffe sind „Sonstiges“ und damit Prüffall. Dunkelverarbeitung 89 (44,5 %), falsche
+Felder darin 0,45 %, kein kritisches Feld. Eine zweite Prompt-Fassung war nicht nötig.
+
+**Testteil, jedes 5. Dokument (80), gegen V5 auf denselben Dokumenten:**
+
+| | V5 | V6 |
+|---|---|---|
+| Mahnungen als Rechnung gelesen | 8 von 8 | **0 von 8** |
+| Lieferscheine als Rechnung gelesen | 6 von 6 | **0 von 6** |
+| Zu vorsichtig: als Sonstiges gelesen | 0 | 4 (2 Mahnungen, 1 Gutschrift, 1 Rechnung), alle Prüffall |
+| Dunkelverarbeitung | 35 (43,8 %) | 35 (43,8 %) |
+| davon digital / Scan leicht / Scan stark | 28 / 4 / 3 | 28 / 4 / 3 |
+| Falsche Felder in der Dunkelverarbeitung | 8 von 1280 (0,62 %) | **7 von 1280 (0,55 %)**, alle nicht kritisch |
+| Ergebnis wie erwartet (Ground Truth) | 81,3 % | 81,3 % |
+| Bildabgleich: bestätigt / Fehlalarm / erkannt | 349 / 0 / 0 | 349 / 0 / 0 |
+| Lesefehler kritischer Felder, von den Regeln abgefangen | 85 | 32 |
+| Fehlgeschlagen | 0 | 0 |
+
+**Bewertung.** Kein Dokument, das keine Rechnung ist, wird noch als Rechnung gelesen. Der Preis sind vier Dokumente, die
+das Modell zu vorsichtig als „Sonstiges“ einordnet; sie werden Prüffall, gebucht wird dadurch nichts Falsches. Alle
+übrigen Kennzahlen bleiben gleich oder werden leicht besser. Dass die Regeln weniger Lesefehler kritischer Felder
+abfangen (85 gegen 32), ist nicht untersucht; naheliegend ist, dass die 14 als Rechnung gelesenen Nicht-Rechnungen in V5
+viele davon beitrugen.
+
+Laufzeit: Der Testteil brauchte 24 Minuten Wanduhr (22 Minuten Dienstlaufzeit). Der Kalibrierungsteil brauchte für 200
+Dokumente knapp 2 Stunden, deutlich langsamer je Dokument; die Ursache ist nicht untersucht.
+
+Die Läufe stehen in der Datenbank: `01a298e9…` (Kalibrierungsteil) und `01a2991e…` (Testteil). Der Rundgang
+(`src/Eingangsrechnungen.Demo`) zeigt jetzt den Testteil-Lauf und schreibt zusätzlich das Ergebnis jedes Dokuments
+nach `rundgang.json`. Der Versuch aus Ticket 28 lief auf den Vorgängen von V5; seine Zahlen gelten weiter, sind aber
+nicht neu gemessen.
+

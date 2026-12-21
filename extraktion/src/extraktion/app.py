@@ -54,6 +54,11 @@ ANFRAGESCHEMA = _gedeckelt(SCHEMA)
 SYSTEM_PROMPT = (
     "Du liest Eingangsrechnungen aus. Bestimme den Dokumenttyp und übernimm Kopfdaten und Positionen "
     "genau so, wie sie auf dem Dokument stehen. Erfinde nichts: Fehlt eine Angabe, setze null. "
+    # Ohne diese Unterscheidung las das Modell im Messlauf V5 alle 8 Mahnungen und 6 Lieferscheine als Rechnung.
+    "Der Dokumenttyp richtet sich nach Überschrift und Zweck, nicht danach, ob Rechnungsnummer und Betrag vorkommen: "
+    "Mahnung ist eine Mahnung oder Zahlungserinnerung, die den offenen Betrag einer früheren Rechnung einfordert; "
+    "Gutschrift schreibt dem Empfänger einen Betrag gut; Sonstiges ist alles, was nichts abrechnet, etwa ein "
+    "Lieferschein ohne Preise. Nur ein Dokument, das selbst eine Leistung abrechnet, ist eine Rechnung. "
     # Docling liest den Adressblock des Empfängers oft vor dem Briefkopf: ohne diesen Hinweis nahm das Modell
     # in 18 von 50 Kalibrierungsdokumenten die UID des Empfängers als ust_idnr, mit ihm in 4 (alle Scan stark).
     "Der Text wurde aus dem Seitenlayout gewonnen, seine Reihenfolge sagt nichts darüber, wer Lieferant ist. "

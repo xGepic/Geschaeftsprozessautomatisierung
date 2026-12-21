@@ -27,7 +27,7 @@ Directory.CreateDirectory(Path.Combine(ausgabe, "bilder"));
 // Kennzahlen wie im Dashboard.
 var lauf = await db.Laeufe.AsNoTracking().Include(l => l.Dokumente).SingleAsync(l => l.Id == Rundgang.Messlauf);
 var laufVorgaenge = await db.Vorgaenge.AsNoTracking().Include(v => v.Ereignisse).Where(v => v.LaufId == lauf.Id).ToDictionaryAsync(v => v.Id);
-var (kennzahlen, _) = Kennzahlen.Berechnen(lauf.Dokumente.OrderBy(d => d.Id).Select(d => (d, laufVorgaenge[d.VorgangId])));
+var (kennzahlen, ergebnisse) = Kennzahlen.Berechnen(lauf.Dokumente.OrderBy(d => d.Id).Select(d => (d, laufVorgaenge[d.VorgangId])));
 // Wie VorgangService.BearbeitungszeitenAsync: die gemessenen Prüfminuten im Betrieb.
 var bearbeitung = (await db.Vorgaenge.AsNoTracking().Where(v => v.LaufId == null).SelectMany(v => v.Ereignisse)
         .Where(e => e.Art == nameof(Zustand.Freigegeben) || e.Art == nameof(Zustand.Abgelehnt)).Select(e => e.Daten).ToListAsync())
@@ -88,10 +88,16 @@ var rundgang = new JsonObject
     {
         ["personalkosten"] = VorherNachher.PersonalkostenVorher.Wert, ["fehlerquote"] = VorherNachher.FehlerquoteVorher.Wert,
     },
-    // Ergebnis des Versuchs aus Ticket 28 über alle 35 gebuchten Vorgänge; das Skript dazu ist gelöscht (Commit b512a87).
+    // Ergebnis des Versuchs aus Ticket 28 über die 35 gebuchten Vorgänge des Messlaufs V5; das Skript dazu ist gelöscht (Commit b512a87).
     ["versuch28"] = new JsonObject { ["erkannt"] = 171, ["verfaelscht"] = 173, ["fehlalarme"] = 0 },
     ["felder"] = new JsonArray([.. Rechnungsfelder.Kopfdaten.Select(f => new JsonObject { ["zeiger"] = f.Zeiger, ["name"] = f.Name })]),
     ["faelle"] = faelle,
+    // Jedes Dokument des Messlaufs mit seinem Ergebnis, für Übersichten ohne Datenbank (z. B. die Seite „So ist es gebaut“).
+    ["dokumente"] = new JsonArray([.. ergebnisse.Select(d => new JsonObject
+    {
+        ["dokument"] = d.Dokument, ["form"] = d.Form, ["erwartet"] = d.ErwartetesErgebnis, ["ergebnis"] = d.Ergebnis,
+        ["falscheFelder"] = d.FalscheFelder.Length,
+    })]),
 };
 File.WriteAllText(Path.Combine(ausgabe, "rundgang.json"), rundgang.ToJsonString(json));
 

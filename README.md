@@ -83,13 +83,15 @@ curl -X POST https://localhost:7258/api/laeufe -H "Content-Type: application/jso
 
 Jeder Lauf bucht getrennt vom normalen Betrieb und erscheint nicht bei den Prüffällen. Die Ergebnisse zeigt das Dashboard.
 
-**Ergebnis** (80 Testrechnungen, Details in [Ticket 27](docs/TICKETS.md#27-messung-mit-bildabgleich)):
+**Ergebnis** (80 Testrechnungen, Details in [Ticket 27](docs/TICKETS.md#27-messung-mit-bildabgleich) und
+[Ticket 29](docs/TICKETS.md#29-dokumenttyp-richtig-erkennen)):
 
 - 44 % der Rechnungen liefen ganz ohne Menschen durch.
-- Davon waren 0,6 % der Felder falsch, keines davon ein wichtiges Feld. Ziel war höchstens 1 %, so viel wie beim Abtippen
+- Davon waren 0,55 % der Felder falsch, keines davon ein wichtiges Feld. Ziel war höchstens 1 %, so viel wie beim Abtippen
   von Hand.
 - Der Bildabgleich hat keinen Fehlalarm ausgelöst. Von 173 absichtlich verfälschten Rechnungsnummern und -daten hat er
   171 erkannt ([Ticket 28](docs/TICKETS.md#28-erkennungsrate-des-bildabgleichs-belegen)).
+- Keine Mahnung und kein Lieferschein wurde als Rechnung gelesen (vorher alle 14 der Stichprobe).
 - Ein Prüffall dauerte im Mittel 40 Sekunden (gemessen an 36 Fällen). Das kostet rund 0,28 € je Rechnung.
 
 ## Ausfälle des ERP vorführen
