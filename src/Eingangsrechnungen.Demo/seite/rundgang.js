@@ -38,14 +38,15 @@ const TEXTE = {
     ent: {
       h1: 'Für Entwickler',
       satz: 'Alle Kennzahlen des Messlaufs mit ihren Fachbegriffen, so wie der Kern sie gespeichert hat.',
+      messHinweis: 'Dieselben 80 Testrechnungen wurden mehrmals gemessen (Fassungen V3, V5 und V6). V6 behebt einen Fehler, der dabei auffiel (Mahnungen und Lieferscheine als Rechnung gelesen), und wurde vorher am Kalibrierungsteil mit 200 anderen Rechnungen geprüft. Die Tokens des Prüfmodells (deepseek-ocr) sind nicht gezählt, seine GPU-Zeit schon.',
       felder: 'Felder: Kopfdaten und Positionen', feld: 'Feld', vorhanden: 'vorhanden', ausgelesen: 'ausgelesen', richtig: 'richtig',
       form: 'Nach Art der Rechnung', art: 'Art', gesamt: 'Gesamt', dokumente: 'Dokumente', auto: 'Dunkelverarbeitung', ergebnis: 'Ergebnis richtig', verstoesse: 'Verstöße richtig', fehlerquote: 'Feldfehler gebucht',
       abgleich: 'Bildabgleich', messung: 'Laufzeit, Modelle und Kosten',
       w: {
         lauf: 'Messlauf', vorgaenge: 'Gebuchte Vorgänge geprüft', bestaetigt: 'Werte im Bild bestätigt', abgefangen: 'Schon von Regeln abgefangen',
         erkannt: 'Lesefehler erkannt / übersehen', fehlalarm: 'Fehlalarme', versuch: 'Versuch: verfälschte Werte erkannt',
-        laufzeit: 'Laufzeit gesamt', gpu: 'GPU-Zeit', laden: 'Modelle laden', tokens: 'Tokens ein / aus', dunkel: 'Durchlaufzeit ohne Mensch (Mittel)',
-        pruefminuten: 'Prüfzeit pro vorgelegter Rechnung', personal: 'Personalkosten pro Rechnung', klaerung: 'davon Rückfragen bei Ausnahmen', rechen: 'Rechenkosten pro Rechnung', cloud: 'Dasselbe in der Cloud',
+        laufzeit: 'Laufzeit gesamt', gpu: 'GPU-Zeit', laden: 'Modelle laden', tokens: 'Tokens ein / aus (nur Auslesemodell)', dunkel: 'Durchlaufzeit ohne Mensch (Mittel, mit Wartezeit: alle Rechnungen kamen auf einmal)',
+        pruefminuten: 'Prüfzeit pro vorgelegter Rechnung', personal: 'Personalkosten pro Rechnung', klaerung: 'davon Rückfragen bei Ausnahmen', rechen: 'Rechenkosten pro Rechnung', cloud: 'Dasselbe in der Cloud (nur Auslesemodell)',
         durchlauf: 'Durchlaufzeit bis gebucht', tage: 'Tage', modelle: 'Modelle', versionen: 'Versionen',
       },
     },
@@ -117,14 +118,15 @@ const TEXTE = {
     ent: {
       h1: 'For developers',
       satz: 'All metrics of the test run with their technical terms, as the core stored them.',
+      messHinweis: 'The same 80 test invoices were measured several times (versions V3, V5 and V6). V6 fixes an error found there (payment reminders and delivery notes read as invoices) and was checked beforehand on the calibration part, 200 other invoices. The checking model\'s (deepseek-ocr) tokens are not counted; its GPU time is.',
       felder: 'Fields: header data and line items', feld: 'Field', vorhanden: 'present', ausgelesen: 'read', richtig: 'correct',
       form: 'By kind of invoice', art: 'Kind', gesamt: 'Total', dokumente: 'Documents', auto: 'Straight-through', ergebnis: 'Outcome correct', verstoesse: 'Violations correct', fehlerquote: 'Field errors booked',
       abgleich: 'Image check', messung: 'Run time, models and cost',
       w: {
         lauf: 'Test run', vorgaenge: 'Booked cases checked', bestaetigt: 'Values confirmed in the image', abgefangen: 'Already caught by rules',
         erkannt: 'Misreadings caught / missed', fehlalarm: 'False alarms', versuch: 'Experiment: falsified values caught',
-        laufzeit: 'Total run time', gpu: 'GPU time', laden: 'Loading models', tokens: 'Tokens in / out', dunkel: 'Time without a person (mean)',
-        pruefminuten: 'Review time per invoice handed over', personal: 'Staff cost per invoice', klaerung: 'of which supplier queries', rechen: 'Compute cost per invoice', cloud: 'The same in the cloud',
+        laufzeit: 'Total run time', gpu: 'GPU time', laden: 'Loading models', tokens: 'Tokens in / out (reading model only)', dunkel: 'Time without a person (mean, including waiting: all invoices arrived at once)',
+        pruefminuten: 'Review time per invoice handed over', personal: 'Staff cost per invoice', klaerung: 'of which supplier queries', rechen: 'Compute cost per invoice', cloud: 'The same in the cloud (reading model only)',
         durchlauf: 'Time until booked', tage: 'days', modelle: 'Models', versionen: 'Versions',
       },
     },
@@ -514,7 +516,8 @@ function entwickler() {
         [W.pruefminuten, `${spanne(n.pruefminuten)} min`], [W.personal, `${spanne(n.personalkosten)} €`], [W.klaerung, `${spanne(n.klaerungskosten)} €`], [W.rechen, euro(n.rechenkosten, 5)],
         [W.cloud, `${zahl(n.cloudUsd, 5)} USD`], [W.durchlauf, `${spanne(n.durchlaufzeitTage)} ${W.tage}`],
         [W.modelle, el('span', {}, Object.entries(k.modelle).map(([name, digest]) => el('span', { class: 'modell' }, name, ' ', el('code', {}, digest.slice(0, 12)))))],
-        [W.versionen, Object.entries(k.versionen).map(([a, b]) => `${a} ${b}`).join(' · ')]]))),
+        [W.versionen, Object.entries(k.versionen).map(([a, b]) => `${a} ${b}`).join(' · ')]]),
+        el('p', { class: 'hinweistext' }, D.messHinweis))),
   ];
 }
 
