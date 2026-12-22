@@ -87,8 +87,8 @@ Jeder Lauf bucht getrennt vom normalen Betrieb und erscheint nicht bei den Prüf
 [Ticket 29](docs/TICKETS.md#29-dokumenttyp-richtig-erkennen)):
 
 - 44 % der Rechnungen liefen ganz ohne Menschen durch.
-- Davon waren 0,55 % der Felder falsch, keines davon ein wichtiges Feld. Ziel war höchstens 1 %, so viel wie beim Abtippen
-  von Hand.
+- Davon waren 0,55 % der Felder falsch (7 von 1.280, in 3 der 35 Rechnungen), keines davon ein wichtiges Feld. Ziel war
+  höchstens 1 %, so viel wie beim Abtippen von Hand; bei dieser Menge heißt das etwa gleich gut, nicht nachweislich besser.
 - Der Bildabgleich hat keinen Fehlalarm ausgelöst. Von 173 absichtlich verfälschten Rechnungsnummern und -daten hat er
   171 erkannt ([Ticket 28](docs/TICKETS.md#28-erkennungsrate-des-bildabgleichs-belegen)).
 - Keine Mahnung und kein Lieferschein wurde als Rechnung gelesen (vorher alle 14 der Stichprobe).
