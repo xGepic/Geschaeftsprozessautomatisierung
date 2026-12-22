@@ -8,11 +8,45 @@ const SPRACHE = EN ? 'en-GB' : 'de-DE';
 const TEXTE = {
   de: {
     titel: 'Eingangsrechnungen · Rundgang', marke: 'Eingangsrechnungen', zusatz: 'Demo mit aufgezeichneten Beispielen',
-    nav: 'Fälle', ueberblick: 'Überblick',
+    nav: 'Bereiche', ueberblick: 'Start', navErgebnisse: 'Ergebnisse', navDemo: 'Demo', navEntwickler: 'Für Entwickler',
     h1: 'Rechnungen, die sich selbst erfassen.',
     einleitung: 'Eine Rechnung kommt herein, als PDF, Scan oder E-Rechnung. Das System liest sie aus, prüft sie und bucht sie selbst in die Buchhaltung. Stimmt etwas nicht, legt es sie einem Menschen vor. Die KI läuft auf einem eigenen Rechner, keine Rechnung geht in eine Cloud.',
-    einleitung2: 'Hier sehen Sie acht Beispiele, genau so, wie das System sie bearbeitet hat.',
-    starten: 'Beispiele ansehen',
+    einleitung2: 'Die Demo zeigt acht Beispiele, genau so, wie das System sie bearbeitet hat.',
+    starten: 'Demo ansehen', ergebnisseAnsehen: 'Ergebnisse ansehen',
+    fallwahl: 'Fall wählen',
+    erg: {
+      h1: 'So gut arbeitet das System',
+      satz: (n, d, l, s) => `${n} erfundene Rechnungen: ${d} digitale PDFs, ${l} leicht und ${s} stark verrauschte Scans. Für jede war vorab festgelegt, ob das System sie selbst buchen darf oder ein Mensch sie ansehen muss.`,
+      kaestchen: 'Jedes Kästchen ist eine Rechnung',
+      kaestchenText: 'Ausgefüllt heißt: Das System hat richtig entschieden, ob es selbst bucht oder die Rechnung einem Menschen vorlegt.',
+      gebucht: n => `${n} selbst gebucht, wie erwartet`, mensch: n => `${n} einem Menschen vorgelegt, wie erwartet`,
+      vorsicht: n => `${n} vorgelegt, obwohl unnötig`, falsch: n => `${n} gebucht, obwohl ein Mensch hätte prüfen sollen`,
+      zeile: (r, n) => `${r} von ${n} wie erwartet`,
+      kaestchenHinweis: 'Fast jede Abweichung geht auf die sichere Seite: Die Rechnung landet einmal zu oft bei einem Menschen, statt falsch gebucht zu werden.',
+      felder: 'Welche Angaben die KI richtig liest',
+      felderText: 'Anteil richtig ausgelesener Werte je Feld, getrennt nach Art der Rechnung. Die schwierigsten stehen oben.',
+      vergleich: 'Verglichen mit dem Abtippen von Hand',
+      kosten: 'Kosten pro Rechnung', fehler: 'Falsche Angaben in der Buchhaltung', hand: 'Von Hand', system: 'System',
+      vergleichHinweis: min => `Von Hand: übliche Werte fürs Abtippen. System: gemessen, samt der Zeit, die ein Mensch für die vorgelegten Rechnungen braucht (rund ${min} pro Rechnung).`,
+      blick: 'Der zweite Blick fängt Lesefehler ab',
+      blickText: (e, v) => `Für einen Versuch wurden in den gebuchten Rechnungen ${v} wichtige Werte absichtlich verfälscht, so als hätte sich die KI verlesen. Der Bildabgleich hat ${e} davon bemerkt.`,
+      erkannt: 'erkannt', fehlalarme: n => `Fehlalarme bei richtigen Werten: ${n}`,
+      verweis: 'Für Entwickler: alle Kennzahlen, Messwerte und Modelle →',
+    },
+    ent: {
+      h1: 'Für Entwickler',
+      satz: 'Alle Kennzahlen des Messlaufs mit ihren Fachbegriffen, so wie der Kern sie gespeichert hat.',
+      felder: 'Felder: Kopfdaten und Positionen', feld: 'Feld', vorhanden: 'vorhanden', ausgelesen: 'ausgelesen', richtig: 'richtig',
+      form: 'Nach Art der Rechnung', art: 'Art', gesamt: 'Gesamt', dokumente: 'Dokumente', auto: 'Dunkelverarbeitung', ergebnis: 'Ergebnis richtig', verstoesse: 'Verstöße richtig', fehlerquote: 'Feldfehler gebucht',
+      abgleich: 'Bildabgleich', messung: 'Laufzeit, Modelle und Kosten',
+      w: {
+        lauf: 'Messlauf', vorgaenge: 'Gebuchte Vorgänge geprüft', bestaetigt: 'Werte im Bild bestätigt', abgefangen: 'Schon von Regeln abgefangen',
+        erkannt: 'Lesefehler erkannt / übersehen', fehlalarm: 'Fehlalarme', versuch: 'Versuch: verfälschte Werte erkannt',
+        laufzeit: 'Laufzeit gesamt', gpu: 'GPU-Zeit', laden: 'Modelle laden', tokens: 'Tokens ein / aus', dunkel: 'Durchlaufzeit ohne Mensch (Mittel)',
+        pruefminuten: 'Prüfzeit pro vorgelegter Rechnung', personal: 'Personalkosten pro Rechnung', rechen: 'Rechenkosten pro Rechnung', cloud: 'Dasselbe in der Cloud',
+        durchlauf: 'Durchlaufzeit bis gebucht', tage: 'Tage', modelle: 'Modelle', versionen: 'Versionen',
+      },
+    },
     stufen: [
       ['Rechnung kommt an', 'als PDF, Scan oder E-Rechnung'],
       ['KI liest aus', 'Lieferant, Betrag, IBAN und mehr'],
@@ -51,11 +85,45 @@ const TEXTE = {
   },
   en: {
     titel: 'Incoming invoices · Walkthrough', marke: 'Incoming invoices', zusatz: 'Demo with recorded examples',
-    nav: 'Cases', ueberblick: 'Overview',
+    nav: 'Sections', ueberblick: 'Start', navErgebnisse: 'Results', navDemo: 'Demo', navEntwickler: 'For developers',
     h1: 'Invoices that enter themselves.',
     einleitung: 'An invoice comes in, as a PDF, a scan or an e-invoice. The system reads it, checks it and books it into the accounts on its own. If something is off, it hands the invoice to a person. The AI runs on a computer of its own; no invoice goes to a cloud.',
-    einleitung2: 'Here are eight examples, exactly as the system handled them. The invoices and the system are German, so the invoices\' contents stay in German.',
-    starten: 'See the examples',
+    einleitung2: 'The demo shows eight examples, exactly as the system handled them. The invoices and the system are German, so the invoices\' contents stay in German.',
+    starten: 'Open the demo', ergebnisseAnsehen: 'See the results',
+    fallwahl: 'Pick a case',
+    erg: {
+      h1: 'How well the system works',
+      satz: (n, d, l, s) => `${n} invented invoices: ${d} digital PDFs, ${l} lightly and ${s} heavily noisy scans. For each one it was set beforehand whether the system may book it on its own or a person has to look at it.`,
+      kaestchen: 'Each box is one invoice',
+      kaestchenText: 'Filled means: the system decided correctly whether to book it itself or hand it to a person.',
+      gebucht: n => `${n} booked on its own, as expected`, mensch: n => `${n} handed to a person, as expected`,
+      vorsicht: n => `${n} handed over, though not needed`, falsch: n => `${n} booked, though a person should have checked`,
+      zeile: (r, n) => `${r} of ${n} as expected`,
+      kaestchenHinweis: 'Almost every deviation errs on the safe side: the invoice lands with a person once too often instead of being booked wrongly.',
+      felder: 'Which details the AI reads correctly',
+      felderText: 'Share of correctly read values per field, split by kind of invoice. The hardest are at the top.',
+      vergleich: 'Compared with typing by hand',
+      kosten: 'Cost per invoice', fehler: 'Wrong details in the accounts', hand: 'By hand', system: 'System',
+      vergleichHinweis: min => `By hand: typical figures for typing invoices in. System: measured, including the time a person needs for the invoices handed over (about ${min} each).`,
+      blick: 'The second look catches misreadings',
+      blickText: (e, v) => `For an experiment, ${v} key values in the booked invoices were falsified on purpose, as if the AI had misread them. The image check noticed ${e} of them.`,
+      erkannt: 'caught', fehlalarme: n => `False alarms on correct values: ${n}`,
+      verweis: 'For developers: all metrics, measurements and models →',
+    },
+    ent: {
+      h1: 'For developers',
+      satz: 'All metrics of the test run with their technical terms, as the core stored them.',
+      felder: 'Fields: header data and line items', feld: 'Field', vorhanden: 'present', ausgelesen: 'read', richtig: 'correct',
+      form: 'By kind of invoice', art: 'Kind', gesamt: 'Total', dokumente: 'Documents', auto: 'Straight-through', ergebnis: 'Outcome correct', verstoesse: 'Violations correct', fehlerquote: 'Field errors booked',
+      abgleich: 'Image check', messung: 'Run time, models and cost',
+      w: {
+        lauf: 'Test run', vorgaenge: 'Booked cases checked', bestaetigt: 'Values confirmed in the image', abgefangen: 'Already caught by rules',
+        erkannt: 'Misreadings caught / missed', fehlalarm: 'False alarms', versuch: 'Experiment: falsified values caught',
+        laufzeit: 'Total run time', gpu: 'GPU time', laden: 'Loading models', tokens: 'Tokens in / out', dunkel: 'Time without a person (mean)',
+        pruefminuten: 'Review time per invoice handed over', personal: 'Staff cost per invoice', rechen: 'Compute cost per invoice', cloud: 'The same in the cloud',
+        durchlauf: 'Time until booked', tage: 'days', modelle: 'Models', versionen: 'Versions',
+      },
+    },
     stufen: [
       ['An invoice arrives', 'as a PDF, a scan or an e-invoice'],
       ['AI reads it', 'supplier, amount, IBAN and more'],
@@ -193,7 +261,9 @@ function ueberblick() {
         el('h1', {}, T.h1),
         el('p', { class: 'einleitung' }, T.einleitung),
         el('p', { class: 'einleitung' }, T.einleitung2),
-        el('div', { class: 'knopfreihe' }, el('a', { class: 'knopf primaer', href: `?fall=${daten.faelle[0].id}`, onclick: gehe(daten.faelle[0].id) }, T.starten)))),
+        el('div', { class: 'knopfreihe' },
+          el('a', { class: 'knopf primaer', href: `?fall=${daten.faelle[0].id}`, onclick: gehe(daten.faelle[0].id) }, T.starten),
+          el('a', { class: 'knopf', href: '?seite=ergebnisse', onclick: gehe(null, 'ergebnisse') }, T.ergebnisseAnsehen)))),
     el('section', { class: 'flaeche ablauf' },
       el('ol', { class: 'prozessleiste' }, T.stufen.map(([name, t]) => el('li', {}, el('span', { class: 'stufe-name' }, name), el('span', { class: 'stufe-text' }, t))))),
     el('section', { class: 'messung' },
@@ -288,6 +358,9 @@ function fallansicht(f) {
   });
 
   return [
+    el('nav', { class: 'fallwahl', 'aria-label': T.fallwahl }, daten.faelle.map((x, n) =>
+      el('a', { href: `?fall=${x.id}`, class: x === f ? 'aktiv' : null, 'aria-current': x === f ? 'page' : null, onclick: gehe(x.id) },
+        el('span', { class: 'nummer' }, String(n + 1)), FAELLE[x.id][0].split(':')[0]))),
     el('div', { class: 'fallkopf' },
       el('p', { class: 'fallnummer' }, T.von(i + 1, daten.faelle.length)),
       el('div', { class: 'falltitel' },
@@ -314,6 +387,118 @@ function fallansicht(f) {
     el('div', { class: 'knopfreihe blaettern' },
       el('a', { class: 'knopf', href: vorher ? `?fall=${vorher.id}` : '?', onclick: gehe(vorher?.id) }, '← ', vorher ? T.zurueck : T.ueberblick),
       nachher ? el('a', { class: 'knopf primaer', href: `?fall=${nachher.id}`, onclick: gehe(nachher.id) }, T.weiter, ' →') : null),
+  ];
+}
+
+// ---------- Ergebnisse: Bilder statt Tabellen ----------
+const FORMEN = ['digital', 'scan_leicht', 'scan_stark'];
+const feldname = zeiger => { const f = daten.felder.find(x => x.zeiger === zeiger); return f ? (EN ? FELDER_EN[zeiger] ?? f.name : f.name) : null; };
+const breite = x => `${Math.round(x * 1000) / 10}%`;
+
+/** Wie die Rechnung ausging, gemessen an dem, was vorab festgelegt war. */
+function ausgang(d) {
+  const gebucht = d.ergebnis === 'Dunkelverarbeitung', sollGebucht = d.erwartet === 'Dunkelverarbeitung';
+  return gebucht ? (sollGebucht ? 'gebucht' : 'falsch') : (sollGebucht ? 'vorsicht' : 'mensch');
+}
+
+function ergebnisse() {
+  const k = daten.kennzahlen, E = T.erg, docs = daten.dokumente;
+  const anzahl = a => docs.filter(d => ausgang(d) === a).length;
+  const proForm = form => docs.filter(d => d.form === form).length;
+
+  const raster = el('section', { class: 'flaeche diagramm' },
+    el('h2', {}, E.kaestchen), el('p', { class: 'diagramm-text' }, E.kaestchenText),
+    el('div', { class: 'kaestchen-raster' }, FORMEN.map(form => {
+      const zeile = docs.filter(d => d.form === form);
+      const richtig = zeile.filter(d => ['gebucht', 'mensch'].includes(ausgang(d))).length;
+      return el('div', { class: 'kaestchen-zeile' },
+        el('span', { class: 'kaestchen-name' }, T.form[form][0].toUpperCase() + T.form[form].slice(1)),
+        el('span', { class: 'kaestchen-reihe' }, zeile.map(d => el('i', { class: `kaestchen ${ausgang(d)}`, title: `${d.dokument}: ${E[ausgang(d)](1).replace(/^1 /, '')}` }))),
+        el('span', { class: 'kaestchen-zahl' }, E.zeile(richtig, zeile.length)));
+    })),
+    el('ul', { class: 'kaestchen-legende' }, ['gebucht', 'mensch', 'vorsicht', 'falsch'].filter(a => anzahl(a)).map(a =>
+      el('li', {}, el('i', { class: `kaestchen ${a}` }), E[a](anzahl(a))))),
+    el('p', { class: 'hinweistext' }, E.kaestchenHinweis));
+
+  // Ein Punkt je Art der Rechnung auf derselben Linie.
+  const zeiger = Object.keys(k.felder).filter(feldname);
+  const quote = (f, z) => { const w = f.felder[z]; return w && w.vorhanden ? w.richtig / w.vorhanden : null; };
+  const felder = el('section', { class: 'flaeche diagramm' },
+    el('h2', {}, E.felder), el('p', { class: 'diagramm-text' }, E.felderText),
+    el('div', { class: 'punktdiagramm' },
+      zeiger.sort((a, b) => quote(k, a) - quote(k, b)).map(z => el('div', { class: 'punkt-zeile' },
+        el('span', { class: 'punkt-name' }, feldname(z)),
+        el('span', { class: 'punkt-spur' }, FORMEN.map(form => {
+          const q = quote(k.nachForm[form], z);
+          return q == null ? null : el('i', { class: `form-${form}`, style: `left:${breite(q)}`, title: `${T.form[form]}: ${prozent(q, 0)}` });
+        })),
+        el('span', { class: 'punkt-wert' }, prozent(quote(k, z), 0)))),
+      el('div', { class: 'punkt-zeile punkt-achse', 'aria-hidden': 'true' }, el('span'), el('span', {}, ...['0 %', '25 %', '50 %', '75 %', '100 %'].map(t => el('span', {}, EN ? t.replace(' ', '') : t))), el('span'))),
+    el('ul', { class: 'kaestchen-legende' }, FORMEN.map(form => el('li', {}, el('i', { class: `punkt-zeichen form-${form}` }), `${T.form[form]} (${proForm(form)})`))));
+
+  const n = daten.nachher;
+  const paar = (titel, vorher, nachher, text) => el('div', {},
+    el('h3', {}, titel),
+    el('div', { class: 'paar' }, [[E.hand, vorher, 'vorher'], [E.system, nachher, 'nachher']].map(([name, w, cls]) =>
+      el('div', { class: `paar-zeile ${cls}` },
+        el('span', { class: 'paar-name' }, name),
+        el('div', { class: 'bahn' }, el('span', { class: 'paar-balken', style: `width:${breite(Math.max(w / Math.max(vorher, nachher), 0.01))}` })),
+        el('span', { class: 'paar-wert' }, el('strong', {}, text(w)))))));
+  const vergleich = el('section', { class: 'flaeche diagramm' },
+    el('h2', {}, E.vergleich),
+    el('div', { class: 'diagrammreihe' },
+      paar(E.kosten, daten.vorher.personalkosten, n.personalkosten.wert, w => euro(w)),
+      paar(E.fehler, daten.vorher.fehlerquote, k.fehlerquote.felder, w => prozent(w))),
+    el('p', { class: 'hinweistext' }, E.vergleichHinweis(`${zahl(n.pruefminuten.wert * 60, 0)} s`)));
+
+  const v = daten.versuch28;
+  const blick = el('section', { class: 'flaeche diagramm' },
+    el('h2', {}, E.blick),
+    el('div', { class: 'blick' },
+      el('p', { class: 'grosszahl' }, el('strong', {}, prozent(v.erkannt / v.verfaelscht)), E.erkannt),
+      el('div', {}, el('p', { class: 'diagramm-text' }, E.blickText(v.erkannt, v.verfaelscht)),
+        el('div', { class: 'bahn blick-bahn' }, el('span', { class: 'paar-balken', style: `width:${breite(v.erkannt / v.verfaelscht)}` })),
+        el('p', { class: 'hinweistext' }, E.fehlalarme(v.fehlalarme)))));
+
+  return [
+    el('header', { class: 'ergebnis-kopf' }, el('h1', {}, E.h1), el('p', { class: 'einleitung' }, E.satz(k.dokumente, ...FORMEN.map(proForm)))),
+    raster, felder, el('div', { class: 'raster-2' }, vergleich, blick),
+    el('p', {}, el('a', { class: 'verweis', href: '?seite=entwickler', onclick: gehe(null, 'entwickler') }, E.verweis)),
+  ];
+}
+
+// ---------- Für Entwickler: alle Zahlen mit Fachbegriffen ----------
+function entwickler() {
+  const k = daten.kennzahlen, n = daten.nachher, D = T.ent, W = D.w;
+  const tab = (kopf, zeilen) => el('div', { class: 'tabellenansicht' }, el('table', { class: 'feldtabelle zahlen' },
+    el('thead', {}, el('tr', {}, kopf.map(h => el('th', { scope: 'col' }, h)))),
+    el('tbody', {}, zeilen.map(z => el('tr', {}, z.map((c, i) => el(i ? 'td' : 'th', i ? {} : { scope: 'row' }, c)))))));
+  const liste = paare => el('dl', { class: 'werteliste' }, paare.flatMap(([a, b]) => [el('dt', {}, a), el('dd', {}, b)]));
+  const spanne = w => `${zahl(w.wert)} (${zahl(w.von)}–${zahl(w.bis)})`;
+
+  const feldzeilen = [...Object.entries(k.felder), ...Object.entries(k.positionen)].map(([z, w]) =>
+    [el('span', {}, feldname(z) ?? '', el('code', {}, z)), w.vorhanden, w.ausgelesen, w.richtig, zahl(w.precision, 3), zahl(w.recall, 3)]);
+  const formzeile = (name, f) => [name, f.dokumente, prozent(f.automatisierungsquote), prozent(f.ergebnisRichtig), prozent(f.verstoesseRichtig), prozent(f.fehlerquote.felder, 2)];
+  const b = k.bildabgleich, v = daten.versuch28, m = k.messung;
+
+  return [
+    el('header', { class: 'ergebnis-kopf' }, el('h1', {}, D.h1), el('p', { class: 'einleitung' }, D.satz)),
+    el('section', { class: 'flaeche diagramm' }, el('h2', {}, D.form),
+      tab([D.art, D.dokumente, D.auto, D.ergebnis, D.verstoesse, D.fehlerquote], [...FORMEN.map(f => formzeile(T.form[f], k.nachForm[f])), formzeile(D.gesamt, k)])),
+    el('section', { class: 'flaeche diagramm' }, el('h2', {}, D.felder),
+      tab([D.feld, D.vorhanden, D.ausgelesen, D.richtig, 'Precision', 'Recall'], feldzeilen)),
+    el('div', { class: 'raster-2' },
+      el('section', { class: 'flaeche diagramm' }, el('h2', {}, D.abgleich), liste([
+        [W.vorgaenge, b.vorgaenge], [W.bestaetigt, b.bestaetigt], [W.abgefangen, b.vonRegelnAbgefangen],
+        [W.erkannt, `${b.erkannt} / ${b.uebersehen}`], [W.fehlalarm, b.fehlalarm], [W.versuch, `${v.erkannt} / ${v.verfaelscht}, ${W.fehlalarm} ${v.fehlalarme}`]])),
+      el('section', { class: 'flaeche diagramm' }, el('h2', {}, D.messung), liste([
+        [W.lauf, `${daten.messlauf.bezeichnung}, ${datum(daten.messlauf.gestartet)}`],
+        [W.laufzeit, sekunden(m.laufzeitS)], [W.gpu, sekunden(m.gpuSekunden)], [W.laden, sekunden(m.ladezeitS)],
+        [W.tokens, `${zahl(m.eingabetokens, 0)} / ${zahl(m.ausgabetokens, 0)}`], [W.dunkel, sekunden(m.durchlaufzeitDunkelS)],
+        [W.pruefminuten, `${spanne(n.pruefminuten)} min`], [W.personal, `${spanne(n.personalkosten)} €`], [W.rechen, euro(n.rechenkosten, 5)],
+        [W.cloud, `${zahl(n.cloudUsd, 5)} USD`], [W.durchlauf, `${spanne(n.durchlaufzeitTage)} ${W.tage}`],
+        [W.modelle, el('span', {}, Object.entries(k.modelle).map(([name, digest]) => el('span', { class: 'modell' }, name, ' ', el('code', {}, digest.slice(0, 12)))))],
+        [W.versionen, Object.entries(k.versionen).map(([a, b]) => `${a} ${b}`).join(' · ')]]))),
   ];
 }
 
@@ -360,19 +545,29 @@ function schalter() {
 }
 
 // ---------- Navigation ----------
-function gehe(id) {
-  return e => { e.preventDefault(); history.pushState(null, '', location.pathname + (id ? `?fall=${id}` : '')); zeichne(); window.scrollTo(0, 0); };
+function gehe(id, seite) {
+  return e => { e.preventDefault(); history.pushState(null, '', location.pathname + (id ? `?fall=${id}` : seite ? `?seite=${seite}` : '')); zeichne(); window.scrollTo(0, 0); };
 }
+const NAV_SYMBOLE = {
+  start: 'M3.5 9 10 3.5 16.5 9v7.5h-4v-5h-5v5h-4z', ergebnisse: 'M3.5 16.5h13M6 13.5V9M10 13.5V4.5M14 13.5V11',
+  demo: 'M6 4v12l10-6z', entwickler: 'M7 6 3 10l4 4M13 6l4 4-4 4',
+};
 
+// Wie die beiden anderen Demos: Start, Ergebnisse, Demo (die acht Fälle) und Für Entwickler.
 function zeichne() {
-  const id = new URLSearchParams(location.search).get('fall');
-  const fall = daten.faelle.find(f => f.id === id);
-  $('ansicht').replaceChildren(...[fall ? fallansicht(fall) : ueberblick()].flat(3).filter(Boolean));
+  const such = new URLSearchParams(location.search);
+  const fall = daten.faelle.find(f => f.id === such.get('fall'));
+  const bereich = fall ? 'demo' : ['ergebnisse', 'entwickler'].includes(such.get('seite')) ? such.get('seite') : 'start';
+  const ansicht = { start: ueberblick, ergebnisse, entwickler, demo: () => fallansicht(fall) }[bereich]();
+  $('ansicht').replaceChildren(...[ansicht].flat(3).filter(Boolean));
+  const eintrag = (b, href, onclick, name) => el('a', { href, class: b === bereich ? 'active' : null, 'aria-current': b === bereich ? 'page' : null, onclick },
+    el('span', { class: 'symbol' }, symbol(NAV_SYMBOLE[b])), name);
   $('navleiste').replaceChildren(
-    el('a', { href: '?', class: fall ? null : 'active', 'aria-current': fall ? null : 'page', onclick: gehe(null) }, T.ueberblick),
-    ...daten.faelle.map((f, i) => el('a', { href: `?fall=${f.id}`, class: f === fall ? 'active' : null, 'aria-current': f === fall ? 'page' : null, onclick: gehe(f.id) },
-      el('span', { class: 'nummer' }, String(i + 1)), FAELLE[f.id][0].split(':')[0])));
-  document.title = fall ? `${FAELLE[fall.id][0]} · ${T.titel}` : T.titel;
+    eintrag('start', '?', gehe(null), T.ueberblick),
+    eintrag('ergebnisse', '?seite=ergebnisse', gehe(null, 'ergebnisse'), T.navErgebnisse),
+    eintrag('demo', `?fall=${daten.faelle[0].id}`, gehe(daten.faelle[0].id), T.navDemo),
+    eintrag('entwickler', '?seite=entwickler', gehe(null, 'entwickler'), T.navEntwickler));
+  document.title = fall ? `${FAELLE[fall.id][0]} · ${T.titel}` : bereich === 'start' ? T.titel : `${{ ergebnisse: T.navErgebnisse, entwickler: T.navEntwickler }[bereich]} · ${T.titel}`;
 }
 
 $('marke').textContent = T.marke;

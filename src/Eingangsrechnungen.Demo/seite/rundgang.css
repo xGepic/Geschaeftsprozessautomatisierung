@@ -237,3 +237,371 @@ tbody tr:hover {
     outline: 2px solid #fff;
     outline-offset: 2px;
 }
+
+/* Navigation wie in den beiden anderen Demos: Start, Ergebnisse, Demo, Für Entwickler. */
+.navleiste .symbol {
+    display: inline-grid;
+    place-items: center;
+}
+
+.navleiste a.active .symbol {
+    color: var(--marke);
+}
+
+/* Demo: die acht Fälle als Auswahl über dem Fall. */
+.fallwahl {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+}
+
+.fallwahl a {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border: 2px solid transparent;
+    border-radius: var(--radius);
+    background: var(--flaeche);
+    box-shadow: var(--schatten-2);
+    color: var(--text);
+    font-size: 0.875rem;
+    text-decoration: none;
+}
+
+.fallwahl a:hover {
+    border-color: var(--linie-stark);
+}
+
+.fallwahl a.aktiv {
+    border-color: var(--marke);
+    font-weight: 600;
+}
+
+.fallwahl .nummer {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.375rem;
+    height: 1.375rem;
+    border-radius: 999px;
+    background: light-dark(#e0e0e0, #3a3a3a);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.fallwahl a.aktiv .nummer {
+    background: var(--marke);
+    color: #fff;
+}
+
+/* Ergebnisse und Für Entwickler. */
+.ergebnis-kopf {
+    margin-bottom: 1.25rem;
+}
+
+.ergebnis-kopf .einleitung {
+    max-width: 60rem;
+}
+
+.diagramm {
+    margin-bottom: 1rem;
+}
+
+.diagramm h2 {
+    margin: 0 0 0.25rem;
+    font-size: 1.0625rem;
+}
+
+.diagramm h3 {
+    margin: 0 0 0.5rem;
+    font-size: 0.9375rem;
+}
+
+.diagramm-text {
+    margin: 0 0 1rem;
+    color: var(--text-2);
+}
+
+:root {
+    --art-mensch: light-dark(#c25e00, #f0a35e);
+    --form-leicht: light-dark(#0e8a7a, #4fd1bd);
+}
+
+.kaestchen-raster {
+    display: grid;
+    gap: 0.75rem;
+}
+
+.kaestchen-zeile {
+    display: grid;
+    grid-template-columns: 13rem minmax(0, 1fr) 9rem;
+    gap: 1rem;
+    align-items: center;
+}
+
+.kaestchen-name {
+    font-weight: 600;
+}
+
+.kaestchen-zahl {
+    color: var(--text-2);
+    text-align: right;
+    white-space: nowrap;
+}
+
+.kaestchen-reihe {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.kaestchen {
+    display: inline-block;
+    width: 1rem;
+    height: 1rem;
+    border-radius: 3px;
+    border: 2px solid var(--marke);
+    background: var(--marke);
+    flex: none;
+}
+
+.kaestchen.mensch {
+    background: var(--art-mensch);
+    border-color: var(--art-mensch);
+}
+
+.kaestchen.vorsicht {
+    background: transparent;
+    border-color: var(--linie-stark);
+}
+
+.kaestchen.falsch {
+    background: transparent;
+    border-color: var(--rot);
+}
+
+.kaestchen-legende {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem 1.25rem;
+    list-style: none;
+    margin: 1rem 0 0;
+    padding: 0;
+    color: var(--text-2);
+    font-size: 0.8125rem;
+}
+
+.kaestchen-legende li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.diagramm > .hinweistext {
+    margin-top: 0.75rem;
+}
+
+.kaestchen-legende .kaestchen {
+    width: 0.875rem;
+    height: 0.875rem;
+}
+
+/* Punktdiagramm: je Feld drei Punkte, Form und Farbe nach Art der Rechnung. */
+.punktdiagramm {
+    display: grid;
+    gap: 0.125rem;
+}
+
+.punkt-zeile {
+    display: grid;
+    grid-template-columns: 11rem minmax(0, 1fr) 3.5rem;
+    gap: 1rem;
+    align-items: center;
+    min-height: 1.875rem;
+}
+
+.punkt-name {
+    font-size: 0.875rem;
+}
+
+.punkt-wert {
+    text-align: right;
+    font-weight: 600;
+    font-size: 0.875rem;
+}
+
+.punkt-spur {
+    position: relative;
+    height: 1px;
+    background: var(--linie);
+}
+
+.punkt-spur i,
+.punkt-zeichen {
+    width: 0.75rem;
+    height: 0.75rem;
+    background: var(--marke);
+    border-radius: 50%;
+}
+
+.punkt-spur i {
+    position: absolute;
+    top: 50%;
+    margin: -0.375rem 0 0 -0.375rem;
+}
+
+.punkt-zeichen {
+    display: inline-block;
+    flex: none;
+}
+
+.form-scan_leicht {
+    background: var(--form-leicht) !important;
+    border-radius: 2px !important;
+}
+
+.form-scan_stark {
+    background: var(--art-mensch) !important;
+    border-radius: 0 !important;
+    transform: rotate(45deg) scale(.85);
+}
+
+.punkt-achse {
+    min-height: 0;
+    color: var(--text-2);
+    font-size: 0.6875rem;
+}
+
+.punkt-achse > span:nth-child(2) {
+    display: flex;
+    justify-content: space-between;
+}
+
+.diagrammreihe h3 + .paar {
+    margin-bottom: 0;
+}
+
+.bahn {
+    height: 1rem;
+}
+
+.blick {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 1.5rem;
+    align-items: center;
+}
+
+.blick-bahn {
+    background: var(--linie);
+    border-radius: var(--radius-klein);
+    overflow: hidden;
+}
+
+.blick-bahn .paar-balken {
+    background: var(--gut);
+}
+
+a.verweis {
+    font-weight: 600;
+    color: var(--marke);
+    text-decoration: none;
+}
+
+a.verweis:hover {
+    text-decoration: underline;
+}
+
+.feldtabelle.zahlen td {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.feldtabelle.zahlen th[scope="row"] {
+    text-align: left;
+    font-weight: 400;
+}
+
+.feldtabelle.zahlen code,
+.werteliste code {
+    display: block;
+    color: var(--text-2);
+    font-size: 0.75rem;
+}
+
+.werteliste {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    margin: 0.5rem 0 0;
+}
+
+.werteliste dt,
+.werteliste dd {
+    margin: 0;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--linie);
+}
+
+.werteliste dt {
+    color: var(--text-2);
+}
+
+.werteliste dd {
+    text-align: right;
+    font-weight: 600;
+}
+
+.werteliste .modell {
+    display: block;
+}
+
+.werteliste .modell code {
+    display: inline;
+}
+
+@media (max-width: 60rem) {
+    .fallwahl {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .kaestchen-zeile,
+    .punkt-zeile {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 0.375rem 1rem;
+    }
+
+    .kaestchen-reihe,
+    .punkt-spur {
+        grid-column: 1 / -1;
+        grid-row: 2;
+    }
+
+    .punkt-zeile {
+        padding: 0.375rem 0;
+    }
+
+    .punkt-achse {
+        display: none;
+    }
+
+    .blick {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Schmale Bildschirme: Rücklink, Name, Sprache und Thema passen in eine Zeile. */
+@media (max-width: 30rem) {
+    .appleiste {
+        gap: 0.5rem;
+        padding-inline: 0.75rem;
+    }
+
+    .zurueck-portfolio {
+        padding-right: 0.5rem !important;
+    }
+
+    .schalter {
+        gap: 0.5rem;
+    }
+}
