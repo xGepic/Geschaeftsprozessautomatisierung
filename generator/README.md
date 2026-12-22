@@ -9,10 +9,18 @@ uv run playwright install chromium   # einmalig
 uv run testdaten                     # festgelegter Datensatz: Seed 42, 600 Dokumente, davon 200 Kalibrierungsteil
 uv run testdaten --seed 7 --anzahl 20 --kalibrierung 0 --ziel ../daten/probe
 uv run zugferd-laden                 # ZUGFeRD-Realitätscheck nach ../daten/zugferd (braucht Netz)
+uv run vies-pruefen --seed 42        # echte USt-IdNr. aus VIES in vergeben.txt eintragen (braucht Netz)
 uv run pytest
 ```
 
 Der Datensatz für 600 Dokumente braucht einige Minuten (Chromium und Augraphy).
+
+**USt-IdNr.** haben gültige Prüfziffern, weil das Rechnungssystem die Prüfziffer prüft. Dabei trifft der Zufall auch
+Nummern echter Firmen. Der Generator zieht deshalb neu, wenn eine Nummer in `src/testdaten/vergeben.txt` steht. Vor
+einem neuen Seed `vies-pruefen` laufen lassen: Es fragt alle Nummern des Seeds im EU-Register VIES ab, trägt echte ein
+und wiederholt, bis keine mehr dazukommt. Für Seed 42 war das am 22.12.2026 vollständig. Der Datensatz unter
+`../daten/testdaten` stammt noch von vor dieser Liste und enthält fünf echte Nummern; er wird beim nächsten großen
+Messlauf neu erzeugt.
 
 ## Datensatz
 

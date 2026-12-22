@@ -10,6 +10,7 @@ import pypdfium2
 import pytest
 from PIL import Image, ImageChops, ImageDraw
 
+from testdaten import erzeugen, vies
 from testdaten.scannen import scannen
 from testdaten import FEHLERFAELLE, SelbstcheckFehler, erzeuge, main, selbstcheck
 
@@ -62,6 +63,28 @@ def test_ust_idnrn_von_lieferanten_und_empfaengern_haben_gueltige_pruefziffern(d
 
     assert {u for u in uids if not ust_idnr_gueltig(u)} == set()
 
+
+def test_ust_idnrn_echter_firmen_werden_nicht_verwendet(datensatz, monkeypatch):
+    uids = {l["ustIdnr"] for l in datensatz.stammdaten["lieferanten"]}
+    assert uids.isdisjoint(erzeugen.VERGEBEN)
+
+    erste = erzeugen._grundlage(42).empfaenger["DE"]["ust_idnr"]
+    monkeypatch.setattr(erzeugen, "VERGEBEN", frozenset({erste}))
+    ersatz = erzeugen._grundlage(42).empfaenger["DE"]["ust_idnr"]
+    assert ersatz != erste and ust_idnr_gueltig(ersatz)
+
+
+def test_vies_pruefung_traegt_echte_nummern_ein_bis_keine_mehr_kommt(tmp_path, monkeypatch):
+    monkeypatch.setattr(erzeugen, "VERGEBEN", frozenset())
+    erste = erzeugen._grundlage(42).empfaenger["DE"]["ust_idnr"]
+    datei = tmp_path / "vergeben.txt"
+    gefragt = []
+
+    echt = vies.pruefen(42, lambda u: gefragt.append(u) or ("VALID" if u == erste else "INVALID"), datei)
+
+    assert echt == [erste] and datei.read_text(encoding="utf-8") == erste + "\n"
+    assert len(gefragt) == len(set(gefragt))  # zweite Runde fragt nur die neu gezogenen Nummern
+    assert erzeugen._grundlage(42).empfaenger["DE"]["ust_idnr"] in gefragt
 
 def test_mahnungen_mahnen_nur_rechnungen(datensatz):
     typ = {schluessel(d): d["rechnung"]["dokumenttyp"] for d in datensatz.dokumente

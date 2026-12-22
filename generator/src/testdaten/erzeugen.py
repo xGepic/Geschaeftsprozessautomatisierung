@@ -5,6 +5,7 @@ import random
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
+from pathlib import Path
 
 from faker import Faker
 
@@ -25,6 +26,9 @@ ARTIKEL = [  # Beschreibung, Einheit, Preisspanne netto
     ("Kaffeebohnen 1 kg", "kg", (14, 28)), ("Netzwerkswitch 24 Port", "Stk", (150, 420)),
 ]
 NUMMERN = ["RE-{jahr}-{n:04d}", "{n:06d}", "AR{jahr2}/{n}", "R{jahr}{n:05d}"]
+VERGEBEN_DATEI = Path(__file__).with_name("vergeben.txt")
+VERGEBEN = frozenset(z.strip() for z in VERGEBEN_DATEI.read_text(encoding="utf-8").splitlines()
+                     if z.strip() and not z.startswith("#"))
 
 
 @dataclass
@@ -56,7 +60,8 @@ def _firma(faker: Faker, vergeben: set[str], land: str) -> dict:
     while (name := faker.company()) in vergeben:
         pass
     vergeben.add(name)
-    ust = faker.vat_id() if land == "DE" else _at_uid(faker)
+    while (ust := faker.vat_id() if land == "DE" else _at_uid(faker)) in VERGEBEN:
+        pass  # echte Firma laut VIES: gültige Prüfziffer behalten, aber keine echte Nummer drucken
     return {"name": name, "anschrift": _einzeilig(faker.address()), "ust_idnr": ust, "iban": faker.iban(), "land": land}
 
 

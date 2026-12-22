@@ -1,0 +1,11 @@
+# USt-IdNr., die der Generator mit gültiger Prüfziffer erzeugt hat, die aber laut VIES echten Firmen gehören.
+# Der Generator zieht für sie eine neue Nummer. Ergänzt von `uv run vies-pruefen`.
+ATU72788959
+ATU80132679
+ATU82489638
+DE362473179
+DE465414582
+ATU80531006
+ATU68557448
+DE202290143
+ATU67974034
