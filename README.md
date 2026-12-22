@@ -92,7 +92,9 @@ Jeder Lauf bucht getrennt vom normalen Betrieb und erscheint nicht bei den Prüf
 - Der Bildabgleich hat keinen Fehlalarm ausgelöst. Von 173 absichtlich verfälschten Rechnungsnummern und -daten hat er
   171 erkannt ([Ticket 28](docs/TICKETS.md#28-erkennungsrate-des-bildabgleichs-belegen)).
 - Keine Mahnung und kein Lieferschein wurde als Rechnung gelesen (vorher alle 14 der Stichprobe).
-- Ein Prüffall dauerte im Mittel 40 Sekunden (gemessen an 36 Fällen). Das kostet rund 0,28 € je Rechnung.
+- Ein Prüffall dauerte im Mittel 40 Sekunden (vom Entwickler gemessen an 36 Fällen, ohne Rückfragen). Mit den
+  Rückfragen bei Lieferanten, die auch mit dem System bleiben (18 % der Rechnungen × 20 min), kostet eine Rechnung rund
+  2,98 € statt 7,50 € von Hand; Prüfung allein 0,28 €.
 
 ## Ausfälle des ERP vorführen
 

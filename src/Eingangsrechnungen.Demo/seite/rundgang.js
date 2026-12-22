@@ -23,11 +23,13 @@ const TEXTE = {
       vorsicht: n => `${n} vorgelegt, obwohl unnötig`, falsch: n => `${n} gebucht, obwohl ein Mensch hätte prüfen sollen`,
       zeile: (r, n) => `${r} von ${n} wie erwartet`,
       kaestchenHinweis: 'Fast jede Abweichung geht auf die sichere Seite: Die Rechnung landet einmal zu oft bei einem Menschen, statt falsch gebucht zu werden.',
+      dubletteHinweis: 'Die eine Rechnung, die ein Mensch hätte prüfen sollen, ist eine Dublette. Ihr erstes Exemplar war nicht unter den Testrechnungen, das System konnte sie also nicht als Dublette erkennen.',
       felder: 'Welche Angaben die KI richtig liest',
       felderText: 'Anteil richtig ausgelesener Werte je Feld, getrennt nach Art der Rechnung. Die schwierigsten stehen oben.',
-      vergleich: 'Verglichen mit dem Abtippen von Hand',
+      vergleich: 'Verglichen mit der Bearbeitung von Hand',
       kosten: 'Kosten pro Rechnung', fehler: 'Falsche Angaben in der Buchhaltung', hand: 'Von Hand', system: 'System',
-      vergleichHinweis: min => `Von Hand: übliche Werte fürs Abtippen. System: gemessen, samt der Zeit, die ein Mensch für die vorgelegten Rechnungen braucht (rund ${min} pro Rechnung).`,
+      vergleichHinweis: (min, quote, klaer) => `Von Hand: übliche Werte aus Studien für die ganze Bearbeitung einer Rechnung. System: die Zeit, die ein Mensch für die vorgelegten Rechnungen braucht (rund ${min} pro Rechnung, vom Entwickler selbst gemessen; ein Sachbearbeiter braucht anfangs länger), dazu Rückfragen bei Lieferanten, die auch mit KI bleiben (bei etwa ${quote} der Rechnungen, je rund ${klaer}).`,
+      fehlerText: (q, f, n, h) => `${q} der Angaben in den selbst gebuchten Rechnungen waren falsch (${f} von ${n}), von Hand ist es rund ${h}. Bei so wenigen Rechnungen heißt das: etwa gleich gut, nicht nachweislich besser.`,
       blick: 'Der zweite Blick fängt Lesefehler ab',
       blickText: (e, v) => `Für einen Versuch wurden in den gebuchten Rechnungen ${v} wichtige Werte absichtlich verfälscht, so als hätte sich die KI verlesen. Der Bildabgleich hat ${e} davon bemerkt.`,
       erkannt: 'erkannt', fehlalarme: n => `Fehlalarme bei richtigen Werten: ${n}`,
@@ -43,7 +45,7 @@ const TEXTE = {
         lauf: 'Messlauf', vorgaenge: 'Gebuchte Vorgänge geprüft', bestaetigt: 'Werte im Bild bestätigt', abgefangen: 'Schon von Regeln abgefangen',
         erkannt: 'Lesefehler erkannt / übersehen', fehlalarm: 'Fehlalarme', versuch: 'Versuch: verfälschte Werte erkannt',
         laufzeit: 'Laufzeit gesamt', gpu: 'GPU-Zeit', laden: 'Modelle laden', tokens: 'Tokens ein / aus', dunkel: 'Durchlaufzeit ohne Mensch (Mittel)',
-        pruefminuten: 'Prüfzeit pro vorgelegter Rechnung', personal: 'Personalkosten pro Rechnung', rechen: 'Rechenkosten pro Rechnung', cloud: 'Dasselbe in der Cloud',
+        pruefminuten: 'Prüfzeit pro vorgelegter Rechnung', personal: 'Personalkosten pro Rechnung', klaerung: 'davon Rückfragen bei Ausnahmen', rechen: 'Rechenkosten pro Rechnung', cloud: 'Dasselbe in der Cloud',
         durchlauf: 'Durchlaufzeit bis gebucht', tage: 'Tage', modelle: 'Modelle', versionen: 'Versionen',
       },
     },
@@ -56,8 +58,8 @@ const TEXTE = {
     ],
     gemessen: n => `Ergebnis aus ${n} Testrechnungen`,
     kOhneMensch: 'Ohne Menschen erledigt', kOhneMenschText: (d, n) => `${d} von ${n} Rechnungen wurden ohne einen Handgriff gebucht.`,
-    kFalsch: 'Falsche Angaben', kFalschText: 'der gebuchten Angaben waren falsch, beim Abtippen von Hand ist es etwa 1 %. Betrag, IBAN und Rechnungsnummer stimmten immer.',
-    kKosten: 'Kosten pro Rechnung', kKostenText: (vorher, min) => `im Schnitt, statt etwa ${vorher} fürs Abtippen. Eine unklare Rechnung prüft ein Mensch in rund ${min}.`,
+    kFalsch: 'Falsche Angaben', kFalschText: (f, n, r, g) => `der gebuchten Angaben waren falsch (${f} von ${n}), etwa so viele wie von Hand. Betroffen waren ${r} der ${g} gebuchten Rechnungen. Betrag, IBAN und Rechnungsnummer stimmten immer.`,
+    kKosten: 'Kosten pro Rechnung', kKostenText: (vorher, min, quote) => `im Schnitt, statt etwa ${vorher} von Hand. Eingerechnet sind die Prüfung unklarer Rechnungen (rund ${min} je Rechnung) und Rückfragen bei Lieferanten, die auch mit KI bleiben (bei etwa ${quote} der Rechnungen).`,
     quelle: (b, d) => `Gemessen am ${d} an erfundenen Rechnungen, mit den KI-Modellen qwen3.6:27b und deepseek-ocr auf einer Grafikkarte mit 24 GB.`,
     von: (i, n) => `Fall ${i} von ${n}`, nr: 'Nr.', zurueck: 'Zurück', weiter: 'Weiter',
     ausLauf: d => `Aufgezeichnet im Messlauf vom ${d}`, einzeln: d => `Einzeln hochgeladen am ${d}`,
@@ -100,11 +102,13 @@ const TEXTE = {
       vorsicht: n => `${n} handed over, though not needed`, falsch: n => `${n} booked, though a person should have checked`,
       zeile: (r, n) => `${r} of ${n} as expected`,
       kaestchenHinweis: 'Almost every deviation errs on the safe side: the invoice lands with a person once too often instead of being booked wrongly.',
+      dubletteHinweis: 'The one invoice a person should have checked is a duplicate. Its first copy was not among the test invoices, so the system could not recognise it as a duplicate.',
       felder: 'Which details the AI reads correctly',
       felderText: 'Share of correctly read values per field, split by kind of invoice. The hardest are at the top.',
-      vergleich: 'Compared with typing by hand',
+      vergleich: 'Compared with handling invoices by hand',
       kosten: 'Cost per invoice', fehler: 'Wrong details in the accounts', hand: 'By hand', system: 'System',
-      vergleichHinweis: min => `By hand: typical figures for typing invoices in. System: measured, including the time a person needs for the invoices handed over (about ${min} each).`,
+      vergleichHinweis: (min, quote, klaer) => `By hand: typical figures from studies for handling an invoice end to end. System: the time a person needs for the invoices handed over (about ${min} each, measured by the developer; a clerk will take longer at first), plus queries to suppliers, which remain with AI too (for about ${quote} of invoices, roughly ${klaer} each).`,
+      fehlerText: (q, f, n, h) => `${q} of the details in the invoices booked on their own were wrong (${f} of ${n}); by hand it is about ${h}. With this few invoices that means roughly as good, not demonstrably better.`,
       blick: 'The second look catches misreadings',
       blickText: (e, v) => `For an experiment, ${v} key values in the booked invoices were falsified on purpose, as if the AI had misread them. The image check noticed ${e} of them.`,
       erkannt: 'caught', fehlalarme: n => `False alarms on correct values: ${n}`,
@@ -120,7 +124,7 @@ const TEXTE = {
         lauf: 'Test run', vorgaenge: 'Booked cases checked', bestaetigt: 'Values confirmed in the image', abgefangen: 'Already caught by rules',
         erkannt: 'Misreadings caught / missed', fehlalarm: 'False alarms', versuch: 'Experiment: falsified values caught',
         laufzeit: 'Total run time', gpu: 'GPU time', laden: 'Loading models', tokens: 'Tokens in / out', dunkel: 'Time without a person (mean)',
-        pruefminuten: 'Review time per invoice handed over', personal: 'Staff cost per invoice', rechen: 'Compute cost per invoice', cloud: 'The same in the cloud',
+        pruefminuten: 'Review time per invoice handed over', personal: 'Staff cost per invoice', klaerung: 'of which supplier queries', rechen: 'Compute cost per invoice', cloud: 'The same in the cloud',
         durchlauf: 'Time until booked', tage: 'days', modelle: 'Models', versionen: 'Versions',
       },
     },
@@ -133,8 +137,8 @@ const TEXTE = {
     ],
     gemessen: n => `Results from ${n} test invoices`,
     kOhneMensch: 'Done without a person', kOhneMenschText: (d, n) => `${d} of ${n} invoices were booked without anyone touching them.`,
-    kFalsch: 'Wrong details', kFalschText: 'of the booked details were wrong; typing by hand gets about 1 % wrong. Amount, IBAN and invoice number were always right.',
-    kKosten: 'Cost per invoice', kKostenText: (vorher, min) => `on average, instead of about ${vorher} for typing it in. A person checks an unclear invoice in about ${min}.`,
+    kFalsch: 'Wrong details', kFalschText: (f, n, r, g) => `of the booked details were wrong (${f} of ${n}), about as many as by hand. They affected ${r} of the ${g} booked invoices. Amount, IBAN and invoice number were always right.`,
+    kKosten: 'Cost per invoice', kKostenText: (vorher, min, quote) => `on average, instead of about ${vorher} by hand. This includes checking unclear invoices (about ${min} each) and queries to suppliers, which remain with AI too (for about ${quote} of invoices).`,
     quelle: (b, d) => `Measured on ${d} on invented invoices, with the AI models qwen3.6:27b and deepseek-ocr on one 24 GB graphics card.`,
     von: (i, n) => `Case ${i} of ${n}`, nr: 'No.', zurueck: 'Back', weiter: 'Next',
     ausLauf: d => `Recorded in the test run of ${d}`, einzeln: d => `Uploaded on its own on ${d}`,
@@ -253,6 +257,15 @@ const regel = g => EN ? (REGELN_EN[g.kennung] ?? g.kennung) : g.meldung;
 // ---------- Ansichten ----------
 let daten;
 
+/** Falsche Felder in den selbst gebuchten Rechnungen, gezählt aus den Dokumenten des Messlaufs. */
+function fehlerzahlen() {
+  const gebucht = daten.dokumente.filter(d => d.ergebnis === 'Dunkelverarbeitung');
+  return {
+    falsch: gebucht.reduce((s, d) => s + d.falscheFelder, 0), felder: gebucht.reduce((s, d) => s + d.verglicheneFelder, 0),
+    rechnungen: gebucht.filter(d => d.falscheFelder > 0).length, gebucht: gebucht.length,
+  };
+}
+
 function ueberblick() {
   const k = daten.kennzahlen, n = daten.nachher;
   return [
@@ -270,8 +283,8 @@ function ueberblick() {
       el('div', { class: 'abschnittskopf' }, el('h2', {}, T.gemessen(k.dokumente))),
       el('div', { class: 'kacheln' },
         kachel(T.kOhneMensch, prozent(k.automatisierungsquote), T.kOhneMenschText(k.verteilung.dunkelverarbeitung, k.dokumente)),
-        kachel(T.kFalsch, prozent(k.fehlerquote.felder), T.kFalschText),
-        kachel(T.kKosten, euro(n.personalkosten.wert), T.kKostenText(euro(daten.vorher.personalkosten), `${zahl(n.pruefminuten.wert * 60, 0)} s`))),
+        kachel(T.kFalsch, prozent(k.fehlerquote.felder, 2), (z => T.kFalschText(zahl(z.falsch, 0), zahl(z.felder, 0), z.rechnungen, z.gebucht))(fehlerzahlen())),
+        kachel(T.kKosten, euro(n.personalkosten.wert), T.kKostenText(euro(daten.vorher.personalkosten), `${zahl(n.pruefminuten.wert * 60, 0)} s`, prozent(daten.vorher.ausnahmequote, 0)))),
       el('p', { class: 'hinweistext' }, T.quelle(daten.messlauf.bezeichnung, datum(daten.messlauf.gestartet)))),
   ];
 }
@@ -418,7 +431,9 @@ function ergebnisse() {
     })),
     el('ul', { class: 'kaestchen-legende' }, ['gebucht', 'mensch', 'vorsicht', 'falsch'].filter(a => anzahl(a)).map(a =>
       el('li', {}, el('i', { class: `kaestchen ${a}` }), E[a](anzahl(a))))),
-    el('p', { class: 'hinweistext' }, E.kaestchenHinweis));
+    el('p', { class: 'hinweistext' }, E.kaestchenHinweis),
+    // Die eine Fehlbuchung des Messlaufs V6: doc-0441 ist Dublette von doc-0432, das nicht in der Stichprobe liegt (TICKETS.md, Ticket 27).
+    docs.some(d => ausgang(d) === 'falsch' && d.dokument === 'doc-0441') ? el('p', { class: 'hinweistext' }, E.dubletteHinweis) : null);
 
   // Ein Punkt je Art der Rechnung auf derselben Linie.
   const zeiger = Object.keys(k.felder).filter(feldname);
@@ -448,8 +463,9 @@ function ergebnisse() {
     el('h2', {}, E.vergleich),
     el('div', { class: 'diagrammreihe' },
       paar(E.kosten, daten.vorher.personalkosten, n.personalkosten.wert, w => euro(w)),
-      paar(E.fehler, daten.vorher.fehlerquote, k.fehlerquote.felder, w => prozent(w))),
-    el('p', { class: 'hinweistext' }, E.vergleichHinweis(`${zahl(n.pruefminuten.wert * 60, 0)} s`)));
+      (z => el('div', {}, el('h3', {}, E.fehler),
+        el('p', { class: 'diagramm-text' }, E.fehlerText(prozent(k.fehlerquote.felder, 2), zahl(z.falsch, 0), zahl(z.felder, 0), prozent(daten.vorher.fehlerquote, 0)))))(fehlerzahlen())),
+    el('p', { class: 'hinweistext' }, E.vergleichHinweis(`${zahl(n.pruefminuten.wert * 60, 0)} s`, prozent(daten.vorher.ausnahmequote, 0), `${zahl(daten.vorher.klaerungMinuten, 0)} min`)));
 
   const v = daten.versuch28;
   const blick = el('section', { class: 'flaeche diagramm' },
@@ -495,7 +511,7 @@ function entwickler() {
         [W.lauf, `${daten.messlauf.bezeichnung}, ${datum(daten.messlauf.gestartet)}`],
         [W.laufzeit, sekunden(m.laufzeitS)], [W.gpu, sekunden(m.gpuSekunden)], [W.laden, sekunden(m.ladezeitS)],
         [W.tokens, `${zahl(m.eingabetokens, 0)} / ${zahl(m.ausgabetokens, 0)}`], [W.dunkel, sekunden(m.durchlaufzeitDunkelS)],
-        [W.pruefminuten, `${spanne(n.pruefminuten)} min`], [W.personal, `${spanne(n.personalkosten)} €`], [W.rechen, euro(n.rechenkosten, 5)],
+        [W.pruefminuten, `${spanne(n.pruefminuten)} min`], [W.personal, `${spanne(n.personalkosten)} €`], [W.klaerung, `${spanne(n.klaerungskosten)} €`], [W.rechen, euro(n.rechenkosten, 5)],
         [W.cloud, `${zahl(n.cloudUsd, 5)} USD`], [W.durchlauf, `${spanne(n.durchlaufzeitTage)} ${W.tage}`],
         [W.modelle, el('span', {}, Object.entries(k.modelle).map(([name, digest]) => el('span', { class: 'modell' }, name, ' ', el('code', {}, digest.slice(0, 12)))))],
         [W.versionen, Object.entries(k.versionen).map(([a, b]) => `${a} ${b}`).join(' · ')]]))),

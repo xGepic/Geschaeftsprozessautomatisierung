@@ -59,7 +59,7 @@
                         NachherSpanne="@(nachher.Personalkosten is { } p3 ? EuroSpanne(p3.Von!.Value + nachher.Rechenkosten, p3.Bis!.Value + nachher.Rechenkosten) : "Prüfminuten noch nicht gemessen")" />
             <dl class="hinweis">
                 <dt>Personal</dt>
-                <dd>@(nachher.Personalkosten is { } pk ? $"{Euro(pk.Wert)} ({EuroSpanne(pk.Von!.Value, pk.Bis!.Value)})" : "–"): @Prozent(nachher.Prueffallanteil) Prüffälle × Prüfminuten × @Zahl(VorherNachher.Stundensatz.Wert) €/h (@Bereich(VorherNachher.Stundensatz) €/h)</dd>
+                <dd>@(nachher.Personalkosten is { } pk ? $"{Euro(pk.Wert)} ({EuroSpanne(pk.Von!.Value, pk.Bis!.Value)})" : "–"): @Prozent(nachher.Prueffallanteil) Prüffälle × Prüfminuten × @Zahl(VorherNachher.Stundensatz.Wert) €/h (@Bereich(VorherNachher.Stundensatz) €/h), dazu Klärung @Euro(nachher.Klaerungskosten.Wert)</dd>
                 <dt>Rechenkosten lokal</dt>
                 <dd>@Klein(nachher.Rechenkosten, "€"): GPU-Sekunden × @Zahl(VorherNachher.GpuWatt) W × @VorherNachher.StromEuroJeKwh.ToString("0.00", Deutsch) €/kWh</dd>
                 <dt>Cloud-Vergleich</dt>
@@ -127,6 +127,7 @@
             }
             Grundlage sind rund 30 Prüffälle, die der Entwickler selbst bearbeitet hat, nicht der Arbeitsalltag einer Buchhaltung.
         </li>
+        <li>Klärung echter Ausnahmen (Rückfrage bei Lieferant oder Fachabteilung) bleibt auch mit dem System: @Prozent(VorherNachher.AusnahmequoteVorher.Wert) der Rechnungen × @Zahl(VorherNachher.KlaerungMinuten.Wert) min (@Bereich(VorherNachher.KlaerungMinuten) min), wie in den 10 Minuten von vorher.</li>
         <li>Liegezeit eines Prüffalls @Zahl(VorherNachher.LiegezeitTage.Wert) Arbeitstag (Annahme), Spanne @Bereich(VorherNachher.LiegezeitTage) Tage.</li>
     </ul>
 </section>

@@ -30,6 +30,9 @@ public static class VorherNachher
     public static readonly Spanne DurchlaufzeitVorherTage = new(8, 3, 11);
     public static readonly Spanne PersonalkostenVorher = new(7.5, 4.5, 15);  // €
     public static readonly Spanne FehlerquoteVorher = new(0.01, 0.005, 0.02);  // pro Feld
+    // Klärung echter Ausnahmen (Rückfrage bei Lieferant oder Fachabteilung) bleibt auch mit dem System; sie steckt in den 10 Minuten von vorher.
+    public static readonly Spanne AusnahmequoteVorher = new(0.18, 0.11, 0.20);
+    public static readonly Spanne KlaerungMinuten = new(20, 15, 45);
     public const double GpuWatt = 450, StromEuroJeKwh = 0.30;
 
     /// <summary>Cloud-Vergleich, nur hochgerechnet, nie aufgerufen: Claude Haiku 5.5, Listenpreis je Million Tokens (Prompts bis 100.000 Tokens).</summary>
@@ -37,13 +40,14 @@ public static class VorherNachher
     public const double CloudEingabeUsdJeMio = 0.10, CloudAusgabeUsdJeMio = 0.50;
 
     /// <param name="Pruefminuten">Mittel und Spanne (kleinster bis größter Wert) der gemessenen Bearbeitungszeiten; null ohne Messung.</param>
-    /// <param name="Personalkosten">€ pro Vorgang; null ohne gemessene Prüfminuten.</param>
+    /// <param name="Personalkosten">€ pro Vorgang: Prüfzeit plus Klärungskosten; null ohne gemessene Prüfminuten.</param>
+    /// <param name="Klaerungskosten">€ pro Vorgang für die Klärung echter Ausnahmen (Ausnahmequote × Klärungsminuten × Stundensatz).</param>
     /// <param name="Rechenkosten">€ pro Vorgang aus den GPU-Sekunden.</param>
     /// <param name="CloudUsd">$ pro Vorgang, wenn die gezählten Tokens über die Cloud-API gelaufen wären.</param>
     /// <param name="DurchlaufzeitTage">Mittel über Dunkelverarbeitung (gemessen) und Prüffälle (Liegezeit plus Prüfminuten).</param>
     public sealed record Nachher(
         int Vorgaenge, int GemessenePrueffaelle, Spanne? Pruefminuten, double Prueffallanteil,
-        Spanne? Personalkosten, double Rechenkosten, double CloudUsd, Spanne? DurchlaufzeitTage);
+        Spanne? Personalkosten, Spanne Klaerungskosten, double Rechenkosten, double CloudUsd, Spanne? DurchlaufzeitTage);
 
     public static Nachher Berechnen(Kennzahlen kennzahlen, IReadOnlyList<double> bearbeitungssekunden)
     {
@@ -54,10 +58,14 @@ public static class VorherNachher
         var dunkelanteil = 1 - prueffallanteil;
         Spanne? minuten = bearbeitungssekunden.Count == 0 ? null
             : new(bearbeitungssekunden.Average() / 60, bearbeitungssekunden.Min() / 60, bearbeitungssekunden.Max() / 60);
+        Spanne klaerung = new(
+            AusnahmequoteVorher.Wert * KlaerungMinuten.Wert / 60 * Stundensatz.Wert,
+            AusnahmequoteVorher.Von!.Value * KlaerungMinuten.Von!.Value / 60 * Stundensatz.Von!.Value,
+            AusnahmequoteVorher.Bis!.Value * KlaerungMinuten.Bis!.Value / 60 * Stundensatz.Bis!.Value);
         Spanne? personal = minuten is null ? null : new(
-            prueffallanteil * minuten.Wert / 60 * Stundensatz.Wert,
-            prueffallanteil * minuten.Von!.Value / 60 * Stundensatz.Von!.Value,
-            prueffallanteil * minuten.Bis!.Value / 60 * Stundensatz.Bis!.Value);
+            prueffallanteil * minuten.Wert / 60 * Stundensatz.Wert + klaerung.Wert,
+            prueffallanteil * minuten.Von!.Value / 60 * Stundensatz.Von!.Value + klaerung.Von!.Value,
+            prueffallanteil * minuten.Bis!.Value / 60 * Stundensatz.Bis!.Value + klaerung.Bis!.Value);
         var m = kennzahlen.Messung;
         var dunkelTage = (m.DurchlaufzeitDunkelS ?? 0) / 86_400;
         double Durchlauf(double liegezeit, double pruefminuten) => dunkelanteil * dunkelTage + prueffallanteil * (liegezeit + pruefminuten / 60 / 24);
@@ -66,7 +74,7 @@ public static class VorherNachher
             Durchlauf(LiegezeitTage.Von!.Value, minuten?.Von ?? 0),
             Durchlauf(LiegezeitTage.Bis!.Value, minuten?.Bis ?? 0));
         return new(
-            entschieden, bearbeitungssekunden.Count, minuten, prueffallanteil, personal,
+            entschieden, bearbeitungssekunden.Count, minuten, prueffallanteil, personal, klaerung,
             m.GpuSekunden / n * GpuWatt / 1000 / 3600 * StromEuroJeKwh,
             (m.Eingabetokens * CloudEingabeUsdJeMio + m.Ausgabetokens * CloudAusgabeUsdJeMio) / 1_000_000 / n,
             durchlauf);
