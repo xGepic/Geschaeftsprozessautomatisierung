@@ -86,15 +86,15 @@ Jeder Lauf bucht getrennt vom normalen Betrieb und erscheint nicht bei den Prüf
 **Ergebnis** (80 Testrechnungen, Details in [Ticket 27](docs/TICKETS.md#27-messung-mit-bildabgleich) und
 [Ticket 29](docs/TICKETS.md#29-dokumenttyp-richtig-erkennen)):
 
-- 44 % der Rechnungen liefen ganz ohne Menschen durch.
-- Davon waren 0,55 % der Felder falsch (7 von 1.280, in 3 der 35 Rechnungen), keines davon ein wichtiges Feld. Ziel war
+- 43 % der Rechnungen liefen ganz ohne Menschen durch (34 von 80).
+- Davon waren 0,48 % der Felder falsch (6 von 1.246, in 2 der 34 Rechnungen), keines davon ein wichtiges Feld. Ziel war
   höchstens 1 %, so viel wie beim Abtippen von Hand; bei dieser Menge heißt das etwa gleich gut, nicht nachweislich besser.
-- Der Bildabgleich hat keinen Fehlalarm ausgelöst. Von 173 absichtlich verfälschten Rechnungsnummern und -daten hat er
-  171 erkannt ([Ticket 28](docs/TICKETS.md#28-erkennungsrate-des-bildabgleichs-belegen)).
+- Der Bildabgleich hat keinen Fehlalarm ausgelöst. Von 150 absichtlich verfälschten Rechnungsnummern und -daten hat er
+  148 erkannt ([Ticket 28](docs/TICKETS.md#28-erkennungsrate-des-bildabgleichs-belegen)).
 - Keine Mahnung und kein Lieferschein wurde als Rechnung gelesen (vorher alle 14 der Stichprobe).
 - Ein Prüffall dauerte im Mittel 40 Sekunden (vom Entwickler gemessen an 36 Fällen, ohne Rückfragen). Mit den
   Rückfragen bei Lieferanten, die auch mit dem System bleiben (18 % der Rechnungen × 20 min), kostet eine Rechnung rund
-  2,98 € statt 7,50 € von Hand; Prüfung allein 0,28 €.
+  2,99 € statt 7,50 € von Hand; Prüfung allein 0,29 €.
 
 ## Ausfälle des ERP vorführen
 

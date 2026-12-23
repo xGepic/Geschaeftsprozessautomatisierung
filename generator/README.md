@@ -18,9 +18,8 @@ Der Datensatz für 600 Dokumente braucht einige Minuten (Chromium und Augraphy).
 **USt-IdNr.** haben gültige Prüfziffern, weil das Rechnungssystem die Prüfziffer prüft. Dabei trifft der Zufall auch
 Nummern echter Firmen. Der Generator zieht deshalb neu, wenn eine Nummer in `src/testdaten/vergeben.txt` steht. Vor
 einem neuen Seed `vies-pruefen` laufen lassen: Es fragt alle Nummern des Seeds im EU-Register VIES ab, trägt echte ein
-und wiederholt, bis keine mehr dazukommt. Für Seed 42 war das am 22.12.2026 vollständig. Der Datensatz unter
-`../daten/testdaten` stammt noch von vor dieser Liste und enthält fünf echte Nummern; er wird beim nächsten großen
-Messlauf neu erzeugt.
+und wiederholt, bis keine mehr dazukommt. Für Seed 42 war das am 22.12.2026 vollständig; der
+Datensatz des Messlaufs vom 23.12.2026 ist mit dieser Liste erzeugt und enthält keine echte Nummer.
 
 ## Datensatz
 

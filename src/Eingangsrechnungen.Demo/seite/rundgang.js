@@ -38,7 +38,7 @@ const TEXTE = {
     ent: {
       h1: 'Für Entwickler',
       satz: 'Alle Kennzahlen des Messlaufs mit ihren Fachbegriffen, so wie der Kern sie gespeichert hat.',
-      messHinweis: 'Dieselben 80 Testrechnungen wurden mehrmals gemessen (Fassungen V3, V5 und V6). V6 behebt einen Fehler, der dabei auffiel (Mahnungen und Lieferscheine als Rechnung gelesen), und wurde vorher am Kalibrierungsteil mit 200 anderen Rechnungen geprüft. Die Tokens des Prüfmodells (deepseek-ocr) sind nicht gezählt, seine GPU-Zeit schon.',
+      messHinweis: 'Dieselbe Stichprobe von 80 Testrechnungen wurde beim Entwickeln mehrmals gemessen (Fassungen V3, V5 und V6). V6 behebt einen Fehler, der dabei auffiel (Mahnungen und Lieferscheine als Rechnung gelesen), und wurde vorher am Kalibrierungsteil mit 200 anderen Rechnungen geprüft. Für diesen Lauf wurde der Datensatz neu erzeugt: Bei 50 der 80 Rechnungen sind Lieferant oder Inhalt anders, die Mischung der Fälle ist gleich. Die Tokens des Prüfmodells (deepseek-ocr) sind nicht gezählt, seine GPU-Zeit schon.',
       felder: 'Felder: Kopfdaten und Positionen', feld: 'Feld', vorhanden: 'vorhanden', ausgelesen: 'ausgelesen', richtig: 'richtig',
       form: 'Nach Art der Rechnung', art: 'Art', gesamt: 'Gesamt', dokumente: 'Dokumente', auto: 'Dunkelverarbeitung', ergebnis: 'Ergebnis richtig', verstoesse: 'Verstöße richtig', fehlerquote: 'Feldfehler gebucht',
       abgleich: 'Bildabgleich', messung: 'Laufzeit, Modelle und Kosten',
@@ -118,7 +118,7 @@ const TEXTE = {
     ent: {
       h1: 'For developers',
       satz: 'All metrics of the test run with their technical terms, as the core stored them.',
-      messHinweis: 'The same 80 test invoices were measured several times (versions V3, V5 and V6). V6 fixes an error found there (payment reminders and delivery notes read as invoices) and was checked beforehand on the calibration part, 200 other invoices. The checking model\'s (deepseek-ocr) tokens are not counted; its GPU time is.',
+      messHinweis: 'The same sample of 80 test invoices was measured several times during development (versions V3, V5 and V6). V6 fixes an error found there (payment reminders and delivery notes read as invoices) and was checked beforehand on the calibration part, 200 other invoices. The dataset was generated again for this run: 50 of the 80 invoices have a different supplier or content, the mix of cases is the same. The checking model\'s (deepseek-ocr) tokens are not counted; its GPU time is.',
       felder: 'Fields: header data and line items', feld: 'Field', vorhanden: 'present', ausgelesen: 'read', richtig: 'correct',
       form: 'By kind of invoice', art: 'Kind', gesamt: 'Total', dokumente: 'Documents', auto: 'Straight-through', ergebnis: 'Outcome correct', verstoesse: 'Violations correct', fehlerquote: 'Field errors booked',
       abgleich: 'Image check', messung: 'Run time, models and cost',

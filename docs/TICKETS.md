@@ -632,3 +632,30 @@ Die Läufe stehen in der Datenbank: `01a298e9…` (Kalibrierungsteil) und `01a29
 nach `rundgang.json`. Der Versuch aus Ticket 28 lief auf den Vorgängen von V5; seine Zahlen gelten weiter, sind aber
 nicht neu gemessen.
 
+### Neu gemessen am 23.12.2026, mit neu erzeugtem Datensatz
+
+Der alte Datensatz enthielt fünf USt-IdNr. echter Firmen. Der Generator schließt vergebene Nummern jetzt aus, deshalb
+wurde der Datensatz mit demselben Seed neu erzeugt und der Testteil noch einmal gemessen. Bei 50 der 80 Dokumente sind
+Lieferant oder Inhalt anders, Mischung und Fehlerfälle sind gleich. Prompt, Modelle und Prüfregeln sind unverändert,
+deshalb liefen Kalibrierungsteil und Vergleich mit V5 nicht noch einmal.
+
+| | 21.12. | 23.12. |
+|---|---|---|
+| Dunkelverarbeitung | 35 (43,8 %) | **34 (42,5 %)** |
+| davon digital / Scan leicht / Scan stark | 28 / 4 / 3 | 28 / 4 / 2 |
+| Falsche Felder in der Dunkelverarbeitung | 7 von 1280 (0,55 %) | **6 von 1246 (0,48 %)**, alle nicht kritisch, in 2 Rechnungen |
+| Ergebnis wie erwartet (Ground Truth) | 81,3 % | 80,0 % |
+| Mahnungen und Lieferscheine als Rechnung gelesen | 0 von 14 | 0 von 14 |
+| Zu vorsichtig als Sonstiges gelesen | 4 | 4 |
+| Bildabgleich: bestätigt / Fehlalarm / erkannt | 349 / 0 / 0 | 338 / 0 / 0 |
+| Lesefehler kritischer Felder, von den Regeln abgefangen | 32 | 44 |
+| Verfälschte Nummern und Daten erkannt (Ticket 28) | 171 von 173 | **148 von 150**, kein Fehlalarm |
+| Fehlgeschlagen | 0 | 0 |
+
+Drei Dokumente gingen anders aus: doc-0486 und doc-0536 wurden Prüffall statt gebucht, doc-0496 umgekehrt. Die
+Unterschiede liegen im Rahmen dessen, was bei 80 Dokumenten Zufall ist. Die eine zu Unrecht gebuchte Rechnung ist wieder
+doc-0441, eine Dublette von doc-0432, das nicht in der Stichprobe liegt.
+
+Der Lauf (`01a2a05e…`) brauchte 22 Minuten. Die letzten zwei Dokumente teilten sich die Grafikkarte mit einem anderen
+Programm, ihre Durchlaufzeit ist deshalb etwas zu lang. Den Versuch aus Ticket 28 rechnet der Rundgang jetzt bei jedem
+Export selbst aus den gespeicherten Abschriften.

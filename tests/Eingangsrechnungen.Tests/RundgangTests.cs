@@ -38,4 +38,22 @@ public sealed class RundgangTests
 
         Assert.Throws<InvalidOperationException>(() => Rundgang.Verfaelschen(vorgang, [new Streifen(1, 0, 1, "unleserlich")]));
     }
+
+    [Fact]
+    public void Der_Versuch_ueber_alle_Vorgaenge_zaehlt_erkannte_und_uebersehene_Verfaelschungen()
+    {
+        var rechnung = ExtraktionsAttrappe.Rechnung("RE-0147");
+        var datum = DateOnly.ParseExact((string)rechnung["kopfdaten"]!["rechnungsdatum"]!, "yyyy-MM-dd");
+        var vorgang = Vorgang.Eingehen("hash", "rechnung.pdf", "application/pdf");
+        vorgang.Ausgelesen(new JsonObject { ["rechnung"] = rechnung.DeepClone() }.ToJsonString());
+        // Fünf Tage früher steht als anderes Datum auf derselben Rechnung: Diese Verfälschung kann der Abgleich nicht bemerken.
+        var abschrift = new Streifen(1, 0, 1, $"{ExtraktionsAttrappe.Gedruckt(rechnung)} Leistungsdatum {datum.AddDays(-5):dd.MM.yyyy} Ende");
+
+        var (arten, fehlalarme) = Rundgang.AlleVerfaelschen([(vorgang, [abschrift]), (vorgang, [new Streifen(1, 0, 1, "unleserlich")])]);
+
+        Assert.Equal([1, 1, 1, 0], arten.Take(4).Select(a => a.Erkannt));
+        Assert.All(arten.Take(4), a => Assert.Equal(1, a.Verfaelscht)); // die unleserliche Abschrift bestätigt nichts und zählt nicht mit
+        Assert.Contains("rechnung.pdf", Assert.Single(arten[3].Uebersehen));
+        Assert.True(fehlalarme > 0);
+    }
 }

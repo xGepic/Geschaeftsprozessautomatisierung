@@ -46,8 +46,7 @@ foreach (var fall in Rundgang.Faelle)
     JsonNode? versuch = null;
     if (fall.Versuch)
     {
-        var streifen = abgeglichen?["streifen"]?.AsArray()
-            .Select(s => new Streifen((int)s!["seite"]!, (double)s["oben"]!, (double)s["unten"]!, (string?)s["text"] ?? "")).ToList()
+        var streifen = Rundgang.Abschrift(abgeglichen)
             ?? throw new InvalidOperationException($"Fall {fall.Id}: Vorgang ohne gespeicherte Abschrift");
         versuch = Rundgang.Verfaelschen(v, streifen);
     }
@@ -79,6 +78,15 @@ foreach (var fall in Rundgang.Faelle)
     });
 }
 
+// Ticket 28 über dieselben Vorgänge, aus den gespeicherten Abschriften und ohne Grafikkarte.
+var mitAbschrift = laufVorgaenge.Values.OrderBy(v => v.Dateiname)
+    .Select(v => (Vorgang: v, Ereignis: v.Ereignisse.OrderBy(e => e.Id).LastOrDefault(e => e.Art == Vorgang.AbgeglichenEreignis)))
+    .Where(x => x.Ereignis is not null)
+    .Select(x => (x.Vorgang, Streifen: Rundgang.Abschrift(JsonNode.Parse(x.Ereignis!.Daten)!.AsObject()) ?? [])).ToList();
+var (arten, fehlalarme) = Rundgang.AlleVerfaelschen(mitAbschrift);
+Console.WriteLine($"Versuch aus Ticket 28 über {mitAbschrift.Count} Vorgänge, Fehlalarme: {fehlalarme}");
+foreach (var a in arten) Console.WriteLine($"  {a.Art}: {a.Erkannt} von {a.Verfaelscht}{(a.Uebersehen.Count > 0 ? $", übersehen: {string.Join("; ", a.Uebersehen)}" : "")}");
+
 var rundgang = new JsonObject
 {
     ["messlauf"] = new JsonObject { ["bezeichnung"] = lauf.Bezeichnung, ["gestartet"] = lauf.GestartetAm },
@@ -89,8 +97,7 @@ var rundgang = new JsonObject
         ["personalkosten"] = VorherNachher.PersonalkostenVorher.Wert, ["fehlerquote"] = VorherNachher.FehlerquoteVorher.Wert,
         ["ausnahmequote"] = VorherNachher.AusnahmequoteVorher.Wert, ["klaerungMinuten"] = VorherNachher.KlaerungMinuten.Wert,
     },
-    // Ergebnis des Versuchs aus Ticket 28 über die 35 gebuchten Vorgänge des Messlaufs V5; das Skript dazu ist gelöscht (Commit b512a87).
-    ["versuch28"] = new JsonObject { ["erkannt"] = 171, ["verfaelscht"] = 173, ["fehlalarme"] = 0 },
+    ["versuch28"] = new JsonObject { ["erkannt"] = arten.Sum(a => a.Erkannt), ["verfaelscht"] = arten.Sum(a => a.Verfaelscht), ["fehlalarme"] = fehlalarme },
     ["felder"] = new JsonArray([.. Rechnungsfelder.Kopfdaten.Select(f => new JsonObject { ["zeiger"] = f.Zeiger, ["name"] = f.Name })]),
     ["faelle"] = faelle,
     // Jedes Dokument des Messlaufs mit seinem Ergebnis, für Übersichten ohne Datenbank (z. B. die Seite „So ist es gebaut“).
