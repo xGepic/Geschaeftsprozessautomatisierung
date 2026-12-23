@@ -94,7 +94,9 @@ Jeder Lauf bucht getrennt vom normalen Betrieb und erscheint nicht bei den Prüf
 - Keine Mahnung und kein Lieferschein wurde als Rechnung gelesen (vorher alle 14 der Stichprobe).
 - Ein Prüffall dauerte im Mittel 40 Sekunden (vom Entwickler gemessen an 36 Fällen, ohne Rückfragen). Mit den
   Rückfragen bei Lieferanten, die auch mit dem System bleiben (18 % der Rechnungen × 20 min), kostet eine Rechnung rund
-  2,99 € statt 7,50 € von Hand; Prüfung allein 0,29 €.
+  2,99 € statt 7,50 € von Hand; Prüfung allein 0,29 €. Die Werte von Hand sind nicht selbst gemessen,
+  sondern aus Studien hergeleitet; Quellen und Vorbehalte stehen in der
+  [SPEC](docs/SPEC.md#ausgangslage-vorher-werte-für-das-dashboard).
 
 ## Ausfälle des ERP vorführen
 
